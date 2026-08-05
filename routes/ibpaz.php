@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,25 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
 
         Route::delete('{usuario}', [UsuarioController::class, 'destroy'])
             ->middleware('permission:usuarios.deletar')
+            ->name('destroy');
+    });
+
+    // ------------------------------------------------------------ Congregacoes
+    Route::prefix('congregacoes')->name('congregacoes.')->group(function (): void {
+        Route::get('/', [CongregacaoController::class, 'index'])
+            ->middleware('permission:congregacoes.visualizar')
+            ->name('index');
+
+        Route::post('/', [CongregacaoController::class, 'store'])
+            ->middleware('permission:congregacoes.cadastrar')
+            ->name('store');
+
+        Route::put('{congregacao}', [CongregacaoController::class, 'update'])
+            ->middleware('permission:congregacoes.editar')
+            ->name('update');
+
+        Route::delete('{congregacao}', [CongregacaoController::class, 'destroy'])
+            ->middleware('permission:congregacoes.deletar')
             ->name('destroy');
     });
 });

@@ -24,6 +24,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import * as congregacoes from '@/routes/congregacoes';
 import * as usuarios from '@/routes/usuarios';
 import type { NavItem } from '@/types';
 
@@ -89,7 +90,7 @@ const mainNavItems: NavItem[] = [
 const footerNavItems: NavItem[] = [
     {
         title: 'Congregações',
-        href: '#',
+        href: congregacoes.index(),
         icon: Building2,
         permission: 'congregacoes.visualizar',
     },

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUsuarioRequest;
 use App\Http\Requests\UpdateUsuarioRequest;
+use App\Models\Congregacao;
 use App\Models\User;
 use App\Support\Permissoes;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,7 @@ class UsuarioController extends Controller
         ];
 
         $usuarios = User::query()
-            ->with('roles:id,name')
+            ->with(['roles:id,name', 'congregacao:id,nome'])
             ->when($filtros['busca'] !== '', function ($query) use ($filtros): void {
                 $termo = '%'.$filtros['busca'].'%';
                 $query->where(function ($q) use ($termo): void {
@@ -48,6 +49,7 @@ class UsuarioController extends Controller
                 'papel' => $usuario->papel(),
                 'papel_rotulo' => Permissoes::ROTULOS_PAPEIS[$usuario->papel()] ?? '—',
                 'congregacao_id' => $usuario->congregacao_id,
+                'congregacao_nome' => $usuario->congregacao?->nome,
                 'criado_em' => $usuario->created_at?->format('d/m/Y'),
             ]);
 
@@ -55,6 +57,9 @@ class UsuarioController extends Controller
             'usuarios' => $usuarios,
             'filtros' => $filtros,
             'papeis' => $this->papeisParaSelect(),
+            'congregacoes' => Congregacao::query()
+                ->orderBy('nome')
+                ->get(['id', 'nome', 'tipo', 'ativa']),
             'estatisticas' => [
                 'total' => User::count(),
                 'ativos' => User::where('ativo', true)->count(),

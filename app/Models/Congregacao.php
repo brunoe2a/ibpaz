@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\TipoCongregacao;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
+
+/**
+ * Congregacao da IBPaz — a sede ou uma filial.
+ *
+ * Toda entidade de negocio do sistema pertence a uma congregacao. A sede e a
+ * congregacao padrao dos formularios e so pode existir uma.
+ *
+ * @property int $id
+ * @property string $nome
+ * @property TipoCongregacao $tipo
+ * @property string|null $endereco
+ * @property string|null $bairro
+ * @property string|null $cidade
+ * @property string|null $estado
+ * @property string|null $cep
+ * @property string|null $telefone
+ * @property string|null $email
+ * @property string|null $pastor_responsavel
+ * @property CarbonInterface|null $data_fundacao
+ * @property bool $ativa
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ */
+#[Fillable([
+    'nome', 'tipo', 'endereco', 'bairro', 'cidade', 'estado', 'cep',
+    'telefone', 'email', 'pastor_responsavel', 'data_fundacao', 'ativa',
+])]
+class Congregacao extends Model
+{
+    use LogsActivity, SoftDeletes;
+
+    protected $table = 'congregacoes';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'tipo' => TipoCongregacao::class,
+            'data_fundacao' => 'date',
+            'ativa' => 'boolean',
+        ];
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges()
+            ->useLogName('congregacao');
+    }
+
+    /** @return HasMany<User, $this> */
+    public function usuarios(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function ehSede(): bool
+    {
+        return $this->tipo === TipoCongregacao::Sede;
+    }
+
+    /**
+     * Esta congregacao tem algum vinculo que impeca a exclusao?
+     *
+     * Cresce a cada etapa: membros (04), departamentos (06), chamados (07),
+     * escalas (08), eventos (09). Manter a checagem num lugar so evita que
+     * alguem esqueca de somar o modulo novo na hora de excluir.
+     */
+    public function temVinculos(): bool
+    {
+        return $this->usuarios()->exists();
+    }
+
+    /** A sede da igreja (usada como padrao nos formularios). */
+    public static function sede(): ?self
+    {
+        return self::query()->where('tipo', TipoCongregacao::Sede)->first();
+    }
+
+    /** @param Builder<self> $query */
+    public function scopeAtivas(Builder $query): void
+    {
+        $query->where('ativa', true);
+    }
+}

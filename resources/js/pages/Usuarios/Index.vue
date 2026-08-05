@@ -14,6 +14,8 @@ import {
 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
+import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
+import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import InputError from '@/components/InputError.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
@@ -35,6 +37,7 @@ type Usuario = {
     papel: string | null;
     papel_rotulo: string;
     congregacao_id: number | null;
+    congregacao_nome: string | null;
     criado_em: string | null;
 };
 
@@ -50,6 +53,7 @@ const props = defineProps<{
     };
     filtros: { busca: string; papel: string; status: string };
     papeis: Papel[];
+    congregacoes: OpcaoCongregacao[];
     estatisticas: {
         total: number;
         ativos: number;
@@ -331,6 +335,7 @@ onUnmounted(() => pararDeOuvirFlash?.());
                         <tr>
                             <th>Usuário</th>
                             <th>Perfil</th>
+                            <th>Congregação</th>
                             <th>Status</th>
                             <th>Cadastrado</th>
                             <th class="text-right">Ações</th>
@@ -367,6 +372,9 @@ onUnmounted(() => pararDeOuvirFlash?.());
                                 >
                                     {{ usuario.papel_rotulo }}
                                 </StatusTag>
+                            </td>
+                            <td class="text-muted-foreground">
+                                {{ usuario.congregacao_nome ?? 'Todas' }}
                             </td>
                             <td>
                                 <StatusTag
@@ -427,7 +435,7 @@ onUnmounted(() => pararDeOuvirFlash?.());
                         </tr>
 
                         <tr v-if="usuarios.data.length === 0">
-                            <td colspan="5" class="py-14 text-center">
+                            <td colspan="6" class="py-14 text-center">
                                 <UsersRound
                                     class="mx-auto mb-3 size-8 text-muted-foreground/40"
                                 />
@@ -588,10 +596,22 @@ onUnmounted(() => pararDeOuvirFlash?.());
                 </div>
             </div>
 
-            <p class="text-[12px] text-muted-foreground">
-                A congregação do usuário será vinculada na Etapa de
-                Congregações.
-            </p>
+            <div>
+                <label class="field-label">Congregação</label>
+                <CongregacaoSelect
+                    v-model="form.congregacao_id"
+                    :congregacoes="congregacoes"
+                    class="mt-1"
+                    permitir-todas
+                    rotulo-todas="Sem vínculo (vê todas)"
+                    placeholder="Vincular a uma congregação..."
+                />
+                <p class="mt-1 text-[12px] text-muted-foreground">
+                    Usuário vinculado vê apenas os dados da própria congregação
+                    — administradores e pastores enxergam todas.
+                </p>
+                <InputError :message="form.errors.congregacao_id" />
+            </div>
         </form>
 
         <template #footer>

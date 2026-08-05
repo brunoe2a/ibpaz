@@ -24,7 +24,7 @@ class StoreUsuarioRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()->mixedCase()],
             'papel' => ['required', 'string', Rule::in(Permissoes::PAPEIS)],
-            'congregacao_id' => ['nullable', 'integer'],
+            'congregacao_id' => ['nullable', 'integer', 'exists:congregacoes,id'],
             'ativo' => ['boolean'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
