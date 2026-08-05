@@ -1,0 +1,345 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-sans:
+        'Inter Variable', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+    --font-display:
+        'Inter Tight Variable', 'Inter Variable', ui-sans-serif, sans-serif;
+    --font-mono:
+        'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-success-soft: var(--success-soft);
+    --color-success-soft-foreground: var(--success-soft-foreground);
+
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-warning-soft: var(--warning-soft);
+    --color-warning-soft-foreground: var(--warning-soft-foreground);
+
+    --color-danger-soft: var(--danger-soft);
+    --color-danger-soft-foreground: var(--danger-soft-foreground);
+
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-info-soft: var(--info-soft);
+    --color-info-soft-foreground: var(--info-soft-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+
+    --color-sidebar: var(--sidebar-background);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* ===== LIGHT (Adminator 2026) ===== */
+:root {
+    --background: #f0f4f8;
+    --foreground: #1e293b;
+
+    --card: #ffffff;
+    --card-foreground: #1e293b;
+
+    --popover: #ffffff;
+    --popover-foreground: #1e293b;
+
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+
+    --secondary: #f1f5f9;
+    --secondary-foreground: #1e293b;
+
+    --muted: #f1f5f9;
+    --muted-foreground: #64748b;
+
+    --accent: #eff6ff;
+    --accent-foreground: #2563eb;
+
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+
+    --success: #10b981;
+    --success-foreground: #ffffff;
+    --success-soft: #ecfdf5;
+    --success-soft-foreground: #059669;
+
+    --warning: #f59e0b;
+    --warning-foreground: #ffffff;
+    --warning-soft: #fffbeb;
+    --warning-soft-foreground: #b45309;
+
+    --danger-soft: #fef2f2;
+    --danger-soft-foreground: #dc2626;
+
+    --info: #0ea5e9;
+    --info-foreground: #ffffff;
+    --info-soft: #f0f9ff;
+    --info-soft-foreground: #0284c7;
+
+    --purple: #8b5cf6;
+    --purple-soft: #f5f3ff;
+
+    --border: #e4e8ef;
+    --border-soft: #eef1f5;
+    --input: #e4e8ef;
+    --ring: #2563eb;
+
+    --chart-1: #2563eb;
+    --chart-2: #10b981;
+    --chart-3: #f59e0b;
+    --chart-4: #8b5cf6;
+    --chart-5: #ef4444;
+
+    --radius: 0.875rem;
+
+    --sidebar-background: #ffffff;
+    --sidebar-foreground: #64748b;
+    --sidebar-primary: #2563eb;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #eff6ff;
+    --sidebar-accent-foreground: #2563eb;
+    --sidebar-border: #eef1f5;
+    --sidebar-ring: #2563eb;
+}
+
+/* ===== DARK (Adminator 2026) ===== */
+.dark {
+    --background: #0b1120;
+    --foreground: #f1f5f9;
+
+    --card: #141b2d;
+    --card-foreground: #f1f5f9;
+
+    --popover: #141b2d;
+    --popover-foreground: #f1f5f9;
+
+    --primary: #60a5fa;
+    --primary-foreground: #0b1120;
+
+    --secondary: #1a2237;
+    --secondary-foreground: #f1f5f9;
+
+    --muted: #1a2237;
+    --muted-foreground: #94a3b8;
+
+    --accent: #0f2847;
+    --accent-foreground: #60a5fa;
+
+    --destructive: #f87171;
+    --destructive-foreground: #0b1120;
+
+    --success: #34d399;
+    --success-foreground: #0b1120;
+    --success-soft: #0f2a20;
+    --success-soft-foreground: #34d399;
+
+    --warning: #fbbf24;
+    --warning-foreground: #0b1120;
+    --warning-soft: #2b1f08;
+    --warning-soft-foreground: #fbbf24;
+
+    --danger-soft: #2b1414;
+    --danger-soft-foreground: #f87171;
+
+    --info: #38bdf8;
+    --info-foreground: #0b1120;
+    --info-soft: #0d2232;
+    --info-soft-foreground: #38bdf8;
+
+    --purple: #a78bfa;
+    --purple-soft: #1e1a2c;
+
+    --border: #222c42;
+    --border-soft: #1a2237;
+    --input: #222c42;
+    --ring: #60a5fa;
+
+    --chart-1: #60a5fa;
+    --chart-2: #34d399;
+    --chart-3: #fbbf24;
+    --chart-4: #a78bfa;
+    --chart-5: #f87171;
+
+    --sidebar-background: #141b2d;
+    --sidebar-foreground: #94a3b8;
+    --sidebar-primary: #60a5fa;
+    --sidebar-primary-foreground: #0b1120;
+    --sidebar-accent: #0f2847;
+    --sidebar-accent-foreground: #60a5fa;
+    --sidebar-border: #1a2237;
+    --sidebar-ring: #60a5fa;
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-border, currentColor);
+    }
+
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+
+    [data-sidebar='menu-button'],
+    [data-sidebar='menu-action'],
+    .collapsible-trigger,
+    button,
+    a {
+        @apply cursor-pointer;
+    }
+}
+
+/* ===== Kit de componentes "Adminator 2026" ===== */
+@layer components {
+    /* Cartão padrão das páginas */
+    .adm-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow:
+            0 1px 3px 0 rgb(15 23 42 / 0.05),
+            0 1px 2px -1px rgb(15 23 42 / 0.04);
+    }
+
+    /* Eyebrow + título de seção */
+    .adm-eyebrow {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
+    }
+    .adm-title {
+        font-family: var(--font-display);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--foreground);
+    }
+
+    /* Formulários */
+    .field-label {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+    }
+    .field-input {
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        padding: 9px 13px;
+        font-size: 14px;
+        color: var(--foreground);
+        outline: none;
+        transition:
+            border-color 0.15s ease,
+            box-shadow 0.15s ease;
+    }
+    .field-input::placeholder {
+        color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+    }
+    .field-input:focus {
+        border-color: var(--ring);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 20%, transparent);
+    }
+    .field-error {
+        font-size: 12px;
+        color: var(--destructive);
+    }
+
+    /* Tabela (= .table do Adminator) */
+    .adm-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .adm-table thead th {
+        border-bottom: 1px solid var(--border);
+        color: color-mix(in oklab, var(--muted-foreground) 90%, transparent);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        text-align: left;
+        padding: 11px 16px 13px;
+        white-space: nowrap;
+    }
+    .adm-table tbody td {
+        border-bottom: 1px solid var(--border-soft);
+        font-size: 13px;
+        padding: 12px 16px;
+        color: var(--foreground);
+        vertical-align: middle;
+    }
+    .adm-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+    .adm-table tbody tr {
+        transition: background-color 0.16s ease;
+    }
+    .adm-table tbody tr:hover td {
+        background: var(--secondary);
+    }
+}

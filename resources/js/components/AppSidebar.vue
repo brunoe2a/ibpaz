@@ -1,0 +1,135 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import {
+    Building2,
+    CalendarDays,
+    FileBarChart,
+    HeartHandshake,
+    LayoutGrid,
+    NotebookPen,
+    UsersRound,
+    Wrench,
+} from 'lucide-vue-next';
+import AppLogo from '@/components/AppLogo.vue';
+import NavFooter from '@/components/NavFooter.vue';
+import NavMain from '@/components/NavMain.vue';
+import NavUser from '@/components/NavUser.vue';
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarHeader,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+} from '@/components/ui/sidebar';
+import { dashboard } from '@/routes';
+import * as usuarios from '@/routes/usuarios';
+import type { NavItem } from '@/types';
+
+/**
+ * Menu do IBPaz. Os `href: '#'` sao modulos ainda nao entregues (Etapas 03-10);
+ * cada etapa troca o `#` pela rota gerada pelo Wayfinder.
+ */
+const mainNavItems: NavItem[] = [
+    {
+        title: 'Dashboard',
+        href: dashboard(),
+        icon: LayoutGrid,
+    },
+    {
+        title: 'Secretaria',
+        icon: NotebookPen,
+        items: [
+            { title: 'Membros', href: '#', permission: 'membros.visualizar' },
+            { title: 'Batismo', href: '#', permission: 'batismo.visualizar' },
+            {
+                title: 'Transferências',
+                href: '#',
+                permission: 'transferencias.visualizar',
+            },
+        ],
+    },
+    {
+        title: 'Departamentos',
+        href: '#',
+        icon: HeartHandshake,
+        permission: 'departamentos.visualizar',
+    },
+    {
+        title: 'Agenda',
+        icon: CalendarDays,
+        items: [
+            {
+                title: 'Calendário anual',
+                href: '#',
+                permission: 'calendario.visualizar',
+            },
+            { title: 'Eventos', href: '#', permission: 'eventos.visualizar' },
+        ],
+    },
+    {
+        title: 'Serviços',
+        icon: Wrench,
+        items: [
+            {
+                title: 'Manutenção',
+                href: '#',
+                permission: 'manutencao.visualizar',
+            },
+            {
+                title: 'Cozinha (escala)',
+                href: '#',
+                permission: 'cozinha.visualizar',
+            },
+        ],
+    },
+];
+
+const footerNavItems: NavItem[] = [
+    {
+        title: 'Congregações',
+        href: '#',
+        icon: Building2,
+        permission: 'congregacoes.visualizar',
+    },
+    {
+        title: 'Usuários',
+        href: usuarios.index(),
+        icon: UsersRound,
+        permission: 'usuarios.visualizar',
+    },
+    {
+        title: 'Relatórios',
+        href: '#',
+        icon: FileBarChart,
+        permission: 'relatorios.visualizar',
+    },
+];
+</script>
+
+<template>
+    <Sidebar collapsible="icon" variant="inset">
+        <SidebarHeader>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="lg" as-child>
+                        <Link :href="dashboard()">
+                            <AppLogo />
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarHeader>
+
+        <SidebarContent>
+            <NavMain :items="mainNavItems" label="Gestão da igreja" />
+        </SidebarContent>
+
+        <SidebarFooter>
+            <NavFooter :items="footerNavItems" />
+            <NavUser />
+        </SidebarFooter>
+    </Sidebar>
+    <slot />
+</template>
