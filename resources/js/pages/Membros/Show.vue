@@ -1,0 +1,612 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import {
+    ArrowLeft,
+    Briefcase,
+    Church,
+    Droplets,
+    FileText,
+    HeartHandshake,
+    History,
+    Pencil,
+    Repeat,
+    Sparkles,
+    Trash2,
+    UserRound,
+} from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import AvatarPessoa from '@/components/AvatarPessoa.vue';
+import CampoArea from '@/components/ficha/CampoArea.vue';
+import CampoData from '@/components/ficha/CampoData.vue';
+import CampoSelect from '@/components/ficha/CampoSelect.vue';
+import Modal from '@/components/Modal.vue';
+import PageHero from '@/components/PageHero.vue';
+import StatusTag from '@/components/StatusTag.vue';
+import { usePermissoes } from '@/composables/usePermissoes';
+import { useSwal } from '@/composables/useSwal';
+import {
+    enderecoResumido,
+    formatarCep,
+    formatarData,
+    formatarTelefone,
+} from '@/lib/mascaras';
+import * as membrosRoutes from '@/routes/membros';
+
+type Ficha = Record<string, unknown> & {
+    id: number;
+    nome: string;
+    foto_url: string | null;
+    status: string;
+    status_rotulo: string;
+    status_tom: string;
+    forma_entrada_rotulo: string;
+    idade: number | null;
+    congregacao_nome: string | null;
+    filhos: { nome: string; data_nascimento: string | null }[];
+};
+
+type LinhaHistorico = {
+    id: number;
+    status_anterior: string | null;
+    status_novo: string;
+    status_tom: string;
+    data: string;
+    motivo: string | null;
+    registrado_por: string | null;
+};
+
+const props = defineProps<{
+    membro: Ficha;
+    historico: LinhaHistorico[];
+    opcoes: { status: { value: string; label: string }[] };
+}>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'Membros', href: '/membros' },
+            { title: 'Ficha', href: '/membros' },
+        ],
+    },
+});
+
+const { pode } = usePermissoes();
+const { confirmDelete, toastError } = useSwal();
+
+/** Lê um campo da ficha como texto, com traço para o que não foi preenchido. */
+function texto(campo: string): string {
+    const valor = props.membro[campo];
+
+    return valor === null || valor === undefined || valor === ''
+        ? '—'
+        : String(valor);
+}
+
+const endereco = computed(() =>
+    enderecoResumido({
+        endereco: props.membro.endereco as string | null,
+        bairro: props.membro.bairro as string | null,
+    }),
+);
+
+// ---------------------------------------------------------- Mudar status
+const modalStatus = ref(false);
+
+// `data` é nome reservado no useForm do Inertia v3 — daí `data_mudanca`,
+// que é também o nome que o AlterarStatusMembroRequest espera.
+const formStatus = useForm({
+    status: props.membro.status,
+    data_mudanca: new Date().toISOString().slice(0, 10),
+    motivo: '',
+});
+
+function abrirStatus(): void {
+    formStatus.clearErrors();
+    formStatus.status = props.membro.status;
+    formStatus.data_mudanca = new Date().toISOString().slice(0, 10);
+    formStatus.motivo = '';
+    modalStatus.value = true;
+}
+
+function salvarStatus(): void {
+    formStatus.post(membrosRoutes.status.url(props.membro.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            modalStatus.value = false;
+        },
+        onError: () => toastError('Confira os campos destacados.'),
+    });
+}
+
+function excluir(): void {
+    void confirmDelete(
+        `A ficha de ${props.membro.nome} sairá do cadastro de membros.`,
+        membrosRoutes.destroy.url(props.membro.id),
+    );
+}
+</script>
+
+<template>
+    <Head :title="membro.nome" />
+
+    <div class="flex flex-col gap-6 p-4 sm:p-6">
+        <PageHero
+            :title="membro.nome"
+            :description="`${membro.forma_entrada_rotulo} · ${membro.congregacao_nome ?? 'Sem congregação'}`"
+            eyebrow="Ficha de membro"
+        >
+            <template #actions>
+                <Link
+                    :href="membrosRoutes.index.url()"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                    <ArrowLeft class="size-4" />
+                    Voltar
+                </Link>
+                <a
+                    :href="membrosRoutes.ficha.url(membro.id)"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                    <FileText class="size-4" />
+                    Imprimir ficha
+                </a>
+                <button
+                    v-if="pode('membros.editar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="abrirStatus"
+                >
+                    <Repeat class="size-4" />
+                    Mudar status
+                </button>
+                <Link
+                    v-if="pode('membros.editar')"
+                    :href="membrosRoutes.edit.url(membro.id)"
+                    class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                    <Pencil class="size-4" />
+                    Editar ficha
+                </Link>
+            </template>
+        </PageHero>
+
+        <div class="grid gap-5 xl:grid-cols-[320px_1fr]">
+            <!-- Cartão de identificação -->
+            <aside class="flex flex-col gap-5">
+                <div class="adm-card flex flex-col items-center gap-3 p-6">
+                    <AvatarPessoa
+                        :nome="membro.nome"
+                        :url="membro.foto_url"
+                        :tamanho="120"
+                    />
+                    <h2 class="adm-title text-center text-lg">
+                        {{ membro.nome }}
+                    </h2>
+                    <StatusTag :tone="membro.status_tom">
+                        {{ membro.status_rotulo }}
+                    </StatusTag>
+
+                    <dl class="mt-2 w-full text-[13px]">
+                        <div
+                            class="flex justify-between gap-3 border-t border-[color:var(--border-soft)] py-2"
+                        >
+                            <dt class="text-muted-foreground">Idade</dt>
+                            <dd>
+                                {{
+                                    membro.idade === null
+                                        ? '—'
+                                        : `${membro.idade} anos`
+                                }}
+                            </dd>
+                        </div>
+                        <div
+                            class="flex justify-between gap-3 border-t border-[color:var(--border-soft)] py-2"
+                        >
+                            <dt class="text-muted-foreground">Celular</dt>
+                            <dd>
+                                {{
+                                    formatarTelefone(
+                                        membro.celular as string | null,
+                                    ) || '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div
+                            class="flex justify-between gap-3 border-t border-[color:var(--border-soft)] py-2"
+                        >
+                            <dt class="text-muted-foreground">E-mail</dt>
+                            <dd class="truncate">{{ texto('email') }}</dd>
+                        </div>
+                        <div
+                            class="flex justify-between gap-3 border-t border-[color:var(--border-soft)] py-2"
+                        >
+                            <dt class="text-muted-foreground">Recebido em</dt>
+                            <dd>
+                                {{
+                                    formatarData(
+                                        membro.data_recebimento as
+                                            string | null,
+                                    ) || '—'
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <button
+                        v-if="pode('membros.deletar')"
+                        type="button"
+                        class="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-destructive"
+                        @click="excluir"
+                    >
+                        <Trash2 class="size-3.5" />
+                        Remover do cadastro
+                    </button>
+                </div>
+
+                <!-- Histórico de status -->
+                <div class="adm-card p-5">
+                    <div class="mb-4 flex items-center gap-2">
+                        <History class="size-4 text-muted-foreground" />
+                        <h3 class="adm-title text-sm">Histórico de status</h3>
+                    </div>
+
+                    <p
+                        v-if="historico.length === 0"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        Nenhuma mudança registrada.
+                    </p>
+
+                    <ol v-else class="flex flex-col gap-3">
+                        <li
+                            v-for="linha in historico"
+                            :key="linha.id"
+                            class="border-l-2 border-[color:var(--border-soft)] pl-3"
+                        >
+                            <div class="flex items-center gap-2">
+                                <StatusTag :tone="linha.status_tom">
+                                    {{ linha.status_novo }}
+                                </StatusTag>
+                                <span
+                                    class="font-mono text-[10.5px] text-muted-foreground"
+                                >
+                                    {{ formatarData(linha.data) }}
+                                </span>
+                            </div>
+                            <p
+                                v-if="linha.status_anterior"
+                                class="mt-1 text-[12px] text-muted-foreground"
+                            >
+                                Antes: {{ linha.status_anterior }}
+                            </p>
+                            <p v-if="linha.motivo" class="mt-1 text-[12.5px]">
+                                {{ linha.motivo }}
+                            </p>
+                            <p
+                                v-if="linha.registrado_por"
+                                class="mt-0.5 text-[11.5px] text-muted-foreground"
+                            >
+                                por {{ linha.registrado_por }}
+                            </p>
+                        </li>
+                    </ol>
+                </div>
+            </aside>
+
+            <!-- Ficha completa -->
+            <div class="flex flex-col gap-5">
+                <section class="adm-card p-5 sm:p-6">
+                    <div class="mb-4 flex items-center gap-2">
+                        <UserRound class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Dados pessoais</h3>
+                    </div>
+                    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="field-label">Sexo</dt>
+                            <dd class="text-sm">
+                                {{
+                                    texto('sexo') === 'F'
+                                        ? 'Feminino'
+                                        : 'Masculino'
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Estado civil</dt>
+                            <dd class="text-sm">{{ texto('estado_civil') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Natural de</dt>
+                            <dd class="text-sm">{{ texto('natural_de') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Nascimento</dt>
+                            <dd class="text-sm">
+                                {{
+                                    formatarData(
+                                        membro.data_nascimento as string | null,
+                                    ) || '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Nome do pai</dt>
+                            <dd class="text-sm">{{ texto('nome_pai') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Nome da mãe</dt>
+                            <dd class="text-sm">{{ texto('nome_mae') }}</dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="field-label">Endereço</dt>
+                            <dd class="text-sm">{{ endereco || '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">CEP</dt>
+                            <dd class="text-sm">
+                                {{
+                                    formatarCep(membro.cep as string | null) ||
+                                    '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Telefone residencial</dt>
+                            <dd class="text-sm">
+                                {{
+                                    formatarTelefone(
+                                        membro.telefone_residencial as
+                                            string | null,
+                                    ) || '—'
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="adm-card p-5 sm:p-6">
+                    <div class="mb-4 flex items-center gap-2">
+                        <Briefcase class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Dados profissionais</h3>
+                    </div>
+                    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="field-label">Ocupação</dt>
+                            <dd class="text-sm">
+                                {{ texto('ocupacao_principal') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Empresa</dt>
+                            <dd class="text-sm">{{ texto('empresa') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Curso de formação</dt>
+                            <dd class="text-sm">
+                                {{ texto('curso_formacao') }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="adm-card p-5 sm:p-6">
+                    <div class="mb-4 flex items-center gap-2">
+                        <Droplets class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Batismo</h3>
+                    </div>
+                    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="field-label">Data</dt>
+                            <dd class="text-sm">
+                                {{
+                                    formatarData(
+                                        membro.batismo_data as string | null,
+                                    ) || '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Igreja</dt>
+                            <dd class="text-sm">
+                                {{ texto('batismo_igreja') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Cidade / UF</dt>
+                            <dd class="text-sm">
+                                {{ texto('batismo_cidade') }} /
+                                {{ texto('batismo_estado') }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section
+                    v-if="membro.igreja_anterior_nome"
+                    class="adm-card p-5 sm:p-6"
+                >
+                    <div class="mb-4 flex items-center gap-2">
+                        <Church class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Igreja anterior</h3>
+                    </div>
+                    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="field-label">Nome</dt>
+                            <dd class="text-sm">
+                                {{ texto('igreja_anterior_nome') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Cidade</dt>
+                            <dd class="text-sm">
+                                {{ texto('igreja_anterior_cidade') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">UF</dt>
+                            <dd class="text-sm">
+                                {{ texto('igreja_anterior_estado') }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="adm-card p-5 sm:p-6">
+                    <div class="mb-4 flex items-center gap-2">
+                        <HeartHandshake class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Família</h3>
+                    </div>
+                    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="field-label">Cônjuge</dt>
+                            <dd class="text-sm">{{ texto('conjuge_nome') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Profissão</dt>
+                            <dd class="text-sm">
+                                {{ texto('conjuge_profissao') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Casamento</dt>
+                            <dd class="text-sm">
+                                {{
+                                    formatarData(
+                                        membro.data_casamento as string | null,
+                                    ) || '—'
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <div v-if="membro.filhos.length > 0" class="mt-4">
+                        <p class="field-label mb-2">Filhos</p>
+                        <ul class="flex flex-col gap-1.5">
+                            <li
+                                v-for="(filho, i) in membro.filhos"
+                                :key="i"
+                                class="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-[13px]"
+                            >
+                                <span>{{ filho.nome }}</span>
+                                <span class="text-muted-foreground">
+                                    {{
+                                        formatarData(filho.data_nascimento) ||
+                                        '—'
+                                    }}
+                                </span>
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+
+                <section class="adm-card p-5 sm:p-6">
+                    <div class="mb-4 flex items-center gap-2">
+                        <Sparkles class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">
+                            Preferências e vida na igreja
+                        </h3>
+                    </div>
+                    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                        <div>
+                            <dt class="field-label">Esporte</dt>
+                            <dd class="text-sm">
+                                {{ texto('preferencia_esporte') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Comida</dt>
+                            <dd class="text-sm">
+                                {{ texto('preferencia_comida') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Leitura</dt>
+                            <dd class="text-sm">
+                                {{ texto('preferencia_leitura') }}
+                            </dd>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <dt class="field-label">Dons e talentos</dt>
+                            <dd class="text-sm whitespace-pre-line">
+                                {{ texto('talentos') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="field-label">Pertence a um PG</dt>
+                            <dd class="text-sm">
+                                {{ membro.pertence_pg ? 'Sim' : 'Não' }}
+                            </dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="field-label">Qual PG</dt>
+                            <dd class="text-sm">{{ texto('pg_qual') }}</dd>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <dt class="field-label">
+                                Por que escolheu a IBPaz
+                            </dt>
+                            <dd class="text-sm whitespace-pre-line">
+                                {{ texto('motivo_escolha_ibpaz') }}
+                            </dd>
+                        </div>
+                        <div v-if="membro.observacoes" class="sm:col-span-3">
+                            <dt class="field-label">
+                                Observações da secretaria
+                            </dt>
+                            <dd class="text-sm whitespace-pre-line">
+                                {{ texto('observacoes') }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <Modal
+        :open="modalStatus"
+        title="Mudar status do membro"
+        eyebrow="Histórico rastreável"
+        max-width="lg"
+        @close="modalStatus = false"
+    >
+        <form class="flex flex-col gap-4" @submit.prevent="salvarStatus">
+            <CampoSelect
+                v-model="formStatus.status"
+                label="Novo status"
+                :opcoes="opcoes.status"
+                :rotulo-vazio="null"
+                :error="formStatus.errors.status"
+            />
+            <CampoData
+                v-model="formStatus.data_mudanca"
+                label="Data da mudança"
+                :error="formStatus.errors.data_mudanca"
+            />
+            <CampoArea
+                v-model="formStatus.motivo"
+                label="Motivo"
+                dica="Fica registrado no histórico do membro."
+                :error="formStatus.errors.motivo"
+            />
+        </form>
+
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="modalStatus = false"
+            >
+                Cancelar
+            </button>
+            <button
+                type="button"
+                :disabled="formStatus.processing"
+                class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                @click="salvarStatus"
+            >
+                {{ formStatus.processing ? 'Salvando...' : 'Registrar' }}
+            </button>
+        </template>
+    </Modal>
+</template>

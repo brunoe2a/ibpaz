@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Escolaridade;
+use App\Enums\EstadoCivil;
+use App\Enums\FormaEntrada;
+use App\Enums\Sexo;
+use App\Enums\StatusMembro;
+use Carbon\CarbonInterface;
+use Database\Factories\MembroFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
+
+/**
+ * Membro da IBPaz — a ficha completa do "MODELO FICHA DE MEMBRO".
+ *
+ * @property int $id
+ * @property int $congregacao_id
+ * @property string|null $foto
+ * @property StatusMembro $status
+ * @property FormaEntrada $forma_entrada
+ * @property CarbonInterface|null $data_recebimento
+ * @property string $nome
+ * @property Sexo $sexo
+ * @property EstadoCivil|null $estado_civil
+ * @property CarbonInterface|null $data_nascimento
+ * @property string|null $natural_de
+ * @property string|null $nome_pai
+ * @property string|null $nome_mae
+ * @property string|null $endereco
+ * @property string|null $bairro
+ * @property string|null $cep
+ * @property string|null $telefone_residencial
+ * @property string|null $celular
+ * @property string|null $email
+ * @property string|null $ocupacao_principal
+ * @property string|null $empresa
+ * @property string|null $telefone_empresa
+ * @property string|null $endereco_empresa
+ * @property Escolaridade|null $escolaridade
+ * @property string|null $curso_formacao
+ * @property CarbonInterface|null $batismo_data
+ * @property string|null $batismo_igreja
+ * @property string|null $batismo_cidade
+ * @property string|null $batismo_estado
+ * @property string|null $igreja_anterior_nome
+ * @property string|null $igreja_anterior_cidade
+ * @property string|null $igreja_anterior_estado
+ * @property string|null $preferencia_esporte
+ * @property string|null $preferencia_comida
+ * @property string|null $preferencia_leitura
+ * @property string|null $talentos
+ * @property string|null $conjuge_nome
+ * @property Escolaridade|null $conjuge_escolaridade
+ * @property string|null $conjuge_profissao
+ * @property string|null $conjuge_religiao
+ * @property CarbonInterface|null $data_casamento
+ * @property bool $pertence_pg
+ * @property string|null $pg_qual
+ * @property string|null $motivo_escolha_ibpaz
+ * @property string|null $observacoes
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ * @property CarbonInterface|null $deleted_at
+ */
+#[Fillable([
+    'congregacao_id', 'foto', 'status', 'forma_entrada', 'data_recebimento',
+    'nome', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
+    'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cep',
+    'telefone_residencial', 'celular', 'email',
+    'ocupacao_principal', 'empresa', 'telefone_empresa', 'endereco_empresa',
+    'escolaridade', 'curso_formacao',
+    'batismo_data', 'batismo_igreja', 'batismo_cidade', 'batismo_estado',
+    'igreja_anterior_nome', 'igreja_anterior_cidade', 'igreja_anterior_estado',
+    'preferencia_esporte', 'preferencia_comida', 'preferencia_leitura', 'talentos',
+    'conjuge_nome', 'conjuge_escolaridade', 'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
+    'pertence_pg', 'pg_qual', 'motivo_escolha_ibpaz', 'observacoes',
+])]
+class Membro extends Model
+{
+    /** @use HasFactory<MembroFactory> */
+    use HasFactory, LogsActivity, SoftDeletes;
+
+    protected $table = 'membros';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => StatusMembro::class,
+            'forma_entrada' => FormaEntrada::class,
+            'sexo' => Sexo::class,
+            'estado_civil' => EstadoCivil::class,
+            'escolaridade' => Escolaridade::class,
+            'conjuge_escolaridade' => Escolaridade::class,
+            'data_recebimento' => 'date',
+            'data_nascimento' => 'date',
+            'batismo_data' => 'date',
+            'data_casamento' => 'date',
+            'pertence_pg' => 'boolean',
+        ];
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges()
+            ->useLogName('membro');
+    }
+
+    /** @return BelongsTo<Congregacao, $this> */
+    public function congregacao(): BelongsTo
+    {
+        return $this->belongsTo(Congregacao::class);
+    }
+
+    /** @return HasMany<MembroFilho, $this> */
+    public function filhos(): HasMany
+    {
+        return $this->hasMany(MembroFilho::class)->orderBy('data_nascimento');
+    }
+
+    /** @return HasMany<MembroHistoricoStatus, $this> */
+    public function historicoStatus(): HasMany
+    {
+        return $this->hasMany(MembroHistoricoStatus::class)->latest('data');
+    }
+
+    /** Idade em anos completos, ou null se a data de nascimento nao foi informada. */
+    public function idade(): ?int
+    {
+        return $this->data_nascimento?->age;
+    }
+
+    /**
+     * Membros que ainda contam como membresia da igreja.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopePresentes(Builder $query): void
+    {
+        $query->whereIn('status', array_column(StatusMembro::presentes(), 'value'));
+    }
+
+    /**
+     * Aniversariantes de um mes (1-12).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAniversariantesDoMes(Builder $query, int $mes): void
+    {
+        $query->whereNotNull('data_nascimento')->whereMonth('data_nascimento', $mes);
+    }
+
+    /**
+     * Recorte por congregacao respeitando o vinculo do usuario.
+     *
+     * Quem esta preso a uma congregacao nunca ve as demais, mesmo que passe
+     * outro `congregacao_id` na querystring — o filtro do usuario vence.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisiveisPara(Builder $query, User $usuario, ?int $congregacaoId = null): void
+    {
+        if (! $usuario->veTodasCongregacoes()) {
+            $query->where('congregacao_id', $usuario->congregacao_id);
+
+            return;
+        }
+
+        if ($congregacaoId !== null) {
+            $query->where('congregacao_id', $congregacaoId);
+        }
+    }
+}

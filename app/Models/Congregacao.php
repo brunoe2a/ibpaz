@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Enums\TipoCongregacao;
 use Carbon\CarbonInterface;
+use Database\Factories\CongregacaoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -41,7 +43,8 @@ use Spatie\Activitylog\Support\LogOptions;
 ])]
 class Congregacao extends Model
 {
-    use LogsActivity, SoftDeletes;
+    /** @use HasFactory<CongregacaoFactory> */
+    use HasFactory, LogsActivity, SoftDeletes;
 
     protected $table = 'congregacoes';
 
@@ -77,16 +80,22 @@ class Congregacao extends Model
         return $this->tipo === TipoCongregacao::Sede;
     }
 
+    /** @return HasMany<Membro, $this> */
+    public function membros(): HasMany
+    {
+        return $this->hasMany(Membro::class);
+    }
+
     /**
      * Esta congregacao tem algum vinculo que impeca a exclusao?
      *
-     * Cresce a cada etapa: membros (04), departamentos (06), chamados (07),
-     * escalas (08), eventos (09). Manter a checagem num lugar so evita que
-     * alguem esqueca de somar o modulo novo na hora de excluir.
+     * Cresce a cada etapa: departamentos (06), chamados (07), escalas (08),
+     * eventos (09). Manter a checagem num lugar so evita que alguem esqueca de
+     * somar o modulo novo na hora de excluir.
      */
     public function temVinculos(): bool
     {
-        return $this->usuarios()->exists();
+        return $this->usuarios()->exists() || $this->membros()->exists();
     }
 
     /** A sede da igreja (usada como padrao nos formularios). */

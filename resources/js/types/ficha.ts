@@ -1,0 +1,67 @@
+import type { OpcaoSelect } from '@/components/ficha/CampoSelect.vue';
+
+/**
+ * Blocos comuns às fichas do IBPaz.
+ *
+ * A ficha de membro e a ficha de batismo pedem exatamente os mesmos dados
+ * pessoais, profissionais e de família — a ficha física é a mesma nesses
+ * trechos. Tipar isso num lugar só é o que permite os componentes
+ * `FichaDadosPessoais`/`FichaDadosProfissionais`/`FichaFamilia` servirem às
+ * duas telas sem cópia.
+ */
+
+export type FilhoDaFicha = {
+    nome: string;
+    data_nascimento: string | null;
+};
+
+export type BlocoDadosPessoais = {
+    nome: string;
+    sexo: string;
+    estado_civil: string | null;
+    data_nascimento: string | null;
+    natural_de: string | null;
+    nome_pai: string | null;
+    nome_mae: string | null;
+    endereco: string | null;
+    bairro: string | null;
+    cep: string | null;
+    telefone_residencial: string | null;
+    celular: string | null;
+    email: string | null;
+};
+
+export type BlocoDadosProfissionais = {
+    ocupacao_principal: string | null;
+    empresa: string | null;
+    telefone_empresa: string | null;
+    endereco_empresa: string | null;
+    escolaridade: string | null;
+    curso_formacao: string | null;
+};
+
+export type BlocoFamilia = {
+    estado_civil: string | null;
+    conjuge_nome: string | null;
+    conjuge_escolaridade: string | null;
+    conjuge_profissao: string | null;
+    conjuge_religiao: string | null;
+    data_casamento: string | null;
+    filhos: FilhoDaFicha[];
+};
+
+/** Opções de select que o backend manda para as fichas. */
+export type OpcoesDaFicha = {
+    sexos: OpcaoSelect[];
+    estados_civis: OpcaoSelect[];
+    escolaridades: OpcaoSelect[];
+    formas_entrada: OpcaoSelect[];
+    status: OpcaoSelect[];
+};
+
+/** Erros de validação do Inertia, no formato `campo => mensagem`. */
+export type ErrosDaFicha = Partial<Record<string, string>>;
+
+/** Máscaras usadas nas fichas — um lugar só para não divergirem entre telas. */
+export const MASCARA_CEP = '#####-###';
+export const MASCARA_TELEFONE = ['(##) ####-####', '(##) #####-####'];

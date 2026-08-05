@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import * as congregacoes from '@/routes/congregacoes';
+import * as membros from '@/routes/membros';
 import * as usuarios from '@/routes/usuarios';
 import type { NavItem } from '@/types';
 
@@ -42,7 +43,11 @@ const mainNavItems: NavItem[] = [
         title: 'Secretaria',
         icon: NotebookPen,
         items: [
-            { title: 'Membros', href: '#', permission: 'membros.visualizar' },
+            {
+                title: 'Membros',
+                href: membros.index(),
+                permission: 'membros.visualizar',
+            },
             { title: 'Batismo', href: '#', permission: 'batismo.visualizar' },
             {
                 title: 'Transferências',

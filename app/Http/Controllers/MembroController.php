@@ -1,0 +1,397 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Escolaridade;
+use App\Enums\EstadoCivil;
+use App\Enums\FormaEntrada;
+use App\Enums\Sexo;
+use App\Enums\StatusMembro;
+use App\Exports\MembrosExport;
+use App\Http\Requests\AlterarStatusMembroRequest;
+use App\Http\Requests\MembroRequest;
+use App\Models\Congregacao;
+use App\Models\Membro;
+use App\Services\ArquivoDoSistema;
+use App\Services\GerenciarStatusDoMembro;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
+class MembroController extends Controller
+{
+    public function __construct(
+        private readonly ArquivoDoSistema $arquivos,
+        private readonly GerenciarStatusDoMembro $status,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        $filtros = $this->filtrosDaListagem($request);
+
+        $membros = $this->consultaFiltrada($request, $filtros)
+            ->with('congregacao:id,nome')
+            ->orderBy('nome')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (Membro $membro): array => [
+                'id' => $membro->id,
+                'nome' => $membro->nome,
+                'foto_url' => $this->arquivos->url($membro->foto),
+                'celular' => $membro->celular,
+                'congregacao_nome' => $membro->congregacao?->nome,
+                'forma_entrada_rotulo' => $membro->forma_entrada->rotulo(),
+                'forma_entrada_tom' => $membro->forma_entrada->tom(),
+                'status' => $membro->status->value,
+                'status_rotulo' => $membro->status->rotulo(),
+                'status_tom' => $membro->status->tom(),
+                'idade' => $membro->idade(),
+            ]);
+
+        return inertia('Membros/Index', [
+            'membros' => $membros,
+            'filtros' => $filtros,
+            'congregacoes' => $this->congregacoesParaSelect(),
+            'opcoes' => [
+                'status' => StatusMembro::paraSelect(),
+                'formas_entrada' => FormaEntrada::paraSelect(),
+            ],
+            'estatisticas' => $this->estatisticas($request),
+        ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        return inertia('Membros/Form', [
+            'membro' => null,
+            'congregacoes' => $this->congregacoesParaSelect(),
+            'congregacao_padrao' => Congregacao::sede()?->id,
+            'opcoes' => $this->opcoesDaFicha(),
+            // Atalho "novo membro por transferencia" (Etapa 05) chega por aqui.
+            'forma_entrada_sugerida' => $request->query('forma_entrada'),
+        ]);
+    }
+
+    public function show(Request $request, Membro $membro): Response
+    {
+        $this->garantirAcesso($request, $membro);
+
+        $membro->load([
+            'congregacao:id,nome',
+            'filhos',
+            'historicoStatus.registradoPor:id,name',
+        ]);
+
+        // Ficha completa e dado sensivel: quem abriu fica registrado.
+        activity('membro')
+            ->performedOn($membro)
+            ->causedBy($request->user())
+            ->log('Ficha completa visualizada');
+
+        return inertia('Membros/Show', [
+            'membro' => $this->fichaCompleta($membro),
+            'historico' => $membro->historicoStatus->map(fn ($linha): array => [
+                'id' => $linha->id,
+                'status_anterior' => $linha->status_anterior?->rotulo(),
+                'status_novo' => $linha->status_novo->rotulo(),
+                'status_tom' => $linha->status_novo->tom(),
+                'data' => $linha->data->format('Y-m-d'),
+                'motivo' => $linha->motivo,
+                'registrado_por' => $linha->registradoPor?->name,
+            ]),
+            'opcoes' => ['status' => StatusMembro::paraSelect()],
+        ]);
+    }
+
+    public function edit(Request $request, Membro $membro): Response
+    {
+        $this->garantirAcesso($request, $membro);
+        $membro->load('filhos');
+
+        return inertia('Membros/Form', [
+            'membro' => $this->fichaCompleta($membro),
+            'congregacoes' => $this->congregacoesParaSelect(),
+            'congregacao_padrao' => $membro->congregacao_id,
+            'opcoes' => $this->opcoesDaFicha(),
+            'forma_entrada_sugerida' => null,
+        ]);
+    }
+
+    public function store(MembroRequest $request): RedirectResponse
+    {
+        $dados = $request->validated();
+        $filhos = $dados['filhos'] ?? [];
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto']);
+
+        $membro = DB::transaction(function () use ($request, $dados, $filhos): Membro {
+            $membro = new Membro($dados);
+            $membro->status = StatusMembro::Ativo;
+
+            if ($request->hasFile('foto')) {
+                $membro->foto = $this->arquivos->guardar($request->file('foto'), 'membros');
+            }
+
+            $membro->save();
+            $this->sincronizarFilhos($membro, $filhos);
+            $this->status->registrarEntrada($membro, $request->user());
+
+            return $membro;
+        });
+
+        return redirect()
+            ->route('membros.show', $membro)
+            ->with('toast', ['type' => 'success', 'message' => 'Membro cadastrado com sucesso.']);
+    }
+
+    public function update(MembroRequest $request, Membro $membro): RedirectResponse
+    {
+        $this->garantirAcesso($request, $membro);
+
+        $dados = $request->validated();
+        $filhos = $dados['filhos'] ?? [];
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto']);
+
+        DB::transaction(function () use ($request, $membro, $dados, $filhos): void {
+            $membro->fill($dados);
+
+            if ($request->boolean('remover_foto')) {
+                $this->arquivos->apagar($membro->foto);
+                $membro->foto = null;
+            }
+
+            if ($request->hasFile('foto')) {
+                $membro->foto = $this->arquivos->substituir(
+                    $request->file('foto'),
+                    $membro->foto,
+                    'membros',
+                );
+            }
+
+            $membro->save();
+            $this->sincronizarFilhos($membro, $filhos);
+        });
+
+        return redirect()
+            ->route('membros.show', $membro)
+            ->with('toast', ['type' => 'success', 'message' => 'Ficha atualizada com sucesso.']);
+    }
+
+    public function alterarStatus(AlterarStatusMembroRequest $request, Membro $membro): RedirectResponse
+    {
+        $this->garantirAcesso($request, $membro);
+
+        $dados = $request->validated();
+
+        $this->status->alterar(
+            $membro,
+            StatusMembro::from($dados['status']),
+            Carbon::parse($dados['data_mudanca']),
+            $dados['motivo'] ?? null,
+            $request->user(),
+        );
+
+        return back()->with('toast', [
+            'type' => 'success',
+            'message' => 'Status atualizado e registrado no histórico.',
+        ]);
+    }
+
+    public function destroy(Request $request, Membro $membro): RedirectResponse
+    {
+        abort_unless($request->user()->can('membros.deletar'), 403);
+        $this->garantirAcesso($request, $membro);
+
+        $membro->delete();
+
+        return redirect()
+            ->route('membros.index')
+            ->with('toast', ['type' => 'success', 'message' => 'Membro removido do cadastro.']);
+    }
+
+    /** Ficha impressa, fiel ao papel, com o aviso de uso exclusivo. */
+    public function fichaPdf(Request $request, Membro $membro): HttpResponse
+    {
+        $this->garantirAcesso($request, $membro);
+        $membro->load(['congregacao:id,nome', 'filhos']);
+
+        activity('membro')
+            ->performedOn($membro)
+            ->causedBy($request->user())
+            ->log('Ficha impressa em PDF');
+
+        $pdf = Pdf::loadView('pdf.ficha-membro', ['membro' => $membro])
+            ->setPaper('a4');
+
+        return $pdf->download('ficha-membro-'.$membro->id.'.pdf');
+    }
+
+    /** Exporta a listagem **com os filtros aplicados** — nao a base inteira. */
+    public function exportarExcel(Request $request): BinaryFileResponse
+    {
+        abort_unless($request->user()->can('membros.visualizar'), 403);
+
+        $filtros = $this->filtrosDaListagem($request);
+        $consulta = $this->consultaFiltrada($request, $filtros)->with('congregacao:id,nome');
+
+        return Excel::download(new MembrosExport($consulta), 'membros-ibpaz.xlsx');
+    }
+
+    // ------------------------------------------------------------- Internos
+
+    /**
+     * @return array<string, string>
+     */
+    private function filtrosDaListagem(Request $request): array
+    {
+        return [
+            'busca' => trim((string) $request->query('busca', '')),
+            'congregacao_id' => (string) $request->query('congregacao_id', ''),
+            'status' => (string) $request->query('status', ''),
+            'forma_entrada' => (string) $request->query('forma_entrada', ''),
+            'aniversariantes' => (string) $request->query('aniversariantes', ''),
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $filtros
+     * @return Builder<Membro>
+     */
+    private function consultaFiltrada(Request $request, array $filtros): Builder
+    {
+        return Membro::query()
+            ->visiveisPara(
+                $request->user(),
+                $filtros['congregacao_id'] === '' ? null : (int) $filtros['congregacao_id'],
+            )
+            ->when($filtros['busca'] !== '', function (Builder $query) use ($filtros): void {
+                $termo = '%'.$filtros['busca'].'%';
+                $query->where(function (Builder $q) use ($termo): void {
+                    $q->where('nome', 'like', $termo)
+                        ->orWhere('celular', 'like', $termo)
+                        ->orWhere('email', 'like', $termo);
+                });
+            })
+            ->when($filtros['status'] !== '', fn (Builder $q) => $q->where('status', $filtros['status']))
+            ->when($filtros['forma_entrada'] !== '', fn (Builder $q) => $q->where('forma_entrada', $filtros['forma_entrada']))
+            ->when($filtros['aniversariantes'] === 'mes', fn (Builder $q) => $q->aniversariantesDoMes((int) now()->month));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function estatisticas(Request $request): array
+    {
+        $base = fn (): Builder => Membro::query()->visiveisPara($request->user());
+        $anoAtual = now()->year;
+
+        return [
+            'ativos' => (clone $base())->where('status', StatusMembro::Ativo)->count(),
+            'batizados_no_ano' => (clone $base())
+                ->where('forma_entrada', FormaEntrada::Batismo)
+                ->whereYear('batismo_data', $anoAtual)
+                ->count(),
+            'novos_no_ano' => (clone $base())->whereYear('created_at', $anoAtual)->count(),
+            'aniversariantes_do_mes' => (clone $base())->aniversariantesDoMes((int) now()->month)->count(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function opcoesDaFicha(): array
+    {
+        return [
+            'sexos' => Sexo::paraSelect(),
+            'estados_civis' => EstadoCivil::paraSelect(),
+            'escolaridades' => Escolaridade::paraSelect(),
+            'formas_entrada' => FormaEntrada::paraSelect(),
+            'status' => StatusMembro::paraSelect(),
+        ];
+    }
+
+    /**
+     * @return Collection<int, mixed>
+     */
+    private function congregacoesParaSelect(): Collection
+    {
+        return Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']);
+    }
+
+    /**
+     * A ficha inteira, no formato que o formulario e o perfil consomem.
+     *
+     * @return array<string, mixed>
+     */
+    private function fichaCompleta(Membro $membro): array
+    {
+        return [
+            ...$membro->only($membro->getFillable()),
+            'id' => $membro->id,
+            'status' => $membro->status->value,
+            'status_rotulo' => $membro->status->rotulo(),
+            'status_tom' => $membro->status->tom(),
+            'forma_entrada' => $membro->forma_entrada->value,
+            'forma_entrada_rotulo' => $membro->forma_entrada->rotulo(),
+            'sexo' => $membro->sexo->value,
+            'estado_civil' => $membro->estado_civil?->value,
+            'escolaridade' => $membro->escolaridade?->value,
+            'conjuge_escolaridade' => $membro->conjuge_escolaridade?->value,
+            'data_recebimento' => $membro->data_recebimento?->format('Y-m-d'),
+            'data_nascimento' => $membro->data_nascimento?->format('Y-m-d'),
+            'batismo_data' => $membro->batismo_data?->format('Y-m-d'),
+            'data_casamento' => $membro->data_casamento?->format('Y-m-d'),
+            'idade' => $membro->idade(),
+            'foto_url' => $this->arquivos->url($membro->foto),
+            'congregacao_nome' => $membro->congregacao?->nome,
+            'filhos' => $membro->relationLoaded('filhos')
+                ? $membro->filhos->map(fn ($filho): array => [
+                    'nome' => $filho->nome,
+                    'data_nascimento' => $filho->data_nascimento?->format('Y-m-d'),
+                ])->all()
+                : [],
+        ];
+    }
+
+    /**
+     * Os filhos vem do formulario como lista completa — sincronizar e
+     * substituir. Nao ha id estavel do lado da tela, e um repeater com 2 filhos
+     * significa exatamente 2 filhos.
+     *
+     * @param  array<int, array{nome: string, data_nascimento?: string|null}>  $filhos
+     */
+    private function sincronizarFilhos(Membro $membro, array $filhos): void
+    {
+        $membro->filhos()->delete();
+
+        foreach ($filhos as $filho) {
+            $membro->filhos()->create([
+                'nome' => $filho['nome'],
+                'data_nascimento' => $filho['data_nascimento'] ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Impede que alguem preso a uma congregacao abra a ficha de outra pelo id.
+     *
+     * O scope `visiveisPara` cuida das listagens; as rotas de detalhe recebem o
+     * model direto pelo route model binding e precisam desta checagem.
+     */
+    private function garantirAcesso(Request $request, Membro $membro): void
+    {
+        $usuario = $request->user();
+
+        abort_if(
+            ! $usuario->veTodasCongregacoes() && $membro->congregacao_id !== $usuario->congregacao_id,
+            403,
+        );
+    }
+}

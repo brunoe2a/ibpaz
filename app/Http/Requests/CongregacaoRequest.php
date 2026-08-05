@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\TipoCongregacao;
+use App\Http\Requests\Concerns\SanitizaCamposDeFicha;
 use App\Models\Congregacao;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,6 +17,8 @@ use Illuminate\Validation\Rule;
  */
 class CongregacaoRequest extends FormRequest
 {
+    use SanitizaCamposDeFicha;
+
     public function authorize(): bool
     {
         $permissao = $this->congregacaoEmEdicao() === null
@@ -106,35 +109,10 @@ class CongregacaoRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $limpos = [];
-
-        if ($this->has('cep')) {
-            $limpos['cep'] = $this->somenteDigitos($this->input('cep'));
-        }
-
-        if ($this->has('telefone')) {
-            $limpos['telefone'] = $this->somenteDigitos($this->input('telefone'));
-        }
-
-        if ($this->has('estado')) {
-            $estado = $this->input('estado');
-            $limpos['estado'] = is_string($estado) && trim($estado) !== ''
-                ? mb_strtoupper(trim($estado))
-                : null;
-        }
-
-        $this->merge($limpos);
-    }
-
-    private function somenteDigitos(mixed $valor): ?string
-    {
-        if (! is_string($valor)) {
-            return null;
-        }
-
-        $digitos = preg_replace('/\D/', '', $valor) ?? '';
-
-        return $digitos === '' ? null : $digitos;
+        $this->sanitizarFicha(
+            camposDigitos: ['cep', 'telefone'],
+            camposUf: ['estado'],
+        );
     }
 
     private function congregacaoEmEdicao(): ?Congregacao

@@ -164,7 +164,8 @@ function salvar(): void {
 }
 
 function excluir(congregacao: Congregacao): void {
-    const temVinculos = congregacao.usuarios_count > 0;
+    const temVinculos =
+        congregacao.usuarios_count > 0 || congregacao.membros_count > 0;
 
     void confirmDelete(
         temVinculos

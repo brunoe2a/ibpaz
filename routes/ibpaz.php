@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CongregacaoController;
+use App\Http\Controllers\MembroController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +60,49 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
 
         Route::delete('{congregacao}', [CongregacaoController::class, 'destroy'])
             ->middleware('permission:congregacoes.deletar')
+            ->name('destroy');
+    });
+
+    // ----------------------------------------------------------------- Membros
+    Route::prefix('membros')->name('membros.')->group(function (): void {
+        Route::get('/', [MembroController::class, 'index'])
+            ->middleware('permission:membros.visualizar')
+            ->name('index');
+
+        Route::get('exportar', [MembroController::class, 'exportarExcel'])
+            ->middleware('permission:membros.visualizar')
+            ->name('exportar');
+
+        Route::get('novo', [MembroController::class, 'create'])
+            ->middleware('permission:membros.cadastrar')
+            ->name('create');
+
+        Route::post('/', [MembroController::class, 'store'])
+            ->middleware('permission:membros.cadastrar')
+            ->name('store');
+
+        Route::get('{membro}', [MembroController::class, 'show'])
+            ->middleware('permission:membros.visualizar')
+            ->name('show');
+
+        Route::get('{membro}/ficha', [MembroController::class, 'fichaPdf'])
+            ->middleware('permission:membros.visualizar')
+            ->name('ficha');
+
+        Route::get('{membro}/editar', [MembroController::class, 'edit'])
+            ->middleware('permission:membros.editar')
+            ->name('edit');
+
+        Route::put('{membro}', [MembroController::class, 'update'])
+            ->middleware('permission:membros.editar')
+            ->name('update');
+
+        Route::post('{membro}/status', [MembroController::class, 'alterarStatus'])
+            ->middleware('permission:membros.editar')
+            ->name('status');
+
+        Route::delete('{membro}', [MembroController::class, 'destroy'])
+            ->middleware('permission:membros.deletar')
             ->name('destroy');
     });
 });

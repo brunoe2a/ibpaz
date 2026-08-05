@@ -20,7 +20,7 @@ class CongregacaoController extends Controller
         ];
 
         $congregacoes = Congregacao::query()
-            ->withCount('usuarios')
+            ->withCount(['usuarios', 'membros'])
             ->when($filtros['busca'] !== '', function ($query) use ($filtros): void {
                 $termo = '%'.$filtros['busca'].'%';
                 $query->where(function ($q) use ($termo): void {
@@ -126,9 +126,8 @@ class CongregacaoController extends Controller
             'pastor_responsavel' => $congregacao->pastor_responsavel,
             'data_fundacao' => $congregacao->data_fundacao?->format('Y-m-d'),
             'ativa' => $congregacao->ativa,
-            // Contagem de membros entra na Etapa 04; por ora mostramos usuarios.
             'usuarios_count' => $congregacao->usuarios_count ?? 0,
-            'membros_count' => 0,
+            'membros_count' => $congregacao->membros_count ?? 0,
         ];
     }
 }
