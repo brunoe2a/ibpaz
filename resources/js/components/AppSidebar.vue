@@ -24,8 +24,10 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import * as batismo from '@/routes/batismo';
 import * as congregacoes from '@/routes/congregacoes';
 import * as membros from '@/routes/membros';
+import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
 import type { NavItem } from '@/types';
 
@@ -48,10 +50,14 @@ const mainNavItems: NavItem[] = [
                 href: membros.index(),
                 permission: 'membros.visualizar',
             },
-            { title: 'Batismo', href: '#', permission: 'batismo.visualizar' },
+            {
+                title: 'Batismo',
+                href: batismo.index(),
+                permission: 'batismo.visualizar',
+            },
             {
                 title: 'Transferências',
-                href: '#',
+                href: transferencias.index(),
                 permission: 'transferencias.visualizar',
             },
         ],

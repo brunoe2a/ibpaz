@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\BatismoController;
 use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\TransferenciaController;
+use App\Http\Controllers\TurmaBatismoController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -104,5 +107,90 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
         Route::delete('{membro}', [MembroController::class, 'destroy'])
             ->middleware('permission:membros.deletar')
             ->name('destroy');
+    });
+
+    // ----------------------------------------------------------------- Batismo
+    Route::prefix('batismo')->name('batismo.')->group(function (): void {
+        Route::get('/', [BatismoController::class, 'index'])
+            ->middleware('permission:batismo.visualizar')
+            ->name('index');
+
+        Route::get('novo', [BatismoController::class, 'create'])
+            ->middleware('permission:batismo.cadastrar')
+            ->name('create');
+
+        Route::post('/', [BatismoController::class, 'store'])
+            ->middleware('permission:batismo.cadastrar')
+            ->name('store');
+
+        Route::get('{candidato}/editar', [BatismoController::class, 'edit'])
+            ->middleware('permission:batismo.editar')
+            ->name('edit');
+
+        Route::get('{candidato}/ficha', [BatismoController::class, 'fichaPdf'])
+            ->middleware('permission:batismo.visualizar')
+            ->name('ficha');
+
+        Route::put('{candidato}', [BatismoController::class, 'update'])
+            ->middleware('permission:batismo.editar')
+            ->name('update');
+
+        Route::post('{candidato}/registrar', [BatismoController::class, 'registrar'])
+            ->middleware('permission:batismo.editar')
+            ->name('registrar');
+
+        Route::delete('{candidato}', [BatismoController::class, 'destroy'])
+            ->middleware('permission:batismo.deletar')
+            ->name('destroy');
+    });
+
+    // ------------------------------------------------------ Turmas de batismo
+    Route::prefix('turmas-batismo')->name('turmas-batismo.')->group(function (): void {
+        Route::post('/', [TurmaBatismoController::class, 'store'])
+            ->middleware('permission:batismo.cadastrar')
+            ->name('store');
+
+        Route::get('{turma}', [TurmaBatismoController::class, 'show'])
+            ->middleware('permission:batismo.visualizar')
+            ->name('show');
+
+        Route::put('{turma}', [TurmaBatismoController::class, 'update'])
+            ->middleware('permission:batismo.editar')
+            ->name('update');
+
+        Route::delete('{turma}', [TurmaBatismoController::class, 'destroy'])
+            ->middleware('permission:batismo.deletar')
+            ->name('destroy');
+
+        Route::post('{turma}/aulas', [TurmaBatismoController::class, 'guardarAula'])
+            ->middleware('permission:batismo.editar')
+            ->name('aulas.store');
+
+        Route::delete('{turma}/aulas/{aula}', [TurmaBatismoController::class, 'removerAula'])
+            ->middleware('permission:batismo.editar')
+            ->name('aulas.destroy');
+
+        Route::post('{turma}/aulas/{aula}/chamada', [TurmaBatismoController::class, 'registrarChamada'])
+            ->middleware('permission:batismo.editar')
+            ->name('chamada');
+
+        Route::post('{turma}/batizar', [TurmaBatismoController::class, 'batizarEmLote'])
+            ->middleware('permission:batismo.editar')
+            ->name('batizar');
+    });
+
+    // ---------------------------------------------------------- Transferencias
+    Route::prefix('transferencias')->name('transferencias.')->group(function (): void {
+        Route::get('/', [TransferenciaController::class, 'index'])
+            ->middleware('permission:transferencias.visualizar')
+            ->name('index');
+
+        Route::post('membros/{membro}/saida', [TransferenciaController::class, 'registrarSaida'])
+            ->middleware('permission:transferencias.cadastrar')
+            ->name('saida');
+
+        Route::get('{transferencia}/carta', [TransferenciaController::class, 'carta'])
+            ->middleware('permission:transferencias.visualizar')
+            ->name('carta');
     });
 });

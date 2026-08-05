@@ -10,6 +10,7 @@ import {
     History,
     Pencil,
     Repeat,
+    Send,
     Sparkles,
     Trash2,
     UserRound,
@@ -19,6 +20,7 @@ import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
+import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -30,7 +32,9 @@ import {
     formatarData,
     formatarTelefone,
 } from '@/lib/mascaras';
+import { UNIDADES_FEDERATIVAS } from '@/lib/mascaras';
 import * as membrosRoutes from '@/routes/membros';
+import * as transferenciasRoutes from '@/routes/transferencias';
 
 type Ficha = Record<string, unknown> & {
     id: number;
@@ -118,6 +122,37 @@ function salvarStatus(): void {
     });
 }
 
+// ------------------------------------------------- Transferir para outra igreja
+const modalTransferencia = ref(false);
+
+// `data` é reservado no useForm do Inertia v3 — daí `data_transferencia`.
+const formTransferencia = useForm({
+    igreja_destino: '',
+    cidade_destino: '',
+    estado_destino: '',
+    data_transferencia: new Date().toISOString().slice(0, 10),
+    observacoes: '',
+});
+
+function abrirTransferencia(): void {
+    formTransferencia.reset();
+    formTransferencia.clearErrors();
+    formTransferencia.data_transferencia = new Date()
+        .toISOString()
+        .slice(0, 10);
+    modalTransferencia.value = true;
+}
+
+function salvarTransferencia(): void {
+    formTransferencia.post(transferenciasRoutes.saida.url(props.membro.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            modalTransferencia.value = false;
+        },
+        onError: () => toastError('Confira os campos destacados.'),
+    });
+}
+
 function excluir(): void {
     void confirmDelete(
         `A ficha de ${props.membro.nome} sairá do cadastro de membros.`,
@@ -158,6 +193,18 @@ function excluir(): void {
                 >
                     <Repeat class="size-4" />
                     Mudar status
+                </button>
+                <button
+                    v-if="
+                        pode('transferencias.cadastrar') &&
+                        membro.status !== 'transferido'
+                    "
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="abrirTransferencia"
+                >
+                    <Send class="size-4" />
+                    Transferir membro
                 </button>
                 <Link
                     v-if="pode('membros.editar')"
@@ -606,6 +653,83 @@ function excluir(): void {
                 @click="salvarStatus"
             >
                 {{ formStatus.processing ? 'Salvando...' : 'Registrar' }}
+            </button>
+        </template>
+    </Modal>
+
+    <Modal
+        :open="modalTransferencia"
+        title="Transferir membro para outra igreja"
+        eyebrow="Gera a carta de transferência"
+        max-width="lg"
+        @close="modalTransferencia = false"
+    >
+        <form class="flex flex-col gap-4" @submit.prevent="salvarTransferencia">
+            <CampoTexto
+                v-model="formTransferencia.igreja_destino"
+                label="Igreja de destino"
+                :error="formTransferencia.errors.igreja_destino"
+            />
+
+            <div class="grid gap-4 sm:grid-cols-[1fr_120px]">
+                <CampoTexto
+                    v-model="formTransferencia.cidade_destino"
+                    label="Cidade"
+                    :error="formTransferencia.errors.cidade_destino"
+                />
+                <CampoSelect
+                    v-model="formTransferencia.estado_destino"
+                    label="UF"
+                    :opcoes="
+                        UNIDADES_FEDERATIVAS.map((uf) => ({
+                            value: uf,
+                            label: uf,
+                        }))
+                    "
+                    :error="formTransferencia.errors.estado_destino"
+                />
+            </div>
+
+            <CampoData
+                v-model="formTransferencia.data_transferencia"
+                label="Data da transferência"
+                :error="formTransferencia.errors.data_transferencia"
+            />
+            <CampoArea
+                v-model="formTransferencia.observacoes"
+                label="Observações para a carta"
+                dica="Opcional — sai no corpo da carta de transferência."
+                :error="formTransferencia.errors.observacoes"
+            />
+
+            <p
+                class="rounded-[10px] border border-dashed border-border px-4 py-3 text-[12.5px] text-muted-foreground"
+            >
+                Ao registrar, o membro passa para o status
+                <strong class="text-foreground">Transferido</strong> e a carta
+                fica disponível na tela de Transferências.
+            </p>
+        </form>
+
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="modalTransferencia = false"
+            >
+                Cancelar
+            </button>
+            <button
+                type="button"
+                :disabled="formTransferencia.processing"
+                class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                @click="salvarTransferencia"
+            >
+                {{
+                    formTransferencia.processing
+                        ? 'Registrando...'
+                        : 'Registrar transferência'
+                }}
             </button>
         </template>
     </Modal>
