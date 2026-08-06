@@ -22,6 +22,7 @@ import StatCard from '@/components/StatCard.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
+import { SimpleSelect } from '@/components/ui/searchable-select';
 import * as calendarioRoutes from '@/routes/calendario';
 
 type Programacao = {
@@ -202,6 +203,11 @@ function excluir(programacao: Programacao): void {
         { preserveState: true },
     );
 }
+
+/** Os meses viram opções 1..12 — o valor viaja como string na querystring. */
+const opcoesDeMes = computed(() =>
+    MESES.map((nome, i) => ({ value: String(i + 1), label: nome })),
+);
 </script>
 
 <template>
@@ -306,59 +312,35 @@ function excluir(programacao: Programacao): void {
                 </button>
             </div>
 
-            <select
-                v-if="filtros.visao === 'mes'"
-                :value="filtros.mes"
-                class="field-input xl:w-40"
-                @change="
-                    navegar({
-                        mes: ($event.target as HTMLSelectElement).value,
-                    })
-                "
-            >
-                <option v-for="(nome, i) in MESES" :key="nome" :value="i + 1">
-                    {{ nome }}
-                </option>
-            </select>
+            <div v-if="filtros.visao === 'mes'" class="xl:w-40">
+                <SimpleSelect
+                    :model-value="String(filtros.mes)"
+                    :options="opcoesDeMes"
+                    @update:model-value="navegar({ mes: $event })"
+                />
+            </div>
 
-            <select
-                :value="filtros.tipo"
-                class="field-input xl:w-40"
-                @change="
-                    navegar({
-                        tipo: ($event.target as HTMLSelectElement).value,
-                    })
-                "
-            >
-                <option value="">Todos os tipos</option>
-                <option
-                    v-for="tipo in opcoes.tipos"
-                    :key="tipo.value"
-                    :value="tipo.value"
-                >
-                    {{ tipo.label }}
-                </option>
-            </select>
+            <div class="xl:w-40">
+                <SimpleSelect
+                    :model-value="filtros.tipo"
+                    :options="[...opcoes.tipos]"
+                    allow-empty
+                    empty-label="Todos os tipos"
+                    placeholder="Todos os tipos"
+                    @update:model-value="navegar({ tipo: $event })"
+                />
+            </div>
 
-            <select
-                :value="filtros.departamento_id"
-                class="field-input xl:w-48"
-                @change="
-                    navegar({
-                        departamento_id: ($event.target as HTMLSelectElement)
-                            .value,
-                    })
-                "
-            >
-                <option value="">Todos os departamentos</option>
-                <option
-                    v-for="departamento in departamentos"
-                    :key="departamento.value"
-                    :value="departamento.value"
-                >
-                    {{ departamento.label }}
-                </option>
-            </select>
+            <div class="xl:w-48">
+                <SimpleSelect
+                    :model-value="filtros.departamento_id"
+                    :options="[...departamentos]"
+                    allow-empty
+                    empty-label="Todos os departamentos"
+                    placeholder="Todos os departamentos"
+                    @update:model-value="navegar({ departamento_id: $event })"
+                />
+            </div>
 
             <div class="xl:ml-auto xl:w-52">
                 <CongregacaoSelect

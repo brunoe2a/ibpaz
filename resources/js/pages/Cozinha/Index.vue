@@ -21,6 +21,7 @@ import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
@@ -87,18 +88,84 @@ defineOptions({
 const { pode } = usePermissoes();
 const { confirmDelete, toastError } = useSwal();
 
-/** Escala de um domingo e turno, se existir. */
+/** Escala de um dia e turno, se existir. */
 function escalaDe(data: string, turno: string): Escala | undefined {
     return props.escalas.find((e) => e.data === data && e.turno === turno);
 }
 
 /**
- * Escalas em dias que não são domingo — a igreja pode servir num sábado de
- * evento, e elas não podem sumir da tela só porque a grade é de domingos.
+ * Dias avulsos abertos nesta visita à tela.
+ *
+ * Um dia sem escala nenhuma não tem o que ser guardado no banco — ele só
+ * precisa existir na grade até alguém escalar alguém nele. Quando a escala é
+ * criada, o dia passa a vir do servidor sozinho.
  */
-const escalasForaDeDomingo = computed(() =>
-    props.escalas.filter((e) => !props.domingos.includes(e.data)),
-);
+const diasExtras = ref<string[]>([]);
+
+/**
+ * A grade do mês: os domingos, mais todo dia que já tem escala, mais os dias
+ * avulsos abertos agora — em ordem.
+ *
+ * Antes a grade era só de domingos e o resto ia para uma lista solta no fim da
+ * página. Mas a cozinha da igreja também serve em sábado de evento, na semana
+ * santa e na virada do ano; esses dias são escala de verdade e merecem o mesmo
+ * cartão.
+ */
+const diasDaGrade = computed(() => {
+    const dias = new Set<string>([
+        ...props.domingos,
+        ...props.escalas.map((e) => e.data),
+        ...diasExtras.value,
+    ]);
+
+    return [...dias].sort();
+});
+
+/** Rótulo do cartão: "Domingo, 10/08" — o dia da semana orienta a leitura. */
+function rotuloDoDia(data: string): string {
+    const [ano, mes, dia] = data.split('-').map(Number);
+    // Construído campo a campo de propósito: `new Date('2026-08-10')` é lido
+    // como UTC e, no fuso de Cuiabá, voltaria um dia.
+    const semana = new Date(ano, mes - 1, dia).toLocaleDateString('pt-BR', {
+        weekday: 'long',
+    });
+
+    return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
+}
+
+function ehDomingo(data: string): boolean {
+    return props.domingos.includes(data);
+}
+
+// ------------------------------------------------ Dia personalizado
+const novoDia = ref('');
+
+/**
+ * Abre um dia que não é domingo na grade do mês.
+ *
+ * O dia só é aceito dentro do mês exibido: escalar 12/09 enquanto se olha
+ * agosto criaria uma escala invisível na própria tela que a criou.
+ */
+function adicionarDia(): void {
+    const data = novoDia.value;
+
+    if (data === '') {
+        return;
+    }
+
+    // `filtros.mes` chega como "2026-08" — o prefixo da própria data ISO.
+    if (!data.startsWith(props.filtros.mes)) {
+        toastError('Escolha um dia dentro do mês que está sendo exibido.');
+
+        return;
+    }
+
+    if (!diasDaGrade.value.includes(data)) {
+        diasExtras.value.push(data);
+    }
+
+    novoDia.value = '';
+}
 
 function navegarPara(mes: string): void {
     router.get(
@@ -372,18 +439,54 @@ function excluir(escala: Escala): void {
             </div>
         </section>
 
-        <!-- Grade de domingos -->
-        <div class="grid gap-4 sm:grid-cols-2">
-            <section
-                v-for="domingo in domingos"
-                :key="domingo"
-                class="adm-card p-5"
+        <!-- Adicionar um dia que não é domingo -->
+        <section
+            v-if="pode('cozinha.cadastrar')"
+            class="adm-card flex flex-wrap items-end gap-3 p-4"
+        >
+            <div>
+                <label class="field-label" for="cozinha-novo-dia">
+                    Escalar em outro dia
+                </label>
+                <input
+                    id="cozinha-novo-dia"
+                    v-model="novoDia"
+                    type="date"
+                    :min="`${filtros.mes}-01`"
+                    class="field-input mt-1 w-52"
+                />
+            </div>
+            <button
+                type="button"
+                :disabled="novoDia === ''"
+                class="mb-0.5 inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-60"
+                @click="adicionarDia"
             >
+                <Plus class="size-4" />
+                Abrir dia
+            </button>
+            <p class="mb-2.5 text-[12px] text-muted-foreground">
+                Sábado de evento, semana santa, virada do ano — a cozinha também
+                serve fora de domingo.
+            </p>
+        </section>
+
+        <!-- Grade do mês -->
+        <div class="grid gap-4 sm:grid-cols-2">
+            <section v-for="dia in diasDaGrade" :key="dia" class="adm-card p-5">
                 <div class="mb-4 flex items-center gap-2">
-                    <CalendarDays class="size-4 text-primary" />
+                    <CalendarDays
+                        class="size-4"
+                        :class="
+                            ehDomingo(dia) ? 'text-primary' : 'text-warning'
+                        "
+                    />
                     <h2 class="adm-title text-sm">
-                        Domingo, {{ formatarData(domingo).slice(0, 5) }}
+                        {{ rotuloDoDia(dia) }}
                     </h2>
+                    <StatusTag v-if="!ehDomingo(dia)" tone="warning">
+                        Dia extra
+                    </StatusTag>
                 </div>
 
                 <div class="flex flex-col gap-3">
@@ -392,11 +495,9 @@ function excluir(escala: Escala): void {
                         :key="turno.value"
                         class="rounded-[10px] border border-border p-3"
                     >
-                        <template v-if="escalaDe(domingo, turno.value)">
+                        <template v-if="escalaDe(dia, turno.value)">
                             <div
-                                v-for="escala in [
-                                    escalaDe(domingo, turno.value)!,
-                                ]"
+                                v-for="escala in [escalaDe(dia, turno.value)!]"
                                 :key="escala.id"
                             >
                                 <div
@@ -462,7 +563,7 @@ function excluir(escala: Escala): void {
                             type="button"
                             :disabled="!pode('cozinha.cadastrar')"
                             class="flex w-full items-center justify-between gap-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
-                            @click="abrirNova(domingo, turno.value)"
+                            @click="abrirNova(dia, turno.value)"
                         >
                             <span class="text-[13px] text-muted-foreground">
                                 {{ turno.label }} — sem escala
@@ -479,40 +580,6 @@ function excluir(escala: Escala): void {
                 </div>
             </section>
         </div>
-
-        <!-- Escalas fora de domingo -->
-        <section v-if="escalasForaDeDomingo.length > 0" class="adm-card p-5">
-            <h2 class="adm-eyebrow mb-3">Outros dias</h2>
-            <ul class="flex flex-col gap-2">
-                <li
-                    v-for="escala in escalasForaDeDomingo"
-                    :key="escala.id"
-                    class="flex items-center justify-between gap-3 rounded-[10px] border border-border px-3 py-2.5"
-                >
-                    <div class="flex min-w-0 flex-col">
-                        <span class="text-[13px] font-medium">
-                            {{ formatarData(escala.data) }} ·
-                            {{ escala.turno_rotulo }}
-                        </span>
-                        <span class="text-[12px] text-muted-foreground">
-                            {{
-                                escala.departamento_nome ??
-                                escala.membro_responsavel_nome ??
-                                'Sem responsável'
-                            }}
-                        </span>
-                    </div>
-                    <button
-                        v-if="pode('cozinha.editar')"
-                        type="button"
-                        class="text-[12px] font-medium text-primary"
-                        @click="abrirEdicao(escala)"
-                    >
-                        Editar
-                    </button>
-                </li>
-            </ul>
-        </section>
     </div>
 
     <!-- Modal da escala -->
@@ -597,19 +664,13 @@ function excluir(escala: Escala): void {
                 </div>
 
                 <div class="mb-2 flex items-center gap-2">
-                    <select
-                        v-model="membroParaAdicionar"
-                        class="field-input flex-1"
-                    >
-                        <option value="">Adicionar membro à equipe...</option>
-                        <option
-                            v-for="membro in membros"
-                            :key="membro.value"
-                            :value="membro.value"
-                        >
-                            {{ membro.label }}
-                        </option>
-                    </select>
+                    <div class="flex-1">
+                        <SearchableSelect
+                            v-model="membroParaAdicionar"
+                            :options="[...membros]"
+                            placeholder="Adicionar membro à equipe..."
+                        />
+                    </div>
                     <button
                         type="button"
                         class="grid size-[38px] shrink-0 place-items-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"

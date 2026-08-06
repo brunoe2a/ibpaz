@@ -43,6 +43,8 @@ export type BlocoDadosProfissionais = {
 export type BlocoFamilia = {
     estado_civil: string | null;
     conjuge_nome: string | null;
+    /** Vínculo com a ficha do cônjuge, quando ele também é membro. */
+    conjuge_membro_id: number | null;
     conjuge_escolaridade: string | null;
     conjuge_profissao: string | null;
     conjuge_religiao: string | null;
@@ -57,6 +59,8 @@ export type OpcoesDaFicha = {
     escolaridades: OpcaoSelect[];
     formas_entrada: OpcaoSelect[];
     status: OpcaoSelect[];
+    /** Membros disponíveis para vínculo (hoje: cônjuge). */
+    membros: OpcaoSelect[];
 };
 
 /** Erros de validação do Inertia, no formato `campo => mensagem`. */

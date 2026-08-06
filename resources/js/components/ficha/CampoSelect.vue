@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
 
 export type OpcaoSelect = { value: string; label: string };
 
@@ -30,18 +31,15 @@ const valor = computed({
 <template>
     <div>
         <label class="field-label" :for="id">{{ label }}</label>
-        <select :id="id" v-model="valor" class="field-input mt-1">
-            <option v-if="rotuloVazio !== null" value="">
-                {{ rotuloVazio }}
-            </option>
-            <option
-                v-for="opcao in opcoes"
-                :key="opcao.value"
-                :value="opcao.value"
-            >
-                {{ opcao.label }}
-            </option>
-        </select>
+        <div :id="id" class="mt-1">
+            <SimpleSelect
+                v-model="valor"
+                :options="[...opcoes]"
+                :allow-empty="rotuloVazio !== null"
+                :empty-label="rotuloVazio ?? undefined"
+                :placeholder="rotuloVazio ?? 'Selecione...'"
+            />
+        </div>
         <p
             v-if="dica && !error"
             class="mt-1 text-[11.5px] text-muted-foreground"

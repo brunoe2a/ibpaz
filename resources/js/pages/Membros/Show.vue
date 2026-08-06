@@ -8,6 +8,7 @@ import {
     FileText,
     HeartHandshake,
     History,
+    Link2,
     Pencil,
     Repeat,
     Send,
@@ -34,6 +35,7 @@ import {
     formatarTelefone,
 } from '@/lib/mascaras';
 import { UNIDADES_FEDERATIVAS } from '@/lib/mascaras';
+import * as batismoRoutes from '@/routes/batismo';
 import * as departamentosRoutes from '@/routes/departamentos';
 import * as membrosRoutes from '@/routes/membros';
 import * as transferenciasRoutes from '@/routes/transferencias';
@@ -49,6 +51,23 @@ type Ficha = Record<string, unknown> & {
     idade: number | null;
     congregacao_nome: string | null;
     filhos: { nome: string; data_nascimento: string | null }[];
+};
+
+type CandidaturaAoBatismo = {
+    id: number;
+    turma_nome: string | null;
+    status_rotulo: string;
+    status_tom: string;
+    batismo_data: string | null;
+    batismo_local: string | null;
+};
+
+type TransferenciaDeSaida = {
+    id: number;
+    igreja_destino: string;
+    cidade_destino: string | null;
+    estado_destino: string | null;
+    data: string;
 };
 
 type ParticipacaoEmDepartamento = {
@@ -75,6 +94,8 @@ const props = defineProps<{
     membro: Ficha;
     historico: LinhaHistorico[];
     departamentos: ParticipacaoEmDepartamento[];
+    batismos: CandidaturaAoBatismo[];
+    transferencias: TransferenciaDeSaida[];
     opcoes: { status: { value: string; label: string }[] };
 }>();
 
@@ -519,7 +540,22 @@ function excluir(): void {
                     <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-3">
                         <div>
                             <dt class="field-label">Cônjuge</dt>
-                            <dd class="text-sm">{{ texto('conjuge_nome') }}</dd>
+                            <dd class="text-sm">
+                                <!-- Cônjuge que é membro vira link para a ficha dele. -->
+                                <Link
+                                    v-if="membro.conjuge_membro_id"
+                                    :href="
+                                        membrosRoutes.show.url(
+                                            membro.conjuge_membro_id as number,
+                                        )
+                                    "
+                                    class="inline-flex items-center gap-1 font-medium text-primary"
+                                >
+                                    <Link2 class="size-3.5" />
+                                    {{ texto('conjuge_nome_exibicao') }}
+                                </Link>
+                                <span v-else>{{ texto('conjuge_nome') }}</span>
+                            </dd>
                         </div>
                         <div>
                             <dt class="field-label">Profissão</dt>
@@ -619,6 +655,118 @@ function excluir(): void {
                             </StatusTag>
                         </li>
                     </ul>
+                </section>
+
+                <!--
+                    Batismo e transferências não são copiados para cá: são as
+                    próprias tabelas, lidas pelo vínculo com esta ficha. É o que
+                    permite a mesma pessoa existir nos três módulos sem repetir
+                    dado nenhum.
+                -->
+                <section
+                    v-if="batismos.length > 0 || transferencias.length > 0"
+                    class="adm-card p-5 sm:p-6"
+                >
+                    <div class="mb-4 flex items-center gap-2">
+                        <Link2 class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Vida na igreja</h3>
+                    </div>
+
+                    <div v-if="batismos.length > 0">
+                        <p class="field-label mb-2">Batismo</p>
+                        <ul class="flex flex-col gap-2">
+                            <li
+                                v-for="candidatura in batismos"
+                                :key="candidatura.id"
+                                class="flex items-center justify-between gap-3 rounded-[10px] border border-border px-3 py-2.5"
+                            >
+                                <div class="flex min-w-0 flex-col">
+                                    <Link
+                                        :href="
+                                            batismoRoutes.edit.url(
+                                                candidatura.id,
+                                            )
+                                        "
+                                        class="truncate text-[13px] font-medium hover:text-primary"
+                                    >
+                                        {{
+                                            candidatura.turma_nome ??
+                                            'Sem turma'
+                                        }}
+                                    </Link>
+                                    <span
+                                        class="text-[11.5px] text-muted-foreground"
+                                    >
+                                        <template
+                                            v-if="candidatura.batismo_data"
+                                        >
+                                            Batizado em
+                                            {{
+                                                formatarData(
+                                                    candidatura.batismo_data,
+                                                )
+                                            }}
+                                            <template
+                                                v-if="candidatura.batismo_local"
+                                            >
+                                                ·
+                                                {{ candidatura.batismo_local }}
+                                            </template>
+                                        </template>
+                                        <template v-else>
+                                            Batismo ainda não registrado
+                                        </template>
+                                    </span>
+                                </div>
+                                <StatusTag :tone="candidatura.status_tom">
+                                    {{ candidatura.status_rotulo }}
+                                </StatusTag>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div
+                        v-if="transferencias.length > 0"
+                        :class="batismos.length > 0 ? 'mt-4' : ''"
+                    >
+                        <p class="field-label mb-2">Transferências de saída</p>
+                        <ul class="flex flex-col gap-2">
+                            <li
+                                v-for="saida in transferencias"
+                                :key="saida.id"
+                                class="flex items-center justify-between gap-3 rounded-[10px] border border-border px-3 py-2.5"
+                            >
+                                <div class="flex min-w-0 flex-col">
+                                    <span
+                                        class="truncate text-[13px] font-medium"
+                                    >
+                                        {{ saida.igreja_destino }}
+                                    </span>
+                                    <span
+                                        class="text-[11.5px] text-muted-foreground"
+                                    >
+                                        {{ formatarData(saida.data) }}
+                                        <template v-if="saida.cidade_destino">
+                                            · {{ saida.cidade_destino }}
+                                            <template
+                                                v-if="saida.estado_destino"
+                                            >
+                                                /{{ saida.estado_destino }}
+                                            </template>
+                                        </template>
+                                    </span>
+                                </div>
+                                <a
+                                    :href="
+                                        transferenciasRoutes.carta.url(saida.id)
+                                    "
+                                    class="shrink-0 text-[12px] font-medium text-primary"
+                                >
+                                    Carta em PDF
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
                 </section>
 
                 <section class="adm-card p-5 sm:p-6">

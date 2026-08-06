@@ -21,8 +21,10 @@ const props = withDefaults(
         mascara?: string | string[];
         dica?: string;
         autocomplete?: string;
+        /** Campo somente leitura — usado quando o valor vem de um vínculo. */
+        desabilitado?: boolean;
     }>(),
-    { type: 'text' },
+    { type: 'text', desabilitado: false },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [valor: string] }>();
@@ -50,7 +52,8 @@ const opcoesMascara = computed(() =>
             :type="type"
             :placeholder="placeholder"
             :autocomplete="autocomplete"
-            class="field-input mt-1"
+            :disabled="desabilitado"
+            class="field-input mt-1 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <input
             v-else
@@ -59,7 +62,8 @@ const opcoesMascara = computed(() =>
             :type="type"
             :placeholder="placeholder"
             :autocomplete="autocomplete"
-            class="field-input mt-1"
+            :disabled="desabilitado"
+            class="field-input mt-1 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <p
             v-if="dica && !error"

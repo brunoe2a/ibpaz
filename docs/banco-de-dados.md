@@ -36,7 +36,7 @@ Só existe **uma** com `tipo = sede`.
 
 | Tabela | O que guarda |
 |---|---|
-| `membros` | a ficha completa: 40+ colunas em 6 blocos, `status`, `forma_entrada`, `foto` |
+| `membros` | a ficha completa: 40+ colunas em 6 blocos, `status`, `forma_entrada`, `foto`, `conjuge_membro_id` |
 | `membro_filhos` | filhos do membro (nome e nascimento) |
 | `membro_historico_status` | toda mudança de status: anterior, novo, data, motivo, autor |
 | `transferencias_saida` | saída para outra igreja, com a data e a igreja de destino |
@@ -55,7 +55,12 @@ Só existe **uma** com `tipo = sede`.
 | `aulas_batismo` | aulas da turma (data e tema) |
 | `presencas_aula_batismo` | presença por aula × candidato |
 
-`candidatos_batismo.membro_id` é o que impede um batismo de virar dois membros.
+`candidatos_batismo.membro_id` é o que impede um batismo de virar dois membros — e, preenchido
+**na inscrição**, é o que permite inscrever quem já é membro sem redigitar a ficha.
+
+`membros.conjuge_membro_id` e `candidatos_batismo.conjuge_membro_id` ligam o cônjuge à ficha
+dele quando ele também é da igreja; `conjuge_nome` continua valendo para quem não é. As duas FKs
+usam `nullOnDelete`: apagar a ficha de um não pode apagar a do outro.
 
 ---
 
@@ -64,7 +69,7 @@ Só existe **uma** com `tipo = sede`.
 | Tabela | O que guarda |
 |---|---|
 | `departamentos` | nome, congregação, `ativo` |
-| `departamento_lideres` | líder — usuário do sistema **ou** nome livre |
+| `departamento_lideres` | líder — `membro_id` do cadastro **ou** nome livre |
 | `departamento_participantes` | membro, função, `data_entrada`, `data_saida` |
 
 Participação encerrada não é apagada: ganha `data_saida`.

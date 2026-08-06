@@ -62,6 +62,12 @@ class DepartamentoController extends Controller
             'departamentos' => $cards,
             'filtros' => $filtros,
             'congregacoes' => $this->congregacoes(),
+            // A lideranca e escolhida entre os membros cadastrados; a lista vai
+            // com a congregacao de cada um para a tela filtrar sem outra ida ao
+            // servidor quando a congregacao do departamento muda.
+            'membros' => Membro::opcoesDeSelect(
+                Membro::query()->visiveisPara($request->user())->presentes(),
+            ),
             'estatisticas' => $this->estatisticas($request),
         ]);
     }
@@ -305,16 +311,11 @@ class DepartamentoController extends Controller
      */
     private function membrosParaSelect(Departamento $departamento): array
     {
-        return Membro::query()
-            ->where('congregacao_id', $departamento->congregacao_id)
-            ->presentes()
-            ->orderBy('nome')
-            ->get(['id', 'nome'])
-            ->map(fn (Membro $membro): array => [
-                'value' => (string) $membro->id,
-                'label' => $membro->nome,
-            ])
-            ->all();
+        return Membro::opcoesDeSelect(
+            Membro::query()
+                ->where('congregacao_id', $departamento->congregacao_id)
+                ->presentes(),
+        );
     }
 
     /**

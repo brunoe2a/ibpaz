@@ -14,7 +14,7 @@ manual de autorização rota a rota e testes de regressão para o que foi encont
 | Achados de severidade **alta** | 2 — corrigidos |
 | Achados de severidade **média** | 3 — corrigidos |
 | Achados de severidade **baixa** / observações | 4 — corrigidos ou aceitos com justificativa |
-| Testes de regressão criados | 19 (`tests/Feature/Seguranca/`) |
+| Testes de regressão criados | 20 (`tests/Feature/Seguranca/`) |
 
 Nenhum achado em aberto.
 
@@ -75,8 +75,12 @@ embutida em iframe (clickjacking).
 - **`style-src` com `unsafe-inline`, de propósito.** O Vue aplica `:style` em componentes (cor
   do evento no calendário, altura do gráfico). Como a diretiva não tem nonce, o `unsafe-inline`
   continua valendo — e o risco de injeção via CSS é muito menor que o de script.
-- **CSP não é publicada com o Vite em modo dev**, onde os assets vêm de outra origem. Fechar a
-  política ali quebraria o desenvolvimento sem proteger nada.
+- **A CSP é publicada sempre**, inclusive em desenvolvimento: quando o Vite está servindo os
+  assets, a origem do dev server entra na política (e `ws:` em `connect-src`, para o HMR). A
+  primeira versão **desligava** a CSP nesse caso — e bastou um `npm run dev` mal encerrado
+  deixando `public/hot` para trás para os testes de CSP passarem a conferir uma resposta sem
+  cabeçalho nenhum: verdes, sem verificar nada. Corrigido, com teste de regressão
+  (`test_csp_continua_valendo_com_o_vite_em_modo_dev`).
 
 **Regressão.** `tests/Feature/Seguranca/CabecalhosDeSegurancaTest.php` — inclusive um teste que
 confere se o nonce da CSP é o mesmo do script inline. Sem essa checagem, uma mudança no blade
@@ -227,7 +231,7 @@ Isso é processo, não código — mas sem isso a conformidade fica incompleta.
 composer types:check                 # PHPStan nível 7
 composer lint:check                  # Pint
 npm run lint:check                   # ESLint
-php artisan test                     # 225 testes, 19 deles de segurança
+php artisan test                     # 237 testes, 20 deles de segurança
 composer audit                       # CVEs nas dependências PHP
 npm audit                            # CVEs nas dependências JS
 php artisan route:list --except-vendor   # conferir permissão rota a rota

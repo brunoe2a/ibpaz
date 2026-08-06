@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     Droplets,
     FileText,
     GraduationCap,
+    Link2,
     Pencil,
     Plus,
     Search,
@@ -25,10 +26,15 @@ import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import {
+    SearchableSelect,
+    SimpleSelect,
+} from '@/components/ui/searchable-select';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData, formatarTelefone } from '@/lib/mascaras';
+import { opcoesPorNome } from '@/lib/opcoes';
 import * as batismoRoutes from '@/routes/batismo';
 import * as turmasRoutes from '@/routes/turmas-batismo';
 
@@ -74,6 +80,7 @@ const props = defineProps<{
         turma_batismo_id: string;
     };
     congregacoes: OpcaoCongregacao[];
+    membros_sem_candidatura: { value: string; label: string }[];
     opcoes: {
         status: { value: string; label: string }[];
         status_turma: { value: string; label: string }[];
@@ -107,6 +114,29 @@ function definirCongregacao(valor: number | null): void {
 
 // ------------------------------------------------------------ Nova turma
 const modalTurma = ref(false);
+
+// ------------------------- Inscrever quem já é membro
+const modalMembro = ref(false);
+const membroEscolhido = ref('');
+
+/**
+ * Leva para a ficha já preenchida com o cadastro do membro.
+ *
+ * O preenchimento é feito no servidor (`batismo.create?membro_id=`), e não
+ * copiando campos no cliente: o recorte de congregação e a permissão precisam
+ * valer também para este caminho.
+ */
+function inscreverMembro(): void {
+    if (membroEscolhido.value === '') {
+        return;
+    }
+
+    router.get(
+        batismoRoutes.create.url({
+            query: { membro_id: membroEscolhido.value },
+        }),
+    );
+}
 
 const formTurma = useForm({
     congregacao_id: null as number | null,
@@ -185,6 +215,8 @@ function excluir(candidato: Candidato): void {
         { preserveState: true },
     );
 }
+
+const opcoesDeTurma = computed(() => opcoesPorNome(props.turmas));
 </script>
 
 <template>
@@ -205,6 +237,18 @@ function excluir(candidato: Candidato): void {
                 >
                     <GraduationCap class="size-4" />
                     Nova turma
+                </button>
+                <button
+                    v-if="pode('batismo.cadastrar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="
+                        membroEscolhido = '';
+                        modalMembro = true;
+                    "
+                >
+                    <Link2 class="size-4" />
+                    Inscrever membro
                 </button>
                 <Link
                     v-if="pode('batismo.cadastrar')"
@@ -329,30 +373,25 @@ function excluir(candidato: Candidato): void {
                     />
                 </div>
 
-                <select
-                    v-model="filtros.turma_batismo_id"
-                    class="field-input xl:w-48"
-                >
-                    <option value="">Todas as turmas</option>
-                    <option
-                        v-for="turma in turmas"
-                        :key="turma.id"
-                        :value="String(turma.id)"
-                    >
-                        {{ turma.nome }}
-                    </option>
-                </select>
+                <div class="xl:w-48">
+                    <SimpleSelect
+                        v-model="filtros.turma_batismo_id"
+                        :options="opcoesDeTurma"
+                        allow-empty
+                        empty-label="Todas as turmas"
+                        placeholder="Todas as turmas"
+                    />
+                </div>
 
-                <select v-model="filtros.status" class="field-input xl:w-44">
-                    <option value="">Todos os status</option>
-                    <option
-                        v-for="status in opcoes.status"
-                        :key="status.value"
-                        :value="status.value"
-                    >
-                        {{ status.label }}
-                    </option>
-                </select>
+                <div class="xl:w-44">
+                    <SimpleSelect
+                        v-model="filtros.status"
+                        :options="[...opcoes.status]"
+                        allow-empty
+                        empty-label="Todos os status"
+                        placeholder="Todos os status"
+                    />
+                </div>
 
                 <button
                     type="button"
@@ -508,6 +547,52 @@ function excluir(candidato: Candidato): void {
             </div>
         </section>
     </div>
+
+    <!-- Modal: inscrever membro já cadastrado -->
+    <Modal
+        :open="modalMembro"
+        titulo="Inscrever membro já cadastrado"
+        eyebrow="Batismo"
+        @close="modalMembro = false"
+    >
+        <p class="mb-4 text-[13px] text-muted-foreground">
+            A ficha de batismo virá preenchida com o cadastro da pessoa, e o
+            batismo será registrado na ficha dela — sem duplicar dados.
+        </p>
+
+        <label class="field-label">Membro</label>
+        <div class="mt-1">
+            <SearchableSelect
+                v-model="membroEscolhido"
+                :options="membros_sem_candidatura"
+                placeholder="Buscar pelo nome..."
+            />
+        </div>
+        <p
+            v-if="membros_sem_candidatura.length === 0"
+            class="mt-2 text-[12.5px] text-muted-foreground"
+        >
+            Todos os membros já têm uma ficha de batismo.
+        </p>
+
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="modalMembro = false"
+            >
+                Cancelar
+            </button>
+            <button
+                type="button"
+                :disabled="membroEscolhido === ''"
+                class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                @click="inscreverMembro"
+            >
+                Abrir ficha
+            </button>
+        </template>
+    </Modal>
 
     <!-- Modal: nova turma -->
     <Modal

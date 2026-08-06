@@ -23,6 +23,8 @@ import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData, formatarTelefone } from '@/lib/mascaras';
+import { SimpleSelect } from '@/components/ui/searchable-select';
+import { paraOpcoes } from '@/lib/opcoes';
 import * as eventosRoutes from '@/routes/eventos';
 import * as inscricoesRoutes from '@/routes/eventos/inscricoes';
 import * as presencasRoutes from '@/routes/eventos/presencas';
@@ -400,6 +402,15 @@ function salvarEquipe(): void {
 function excluirLinha(url: string, mensagem: string): void {
     void confirmDelete(mensagem, url, { preserveState: true });
 }
+
+/** Os dias do evento como opcoes, ja no formato dd/mm/aaaa. */
+const opcoesDeDataDoEvento = computed(() =>
+    paraOpcoes(
+        props.evento.datas,
+        (data) => data,
+        (data) => formatarData(data),
+    ),
+);
 </script>
 
 <template>
@@ -587,20 +598,13 @@ function excluirLinha(url: string, mensagem: string): void {
             <div class="adm-card flex flex-wrap items-end gap-3 p-4">
                 <div>
                     <label class="field-label" for="presenca-data">Dia</label>
-                    <select
-                        id="presenca-data"
-                        v-model="dataDaChamada"
-                        class="field-input mt-1"
-                        @change="prepararChamada"
-                    >
-                        <option
-                            v-for="data in evento.datas"
-                            :key="data"
-                            :value="data"
-                        >
-                            {{ formatarData(data) }}
-                        </option>
-                    </select>
+                    <div id="presenca-data" class="mt-1">
+                        <SimpleSelect
+                            v-model="dataDaChamada"
+                            :options="opcoesDeDataDoEvento"
+                            @update:model-value="prepararChamada"
+                        />
+                    </div>
                 </div>
 
                 <button
@@ -1216,21 +1220,37 @@ function excluirLinha(url: string, mensagem: string): void {
                         <label class="field-label" for="equipe-membros">
                             Membros escalados
                         </label>
-                        <select
+                        <!--
+                            Seleção múltipla: o `<select multiple>` nativo é
+                            desconfortável (exige Ctrl+clique e não avisa disso)
+                            e destoa do resto. Uma lista rolável de caixas de
+                            seleção resolve os dois problemas.
+                        -->
+                        <div
                             id="equipe-membros"
-                            v-model="formEquipe.membros"
-                            multiple
-                            size="4"
-                            class="field-input mt-1"
+                            class="mt-1 max-h-40 overflow-y-auto rounded-[10px] border border-border bg-card p-1"
                         >
-                            <option
+                            <label
                                 v-for="membro in membros"
                                 :key="membro.value"
-                                :value="Number(membro.value)"
+                                class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-secondary"
                             >
-                                {{ membro.label }}
-                            </option>
-                        </select>
+                                <input
+                                    v-model="formEquipe.membros"
+                                    type="checkbox"
+                                    :value="Number(membro.value)"
+                                    class="size-3.5 accent-[var(--primary)]"
+                                />
+                                <span class="truncate">{{ membro.label }}</span>
+                            </label>
+
+                            <p
+                                v-if="membros.length === 0"
+                                class="px-2 py-3 text-center text-[12.5px] text-muted-foreground"
+                            >
+                                Nenhum membro disponível.
+                            </p>
+                        </div>
                         <InputError :message="formEquipe.errors.membros" />
                     </div>
                     <button

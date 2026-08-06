@@ -20,6 +20,8 @@ import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
+import { OPCOES_DE_SITUACAO_FEMININA, paraOpcoes } from '@/lib/opcoes';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
@@ -175,6 +177,15 @@ function excluir(congregacao: Congregacao): void {
         { preserveState: true },
     );
 }
+
+/** As UFs sao uma lista de strings; o select trabalha com { value, label }. */
+const opcoesDeEstado = computed(() =>
+    paraOpcoes(
+        UNIDADES_FEDERATIVAS,
+        (uf) => uf,
+        (uf) => uf,
+    ),
+);
 </script>
 
 <template>
@@ -247,22 +258,25 @@ function excluir(congregacao: Congregacao): void {
                     />
                 </div>
 
-                <select v-model="filtros.tipo" class="field-input lg:w-44">
-                    <option value="">Sede e filiais</option>
-                    <option
-                        v-for="tipo in tipos"
-                        :key="tipo.value"
-                        :value="tipo.value"
-                    >
-                        {{ tipo.label }}
-                    </option>
-                </select>
+                <div class="lg:w-44">
+                    <SimpleSelect
+                        v-model="filtros.tipo"
+                        :options="[...tipos]"
+                        allow-empty
+                        empty-label="Sede e filiais"
+                        placeholder="Sede e filiais"
+                    />
+                </div>
 
-                <select v-model="filtros.status" class="field-input lg:w-40">
-                    <option value="">Todas</option>
-                    <option value="ativa">Ativas</option>
-                    <option value="inativa">Inativas</option>
-                </select>
+                <div class="lg:w-40">
+                    <SimpleSelect
+                        v-model="filtros.status"
+                        :options="OPCOES_DE_SITUACAO_FEMININA"
+                        allow-empty
+                        empty-label="Todas"
+                        placeholder="Todas"
+                    />
+                </div>
 
                 <button
                     type="button"
@@ -427,19 +441,13 @@ function excluir(congregacao: Congregacao): void {
                 </div>
                 <div>
                     <label class="field-label" for="cong-tipo">Tipo</label>
-                    <select
-                        id="cong-tipo"
-                        v-model="form.tipo"
-                        class="field-input mt-1"
-                    >
-                        <option
-                            v-for="tipo in tiposDisponiveis"
-                            :key="tipo.value"
-                            :value="tipo.value"
-                        >
-                            {{ tipo.label }}
-                        </option>
-                    </select>
+                    <div id="cong-tipo" class="mt-1">
+                        <SimpleSelect
+                            v-model="form.tipo"
+                            :options="[...tiposDisponiveis]"
+                            placeholder="Selecione o tipo"
+                        />
+                    </div>
                     <InputError :message="form.errors.tipo" />
                 </div>
             </div>
@@ -494,20 +502,15 @@ function excluir(congregacao: Congregacao): void {
                 </div>
                 <div>
                     <label class="field-label" for="cong-estado">Estado</label>
-                    <select
-                        id="cong-estado"
-                        v-model="form.estado"
-                        class="field-input mt-1"
-                    >
-                        <option value="">—</option>
-                        <option
-                            v-for="uf in UNIDADES_FEDERATIVAS"
-                            :key="uf"
-                            :value="uf"
-                        >
-                            {{ uf }}
-                        </option>
-                    </select>
+                    <div id="cong-estado" class="mt-1">
+                        <SimpleSelect
+                            v-model="form.estado"
+                            :options="opcoesDeEstado"
+                            allow-empty
+                            empty-label="—"
+                            placeholder="—"
+                        />
+                    </div>
                     <InputError :message="form.errors.estado" />
                 </div>
             </div>

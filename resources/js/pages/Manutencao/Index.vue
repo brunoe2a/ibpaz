@@ -24,10 +24,12 @@ import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
+import { opcoesPorNome } from '@/lib/opcoes';
 import * as manutencaoRoutes from '@/routes/manutencao';
 import * as setoresRoutes from '@/routes/manutencao/setores';
 
@@ -200,6 +202,8 @@ function removerSetor(setor: Setor): void {
         { preserveState: true },
     );
 }
+
+const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
 </script>
 
 <template>
@@ -295,38 +299,35 @@ function removerSetor(setor: Setor): void {
                 />
             </div>
 
-            <select v-model="filtros.setor_id" class="field-input xl:w-52">
-                <option value="">Todos os setores</option>
-                <option
-                    v-for="setor in setores"
-                    :key="setor.id"
-                    :value="String(setor.id)"
-                >
-                    {{ setor.nome }}
-                </option>
-            </select>
+            <div class="xl:w-52">
+                <SimpleSelect
+                    v-model="filtros.setor_id"
+                    :options="opcoesDeSetor"
+                    allow-empty
+                    empty-label="Todos os setores"
+                    placeholder="Todos os setores"
+                />
+            </div>
 
-            <select v-model="filtros.status" class="field-input xl:w-40">
-                <option value="">Todos os status</option>
-                <option
-                    v-for="status in opcoes.status"
-                    :key="status.value"
-                    :value="status.value"
-                >
-                    {{ status.label }}
-                </option>
-            </select>
+            <div class="xl:w-40">
+                <SimpleSelect
+                    v-model="filtros.status"
+                    :options="[...opcoes.status]"
+                    allow-empty
+                    empty-label="Todos os status"
+                    placeholder="Todos os status"
+                />
+            </div>
 
-            <select v-model="filtros.prioridade" class="field-input xl:w-40">
-                <option value="">Prioridades</option>
-                <option
-                    v-for="p in opcoes.prioridades"
-                    :key="p.value"
-                    :value="p.value"
-                >
-                    {{ p.label }}
-                </option>
-            </select>
+            <div class="xl:w-40">
+                <SimpleSelect
+                    v-model="filtros.prioridade"
+                    :options="[...opcoes.prioridades]"
+                    allow-empty
+                    empty-label="Prioridades"
+                    placeholder="Prioridades"
+                />
+            </div>
 
             <button
                 type="button"

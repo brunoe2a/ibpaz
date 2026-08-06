@@ -71,6 +71,17 @@ class BatismoController extends Controller
 
         return inertia('Batismo/Index', [
             'candidatos' => $candidatos,
+            // Membros que ainda nao tem candidatura viva — o atalho "inscrever
+            // membro ja cadastrado" so oferece quem pode ser inscrito.
+            'membros_sem_candidatura' => Membro::opcoesDeSelect(
+                Membro::query()
+                    ->visiveisPara($request->user())
+                    ->presentes()
+                    ->whereNotIn(
+                        'id',
+                        CandidatoBatismo::query()->whereNotNull('membro_id')->select('membro_id'),
+                    ),
+            ),
             'turmas' => $this->turmasResumidas($request),
             'filtros' => $filtros,
             'congregacoes' => $this->congregacoes(),
@@ -84,13 +95,83 @@ class BatismoController extends Controller
 
     public function create(Request $request): Response
     {
+        $membro = $this->membroDoAtalho($request);
+
         return inertia('Batismo/Form', [
-            'candidato' => null,
+            // Inscrição de quem já é membro: a ficha vem preenchida do cadastro
+            // dele. É o ponto todo do vínculo — a mesma pessoa não é digitada
+            // duas vezes.
+            'candidato' => $membro === null ? null : $this->fichaAPartirDoMembro($membro),
+            'membro_vinculado' => $membro === null ? null : [
+                'id' => $membro->id,
+                'nome' => $membro->nome,
+            ],
             'congregacoes' => $this->congregacoes(),
-            'congregacao_padrao' => Congregacao::sede()?->id,
+            'congregacao_padrao' => $membro instanceof Membro
+                ? $membro->congregacao_id
+                : Congregacao::sede()?->id,
             'turmas' => $this->turmasParaSelect($request),
-            'opcoes' => $this->opcoesDaFicha(),
+            'opcoes' => $this->opcoesDaFicha($request),
         ]);
+    }
+
+    /**
+     * Membro indicado no atalho "inscrever membro já cadastrado".
+     *
+     * Passa pelo mesmo recorte das listagens: ninguém inscreve alguém de outra
+     * congregação escrevendo o id na URL.
+     */
+    private function membroDoAtalho(Request $request): ?Membro
+    {
+        $id = $request->query('membro_id');
+
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        return Membro::query()
+            ->visiveisPara($request->user())
+            ->find((int) $id);
+    }
+
+    /**
+     * A ficha de batismo pré-preenchida com o cadastro do membro.
+     *
+     * Os campos comuns são exatamente os mesmos das duas fichas físicas — a
+     * lista mora em `CamposDaFicha` justamente para não divergir aqui.
+     *
+     * @return array<string, mixed>
+     */
+    private function fichaAPartirDoMembro(Membro $membro): array
+    {
+        $membro->loadMissing('filhos');
+
+        $ficha = [];
+
+        foreach (CandidatoBatismo::camposComuns() as $campo) {
+            $ficha[$campo] = $membro->{$campo};
+        }
+
+        return [
+            ...$ficha,
+            'id' => null,
+            'membro_id' => $membro->id,
+            'congregacao_id' => $membro->congregacao_id,
+            'status' => StatusCandidato::Inscrito->value,
+            'sexo' => $membro->sexo->value,
+            'estado_civil' => $membro->estado_civil?->value,
+            'escolaridade' => $membro->escolaridade?->value,
+            'conjuge_escolaridade' => $membro->conjuge_escolaridade?->value,
+            'data_nascimento' => $membro->data_nascimento?->format('Y-m-d'),
+            'data_casamento' => $membro->data_casamento?->format('Y-m-d'),
+            'batismo_data' => null,
+            // Já é membro: a pergunta "deseja se tornar membro" não se aplica.
+            'deseja_ser_membro' => true,
+            'filhos' => $membro->filhos->map(fn ($filho): array => [
+                'nome' => $filho->nome,
+                'data_nascimento' => $filho->data_nascimento?->format('Y-m-d'),
+            ])->all(),
+        ];
     }
 
     public function edit(Request $request, CandidatoBatismo $candidato): Response
@@ -98,12 +179,18 @@ class BatismoController extends Controller
         $this->garantirAcesso($request, $candidato);
         $candidato->load('filhos');
 
+        $candidato->loadMissing('membro:id,nome');
+
         return inertia('Batismo/Form', [
             'candidato' => $this->ficha($candidato),
+            'membro_vinculado' => $candidato->membro === null ? null : [
+                'id' => $candidato->membro->id,
+                'nome' => $candidato->membro->nome,
+            ],
             'congregacoes' => $this->congregacoes(),
             'congregacao_padrao' => $candidato->congregacao_id,
             'turmas' => $this->turmasParaSelect($request),
-            'opcoes' => $this->opcoesDaFicha(),
+            'opcoes' => $this->opcoesDaFicha($request),
         ]);
     }
 
@@ -243,7 +330,7 @@ class BatismoController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function opcoesDaFicha(): array
+    private function opcoesDaFicha(Request $request): array
     {
         return [
             'sexos' => Sexo::paraSelect(),
@@ -251,6 +338,9 @@ class BatismoController extends Controller
             'escolaridades' => Escolaridade::paraSelect(),
             'formas_entrada' => FormaEntrada::paraSelect(),
             'status' => StatusCandidato::paraSelect(),
+            'membros' => Membro::opcoesDeSelect(
+                Membro::query()->visiveisPara($request->user())->presentes(),
+            ),
         ];
     }
 

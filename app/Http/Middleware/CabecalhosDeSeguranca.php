@@ -43,44 +43,60 @@ class CabecalhosDeSeguranca
             );
         }
 
-        if ($this->devePublicarCsp()) {
-            $resposta->headers->set('Content-Security-Policy', $this->csp($nonce, $request));
-        }
+        $resposta->headers->set('Content-Security-Policy', $this->csp($nonce, $request));
 
         return $resposta;
     }
 
     /**
-     * Em `npm run dev` o Vite serve os assets de outra origem e injeta codigo
-     * proprio — uma CSP fechada quebraria o desenvolvimento sem proteger nada,
-     * porque a maquina do dev nao esta exposta.
+     * Origem do servidor de desenvolvimento do Vite, quando ele está no ar.
+     *
+     * A CSP é publicada **sempre**, inclusive em desenvolvimento — desligá-la
+     * ali deixava a suíte de testes refém de um arquivo `public/hot` esquecido:
+     * bastava um `npm run dev` mal encerrado para os testes de CSP passarem a
+     * verificar uma resposta sem cabeçalho nenhum. Em vez de desligar, a
+     * política ganha a origem do dev server.
      */
-    private function devePublicarCsp(): bool
+    private function origemDoVite(): ?string
     {
-        return ! Vite::isRunningHot();
+        if (! Vite::isRunningHot()) {
+            return null;
+        }
+
+        $hot = @file_get_contents(public_path('hot'));
+
+        return $hot === false ? null : trim($hot);
     }
 
     private function csp(string $nonce, Request $request): string
     {
+        $vite = $this->origemDoVite();
+        $extra = $vite === null ? '' : ' '.$vite;
+
         $diretivas = [
-            "default-src 'self'",
+            "default-src 'self'{$extra}",
 
             // Scripts: so os do proprio build, marcados com o nonce da
             // requisicao. Sem `unsafe-inline` e sem `unsafe-eval`.
-            "script-src 'self' 'nonce-{$nonce}'",
+            "script-src 'self' 'nonce-{$nonce}'{$extra}",
 
             // Estilos precisam de `unsafe-inline`: o Vue aplica `:style` nos
             // componentes (cor do evento no calendario, altura do grafico) e o
             // Blade tem o `<style>` que evita o flash de tema claro. Como nao
             // ha nonce nesta diretiva, o `unsafe-inline` continua valendo.
-            "style-src 'self' 'unsafe-inline'",
+            "style-src 'self' 'unsafe-inline'{$extra}",
 
             // `data:` para os PDFs e icones embutidos; `https:` para as fotos
             // de membro servidas pelo S3.
-            "img-src 'self' data: blob: https:",
+            "img-src 'self' data: blob: https:{$extra}",
 
-            "font-src 'self' data:",
-            "connect-src 'self'",
+            "font-src 'self' data:{$extra}",
+
+            // Em desenvolvimento, o HMR do Vite conversa por WebSocket — sem
+            // `ws:` a tela nao recarrega sozinha ao salvar um arquivo.
+            'connect-src '.($vite === null
+                ? "'self'"
+                : "'self' {$vite} ".str_replace('http', 'ws', $vite)),
 
             // Nada de plugin, nada de <base> trocado, e o formulario so posta
             // para o proprio sistema.

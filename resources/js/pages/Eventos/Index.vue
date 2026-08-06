@@ -19,6 +19,7 @@ import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
@@ -202,16 +203,15 @@ function abrirEvento(id: number): void {
                 placeholder="Ano"
             />
 
-            <select v-model="filtros.status" class="field-input xl:w-48">
-                <option value="">Todos os status</option>
-                <option
-                    v-for="status in opcoes.status"
-                    :key="status.value"
-                    :value="status.value"
-                >
-                    {{ status.label }}
-                </option>
-            </select>
+            <div class="xl:w-48">
+                <SimpleSelect
+                    v-model="filtros.status"
+                    :options="[...opcoes.status]"
+                    allow-empty
+                    empty-label="Todos os status"
+                    placeholder="Todos os status"
+                />
+            </div>
 
             <div class="xl:w-52">
                 <CongregacaoSelect

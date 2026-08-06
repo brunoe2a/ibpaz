@@ -15,6 +15,7 @@ import { computed, reactive } from 'vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import PageHero from '@/components/PageHero.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
 import { usePermissoes } from '@/composables/usePermissoes';
 import * as calendarioRoutes from '@/routes/calendario';
 import * as cozinhaRoutes from '@/routes/cozinha';
@@ -270,6 +271,11 @@ const MESES = [
     'Novembro',
     'Dezembro',
 ];
+
+/** Os meses viram opções 1..12 — o filtro guarda o número como texto. */
+const opcoesDeMes = computed(() =>
+    MESES.map((nome, i) => ({ value: String(i + 1), label: nome })),
+);
 </script>
 
 <template>
@@ -340,59 +346,42 @@ const MESES = [
 
                 <div>
                     <label class="field-label" for="rel-mes">Mês</label>
-                    <select
-                        id="rel-mes"
-                        v-model="filtros.mes"
-                        class="field-input mt-1"
-                    >
-                        <option
-                            v-for="(nome, i) in MESES"
-                            :key="nome"
-                            :value="i + 1"
-                        >
-                            {{ nome }}
-                        </option>
-                    </select>
+                    <div id="rel-mes" class="mt-1">
+                        <SimpleSelect
+                            v-model="filtros.mes"
+                            :options="opcoesDeMes"
+                        />
+                    </div>
                 </div>
 
                 <div>
                     <label class="field-label" for="rel-status">
                         Status do membro
                     </label>
-                    <select
-                        id="rel-status"
-                        v-model="filtros.status"
-                        class="field-input mt-1"
-                    >
-                        <option value="">Todos</option>
-                        <option
-                            v-for="status in opcoes.status_membro"
-                            :key="status.value"
-                            :value="status.value"
-                        >
-                            {{ status.label }}
-                        </option>
-                    </select>
+                    <div id="rel-status" class="mt-1">
+                        <SimpleSelect
+                            v-model="filtros.status"
+                            :options="[...opcoes.status_membro]"
+                            allow-empty
+                            empty-label="Todos"
+                            placeholder="Todos"
+                        />
+                    </div>
                 </div>
 
                 <div>
                     <label class="field-label" for="rel-entrada">
                         Forma de entrada
                     </label>
-                    <select
-                        id="rel-entrada"
-                        v-model="filtros.forma_entrada"
-                        class="field-input mt-1"
-                    >
-                        <option value="">Todas</option>
-                        <option
-                            v-for="forma in opcoes.formas_entrada"
-                            :key="forma.value"
-                            :value="forma.value"
-                        >
-                            {{ forma.label }}
-                        </option>
-                    </select>
+                    <div id="rel-entrada" class="mt-1">
+                        <SimpleSelect
+                            v-model="filtros.forma_entrada"
+                            :options="[...opcoes.formas_entrada]"
+                            allow-empty
+                            empty-label="Todas"
+                            placeholder="Todas"
+                        />
+                    </div>
                 </div>
             </div>
         </section>

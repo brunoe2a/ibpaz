@@ -5,6 +5,8 @@ import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import SecaoFicha from '@/components/ficha/SecaoFicha.vue';
+import InputError from '@/components/InputError.vue';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { usarFicha } from '@/composables/useFichaCompartilhada';
 import type { BlocoFamilia, OpcoesDaFicha } from '@/types/ficha';
 
@@ -15,12 +17,34 @@ import type { BlocoFamilia, OpcoesDaFicha } from '@/types/ficha';
  * também tem filhos, e escondê-los atrás de um campo de estado civil apagaria
  * dado real da secretaria.
  */
-defineProps<{ opcoes: OpcoesDaFicha }>();
+const props = defineProps<{ opcoes: OpcoesDaFicha }>();
 
 const form = usarFicha<BlocoFamilia>();
 const errors = computed(() => form.errors);
 
 const ehCasado = computed(() => form.estado_civil === 'casado');
+
+const temVinculo = computed(() => form.conjuge_membro_id !== null);
+
+/**
+ * O select trabalha com string; a ficha guarda o id como número.
+ *
+ * Ao vincular, o nome escrito à mão é substituído pelo do cadastro — deixar os
+ * dois divergindo é o que este item veio resolver.
+ */
+const conjugeVinculado = computed({
+    get: () =>
+        form.conjuge_membro_id === null ? '' : String(form.conjuge_membro_id),
+    set: (valor: string) => {
+        form.conjuge_membro_id = valor === '' ? null : Number(valor);
+
+        const escolhido = props.opcoes.membros.find((m) => m.value === valor);
+
+        if (escolhido) {
+            form.conjuge_nome = escolhido.label;
+        }
+    },
+});
 
 function adicionarFilho(): void {
     form.filhos.push({ nome: '', data_nascimento: null });
@@ -39,10 +63,39 @@ function removerFilho(indice: number): void {
         :icone="HeartHandshake"
     >
         <div v-if="ehCasado" class="grid gap-4 sm:grid-cols-6">
+            <!--
+                Cônjuge que também é da igreja vira vínculo, não texto: mudou o
+                nome no cadastro dele, muda aqui. Quem não é membro continua
+                sendo escrito à mão, no campo ao lado.
+            -->
+            <div class="sm:col-span-3">
+                <label class="field-label">Cônjuge cadastrado na igreja</label>
+                <div class="mt-1">
+                    <SearchableSelect
+                        v-model="conjugeVinculado"
+                        :options="opcoes.membros"
+                        allow-empty
+                        empty-label="Não é membro da IBPaz"
+                        placeholder="Buscar pelo nome..."
+                    />
+                </div>
+                <p class="mt-1 text-[11.5px] text-muted-foreground">
+                    Ao vincular, a ficha do cônjuge também passa a apontar para
+                    esta.
+                </p>
+                <InputError :message="errors.conjuge_membro_id" />
+            </div>
+
             <div class="sm:col-span-3">
                 <CampoTexto
                     v-model="form.conjuge_nome"
                     label="Nome do cônjuge"
+                    :dica="
+                        temVinculo
+                            ? 'Preenchido pelo cadastro vinculado.'
+                            : undefined
+                    "
+                    :desabilitado="temVinculo"
                     :error="errors.conjuge_nome"
                 />
             </div>

@@ -50,6 +50,22 @@ class CandidatoBatismoRequest extends FormRequest
             ],
             'status' => ['nullable', Rule::enum(StatusCandidato::class)],
 
+            // Membro ja cadastrado que vai se batizar: a ficha nao e digitada
+            // de novo, e ligada. `Rule::unique` impede duas candidaturas vivas
+            // da mesma pessoa — o registro de quem ja foi batizado antes fica,
+            // porque tem soft delete e sai da checagem.
+            'membro_id' => [
+                'nullable', 'integer',
+                new PertenceAMesmaCongregacao(
+                    'membros',
+                    $this->congregacaoAlvo(),
+                    'O membro selecionado é de outra congregação.',
+                ),
+                Rule::unique('candidatos_batismo', 'membro_id')
+                    ->whereNull('deleted_at')
+                    ->ignore($this->candidato()?->getKey()),
+            ],
+
             'nome' => ['required', 'string', 'max:255'],
             'sexo' => ['required', Rule::enum(Sexo::class)],
             'estado_civil' => ['nullable', Rule::enum(EstadoCivil::class)],
@@ -74,6 +90,14 @@ class CandidatoBatismoRequest extends FormRequest
             'talentos' => ['nullable', 'string', 'max:2000'],
 
             'conjuge_nome' => ['nullable', 'string', 'max:255'],
+            'conjuge_membro_id' => [
+                'nullable', 'integer',
+                new PertenceAMesmaCongregacao(
+                    'membros',
+                    $this->congregacaoAlvo(),
+                    'O cônjuge selecionado é membro de outra congregação.',
+                ),
+            ],
             'conjuge_escolaridade' => ['nullable', Rule::enum(Escolaridade::class)],
             'conjuge_profissao' => ['nullable', 'string', 'max:255'],
             'conjuge_religiao' => ['nullable', 'string', 'max:255'],
@@ -127,6 +151,7 @@ class CandidatoBatismoRequest extends FormRequest
         if ($this->input('estado_civil') !== EstadoCivil::Casado->value) {
             $this->merge([
                 'conjuge_nome' => null,
+                'conjuge_membro_id' => null,
                 'conjuge_escolaridade' => null,
                 'conjuge_profissao' => null,
                 'conjuge_religiao' => null,

@@ -59,6 +59,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $preferencia_leitura
  * @property string|null $talentos
  * @property string|null $conjuge_nome
+ * @property int|null $conjuge_membro_id
  * @property Escolaridade|null $conjuge_escolaridade
  * @property string|null $conjuge_profissao
  * @property string|null $conjuge_religiao
@@ -81,7 +82,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'batismo_data', 'batismo_igreja', 'batismo_cidade', 'batismo_estado',
     'igreja_anterior_nome', 'igreja_anterior_cidade', 'igreja_anterior_estado',
     'preferencia_esporte', 'preferencia_comida', 'preferencia_leitura', 'talentos',
-    'conjuge_nome', 'conjuge_escolaridade', 'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
+    'conjuge_nome', 'conjuge_membro_id', 'conjuge_escolaridade', 'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
     'pertence_pg', 'pg_qual', 'motivo_escolha_ibpaz', 'observacoes',
 ])]
 class Membro extends Model
@@ -148,6 +149,71 @@ class Membro extends Model
         return $this->hasMany(DepartamentoParticipante::class)
             ->orderByRaw('data_saida IS NOT NULL')
             ->orderByDesc('data_entrada');
+    }
+
+    /**
+     * Cônjuge, quando ele também é membro da igreja.
+     *
+     * O nome escrito à mão (`conjuge_nome`) continua servindo para o cônjuge
+     * que não é da IBPaz — casamento com quem frequenta outra igreja, ou
+     * nenhuma, é o caso mais comum de todos.
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function conjuge(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'conjuge_membro_id');
+    }
+
+    /**
+     * Candidaturas ao batismo desta pessoa.
+     *
+     * @return HasMany<CandidatoBatismo, $this>
+     */
+    public function candidaturasAoBatismo(): HasMany
+    {
+        return $this->hasMany(CandidatoBatismo::class)->latest('created_at');
+    }
+
+    /** @return HasMany<TransferenciaSaida, $this> */
+    public function transferenciasDeSaida(): HasMany
+    {
+        return $this->hasMany(TransferenciaSaida::class)->latest('data');
+    }
+
+    /**
+     * Membros no formato que os selects do frontend consomem.
+     *
+     * Existia uma cópia disto em cada controller que precisava escolher um
+     * membro (cozinha, departamentos, eventos, ficha). O que muda de um para o
+     * outro é o recorte — e o recorte é justamente o que vem na consulta.
+     *
+     * A congregação vai junto porque algumas telas escolhem o membro **depois**
+     * de escolher a congregação, e precisam filtrar a lista sem uma segunda
+     * ida ao servidor. Quem não usa o campo simplesmente o ignora.
+     *
+     * @param  Builder<self>  $consulta
+     * @return array<int, array{value: string, label: string, congregacao_id: int}>
+     */
+    public static function opcoesDeSelect(Builder $consulta): array
+    {
+        return $consulta
+            ->orderBy('nome')
+            ->get(['id', 'nome', 'congregacao_id'])
+            ->map(fn (self $membro): array => [
+                'value' => (string) $membro->id,
+                'label' => $membro->nome,
+                'congregacao_id' => $membro->congregacao_id,
+            ])
+            ->all();
+    }
+
+    /** Nome do cônjuge: o do cadastro vinculado ou o texto escrito à mão. */
+    public function nomeDoConjuge(): ?string
+    {
+        $conjuge = $this->conjuge;
+
+        return $conjuge instanceof self ? $conjuge->nome : $this->conjuge_nome;
     }
 
     /** Idade em anos completos, ou null se a data de nascimento nao foi informada. */

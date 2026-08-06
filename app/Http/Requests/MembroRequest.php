@@ -9,6 +9,7 @@ use App\Enums\Sexo;
 use App\Http\Requests\Concerns\SanitizaCamposDeFicha;
 use App\Models\Membro;
 use App\Rules\CongregacaoPermitida;
+use App\Rules\PertenceAMesmaCongregacao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -96,6 +97,18 @@ class MembroRequest extends FormRequest
 
             // Familia
             'conjuge_nome' => ['nullable', 'string', 'max:255'],
+            // Conjuge que tambem e membro da igreja: vira vinculo, nao texto.
+            'conjuge_membro_id' => [
+                'nullable', 'integer',
+                // Ninguem e conjuge de si mesmo — e um clique fácil de dar
+                // numa lista onde o proprio nome aparece.
+                Rule::notIn(array_filter([$this->membroEmEdicao()?->getKey()])),
+                new PertenceAMesmaCongregacao(
+                    'membros',
+                    $this->congregacaoAlvo(),
+                    'O cônjuge selecionado é membro de outra congregação.',
+                ),
+            ],
             'conjuge_escolaridade' => ['nullable', Rule::enum(Escolaridade::class)],
             'conjuge_profissao' => ['nullable', 'string', 'max:255'],
             'conjuge_religiao' => ['nullable', 'string', 'max:255'],
@@ -141,6 +154,7 @@ class MembroRequest extends FormRequest
             'igreja_anterior_cidade' => 'cidade da igreja anterior',
             'igreja_anterior_estado' => 'estado da igreja anterior',
             'conjuge_nome' => 'nome do cônjuge',
+            'conjuge_membro_id' => 'cônjuge',
             'data_casamento' => 'data do casamento',
             'pg_qual' => 'qual PG',
             'motivo_escolha_ibpaz' => 'motivo da escolha da IBPaz',
@@ -179,12 +193,24 @@ class MembroRequest extends FormRequest
         if ($this->input('estado_civil') !== EstadoCivil::Casado->value) {
             $this->merge([
                 'conjuge_nome' => null,
+                'conjuge_membro_id' => null,
                 'conjuge_escolaridade' => null,
                 'conjuge_profissao' => null,
                 'conjuge_religiao' => null,
                 'data_casamento' => null,
             ]);
         }
+    }
+
+    /**
+     * Congregacao que o formulario esta mirando — usada pelas regras de
+     * consistencia entre entidades.
+     */
+    private function congregacaoAlvo(): ?int
+    {
+        $valor = $this->input('congregacao_id');
+
+        return $valor === null || $valor === '' ? null : (int) $valor;
     }
 
     private function membroEmEdicao(): ?Membro

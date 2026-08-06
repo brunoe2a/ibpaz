@@ -318,19 +318,9 @@ class CozinhaController extends Controller
      */
     private function membrosParaSelect(Request $request): array
     {
-        $lista = [];
-
-        foreach (
-            Membro::query()
-                ->visiveisPara($request->user())
-                ->presentes()
-                ->orderBy('nome')
-                ->get(['id', 'nome']) as $membro
-        ) {
-            $lista[] = ['value' => (string) $membro->id, 'label' => $membro->nome];
-        }
-
-        return $lista;
+        return Membro::opcoesDeSelect(
+            Membro::query()->visiveisPara($request->user())->presentes(),
+        );
     }
 
     /**

@@ -52,6 +52,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $curso_formacao
  * @property string|null $talentos
  * @property string|null $conjuge_nome
+ * @property int|null $conjuge_membro_id
  * @property Escolaridade|null $conjuge_escolaridade
  * @property string|null $conjuge_profissao
  * @property string|null $conjuge_religiao
@@ -70,7 +71,8 @@ use Spatie\Activitylog\Support\LogOptions;
     'telefone_residencial', 'celular', 'email',
     'ocupacao_principal', 'empresa', 'telefone_empresa', 'endereco_empresa',
     'escolaridade', 'curso_formacao', 'talentos',
-    'conjuge_nome', 'conjuge_escolaridade', 'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
+    'membro_id',
+    'conjuge_nome', 'conjuge_membro_id', 'conjuge_escolaridade', 'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
     'pertence_pg', 'pg_qual', 'motivo_escolha_ibpaz', 'deseja_ser_membro',
     'batismo_local', 'batismo_data',
 ])]

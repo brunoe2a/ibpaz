@@ -10,10 +10,13 @@ use App\Enums\StatusMembro;
 use App\Exports\MembrosExport;
 use App\Http\Requests\AlterarStatusMembroRequest;
 use App\Http\Requests\MembroRequest;
+use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
+use App\Models\TransferenciaSaida;
 use App\Services\ArquivoDoSistema;
 use App\Services\GerenciarStatusDoMembro;
+use App\Services\VinculoDeConjuge;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -31,6 +34,7 @@ class MembroController extends Controller
     public function __construct(
         private readonly ArquivoDoSistema $arquivos,
         private readonly GerenciarStatusDoMembro $status,
+        private readonly VinculoDeConjuge $conjuges,
     ) {}
 
     public function index(Request $request): Response
@@ -48,6 +52,7 @@ class MembroController extends Controller
                 'foto_url' => $this->arquivos->url($membro->foto),
                 'celular' => $membro->celular,
                 'congregacao_nome' => $membro->congregacao?->nome,
+                'conjuge_nome_exibicao' => $membro->nomeDoConjuge(),
                 'forma_entrada_rotulo' => $membro->forma_entrada->rotulo(),
                 'forma_entrada_tom' => $membro->forma_entrada->tom(),
                 'status' => $membro->status->value,
@@ -74,7 +79,7 @@ class MembroController extends Controller
             'membro' => null,
             'congregacoes' => $this->congregacoesParaSelect(),
             'congregacao_padrao' => Congregacao::sede()?->id,
-            'opcoes' => $this->opcoesDaFicha(),
+            'opcoes' => $this->opcoesDaFicha($request),
             // Atalho "novo membro por transferencia" (Etapa 05) chega por aqui.
             'forma_entrada_sugerida' => $request->query('forma_entrada'),
         ]);
@@ -87,8 +92,11 @@ class MembroController extends Controller
         $membro->load([
             'congregacao:id,nome',
             'filhos',
+            'conjuge:id,nome',
             'historicoStatus.registradoPor:id,name',
             'participacoesEmDepartamentos.departamento:id,nome',
+            'candidaturasAoBatismo.turma:id,nome',
+            'transferenciasDeSaida',
         ]);
 
         // Ficha completa e dado sensivel: quem abriu fica registrado.
@@ -117,6 +125,23 @@ class MembroController extends Controller
                 'data_saida' => $p->data_saida?->format('Y-m-d'),
                 'ativo' => $p->estaAtivo(),
             ]),
+            // A vida da pessoa na igreja, reunida: candidatura ao batismo e
+            // transferências saem das próprias tabelas, sem cópia de dado.
+            'batismos' => $membro->candidaturasAoBatismo->map(fn (CandidatoBatismo $candidato): array => [
+                'id' => $candidato->id,
+                'turma_nome' => $candidato->turma?->nome,
+                'status_rotulo' => $candidato->status->rotulo(),
+                'status_tom' => $candidato->status->tom(),
+                'batismo_data' => $candidato->batismo_data?->format('Y-m-d'),
+                'batismo_local' => $candidato->batismo_local,
+            ])->all(),
+            'transferencias' => $membro->transferenciasDeSaida->map(fn (TransferenciaSaida $saida): array => [
+                'id' => $saida->id,
+                'igreja_destino' => $saida->igreja_destino,
+                'cidade_destino' => $saida->cidade_destino,
+                'estado_destino' => $saida->estado_destino,
+                'data' => $saida->data->format('Y-m-d'),
+            ])->all(),
             'opcoes' => ['status' => StatusMembro::paraSelect()],
         ]);
     }
@@ -130,7 +155,7 @@ class MembroController extends Controller
             'membro' => $this->fichaCompleta($membro),
             'congregacoes' => $this->congregacoesParaSelect(),
             'congregacao_padrao' => $membro->congregacao_id,
-            'opcoes' => $this->opcoesDaFicha(),
+            'opcoes' => $this->opcoesDaFicha($request, $membro),
             'forma_entrada_sugerida' => null,
         ]);
     }
@@ -139,9 +164,12 @@ class MembroController extends Controller
     {
         $dados = $request->validated();
         $filhos = $dados['filhos'] ?? [];
-        unset($dados['filhos'], $dados['foto'], $dados['remover_foto']);
+        // O cônjuge é gravado depois: o vínculo é recíproco e precisa do id
+        // desta ficha, que só existe após o `save()`.
+        $conjugeId = $dados['conjuge_membro_id'] ?? null;
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id']);
 
-        $membro = DB::transaction(function () use ($request, $dados, $filhos): Membro {
+        $membro = DB::transaction(function () use ($request, $dados, $filhos, $conjugeId): Membro {
             $membro = new Membro($dados);
             $membro->status = StatusMembro::Ativo;
 
@@ -151,6 +179,7 @@ class MembroController extends Controller
 
             $membro->save();
             $this->sincronizarFilhos($membro, $filhos);
+            $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
             $this->status->registrarEntrada($membro, $request->user());
 
             return $membro;
@@ -167,9 +196,10 @@ class MembroController extends Controller
 
         $dados = $request->validated();
         $filhos = $dados['filhos'] ?? [];
-        unset($dados['filhos'], $dados['foto'], $dados['remover_foto']);
+        $conjugeId = $dados['conjuge_membro_id'] ?? null;
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id']);
 
-        DB::transaction(function () use ($request, $membro, $dados, $filhos): void {
+        DB::transaction(function () use ($request, $membro, $dados, $filhos, $conjugeId): void {
             $membro->fill($dados);
 
             if ($request->boolean('remover_foto')) {
@@ -187,6 +217,7 @@ class MembroController extends Controller
 
             $membro->save();
             $this->sincronizarFilhos($membro, $filhos);
+            $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
         });
 
         return redirect()
@@ -316,14 +347,25 @@ class MembroController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function opcoesDaFicha(): array
+    private function opcoesDaFicha(Request $request, ?Membro $emEdicao = null): array
     {
+        // Candidatos a conjuge: membros presentes que o usuario enxerga, menos
+        // a propria pessoa — ninguem e conjuge de si mesmo.
+        $conjuges = Membro::query()
+            ->visiveisPara($request->user())
+            ->presentes()
+            ->when(
+                $emEdicao !== null,
+                fn (Builder $q) => $q->whereKeyNot($emEdicao?->getKey()),
+            );
+
         return [
             'sexos' => Sexo::paraSelect(),
             'estados_civis' => EstadoCivil::paraSelect(),
             'escolaridades' => Escolaridade::paraSelect(),
             'formas_entrada' => FormaEntrada::paraSelect(),
             'status' => StatusMembro::paraSelect(),
+            'membros' => Membro::opcoesDeSelect($conjuges),
         ];
     }
 
@@ -361,6 +403,7 @@ class MembroController extends Controller
             'idade' => $membro->idade(),
             'foto_url' => $this->arquivos->url($membro->foto),
             'congregacao_nome' => $membro->congregacao?->nome,
+            'conjuge_nome_exibicao' => $membro->nomeDoConjuge(),
             'filhos' => $membro->relationLoaded('filhos')
                 ? $membro->filhos->map(fn ($filho): array => [
                     'nome' => $filho->nome,

@@ -31,9 +31,14 @@ Regras:
 1. **Trocar o status sempre gera uma linha de histórico** — com data, motivo e quem registrou.
    As duas coisas acontecem na mesma transação: não existe status mudado sem registro.
 2. Só membro **ativo** aparece nas seleções de departamento, cozinha e evento.
-3. A **foto** vai para o storage com nome aleatório (`ibpaz/membros/`); trocar apaga a anterior.
-4. A ficha em PDF leva o aviso de uso exclusivo da LGPD.
-5. **Abrir a ficha completa fica registrado no Activity Log** — é dado sensível.
+3. **Cônjuge que também é membro vira vínculo, não texto.** O campo de nome continua valendo
+   para quem não é da IBPaz. O vínculo é recíproco: ligar a ficha da Ana ao João liga a do João
+   à Ana, e trocar de cônjuge desfaz o vínculo anterior dos dois.
+4. A **foto** vai para o storage com nome aleatório (`ibpaz/membros/`); trocar apaga a anterior.
+5. A ficha em PDF leva o aviso de uso exclusivo da LGPD.
+6. **Abrir a ficha completa fica registrado no Activity Log** — é dado sensível.
+7. A ficha reúne, na seção **"Vida na igreja"**, a candidatura ao batismo e as transferências —
+   lidas das próprias tabelas pelo vínculo, sem cópia de dado.
 
 Saídas: ficha individual em PDF, listagem filtrada em Excel.
 
@@ -46,6 +51,10 @@ Turmas com aulas, candidatos, chamada de presença e batismo em lote.
 O candidato preenche **a mesma ficha do membro** — literalmente os mesmos componentes Vue e os
 mesmos campos no banco (`CandidatoBatismo::camposComuns()`). É o que garante que, ao batizar,
 nada seja redigitado.
+
+**Quem já é membro** é inscrito pelo atalho "Inscrever membro": a ficha vem preenchida do
+cadastro e o batismo é gravado na ficha que já existe — não nasce uma segunda pessoa. Cada
+membro só pode ter uma candidatura viva por vez.
 
 **Fluxo:** candidato inscrito → em aulas → batizado.
 
@@ -82,6 +91,10 @@ PG's, Projeto de Deus, Recepção, Secretaria, Tesouraria e Geral.
 Cada departamento tem **líderes** e **participantes**. Participação tem entrada e saída: quem
 sai continua no histórico com a data de saída, não desaparece.
 
+A liderança é escolhida **entre os membros cadastrados** da mesma congregação do departamento;
+o campo de nome livre fica para quem ainda não tem ficha. Vincular apaga o nome livre — os dois
+preenchidos deixariam a tela mostrando um nome e o banco guardando outro.
+
 O **líder de departamento** enxerga membros e edita o próprio departamento — o recorte "o meu
 departamento" é aplicado na consulta, não na permissão.
 
@@ -115,6 +128,8 @@ Regras:
 
 Escala de refeições por dia e turno (manhã, tarde, noite), com responsável, equipe e cardápio.
 
+- A grade do mês traz os **domingos**, os dias que já têm escala e os dias abertos pelo botão
+  "Escalar em outro dia" — sábado de evento, semana santa e virada do ano são escala de verdade.
 - Não existem **duas escalas para o mesmo dia e turno** na mesma congregação.
 - O responsável pode ser um departamento (a escala do mês costuma girar entre eles) ou um
   membro.

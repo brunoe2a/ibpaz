@@ -39,11 +39,21 @@ class RegistrarBatismo
             $candidato->batismo_data = $data;
             $candidato->status = StatusCandidato::Batizado;
 
-            // Já virou membro numa execução anterior: não criar outra ficha.
+            // Já está ligado a uma ficha de membro — ou porque a inscrição
+            // partiu de um membro cadastrado, ou porque este batismo já foi
+            // registrado antes. Nos dois casos, atualiza-se a ficha que existe:
+            // criar outra duplicaria a pessoa, que é justamente o que o vínculo
+            // veio evitar.
             if ($candidato->membro_id !== null) {
                 $candidato->save();
 
-                return $candidato->membro;
+                $membro = $candidato->membro;
+
+                if ($membro instanceof Membro) {
+                    $this->registrarBatismoNaFicha($membro, $candidato, $local, $data);
+                }
+
+                return $membro;
             }
 
             if (! $candidato->deseja_ser_membro) {
@@ -61,6 +71,36 @@ class RegistrarBatismo
 
             return $membro;
         });
+    }
+
+    /**
+     * Escreve o batismo na ficha de um membro que já existia.
+     *
+     * Só o bloco de batismo é tocado. O resto da ficha do membro é a fonte da
+     * verdade — sobrescrevê-la com a cópia da candidatura desfaria correções
+     * feitas no cadastro depois da inscrição.
+     *
+     * A `forma_entrada` também é preservada: quem entrou por transferência há
+     * cinco anos e se batiza agora não passa a ter "batismo" como forma de
+     * entrada — ele entrou por transferência, e isso é histórico.
+     */
+    private function registrarBatismoNaFicha(
+        Membro $membro,
+        CandidatoBatismo $candidato,
+        string $local,
+        Carbon $data,
+    ): void {
+        $membro->batismo_data = $data;
+        $membro->batismo_igreja = 'Igreja Batista da Paz';
+        $membro->batismo_cidade = $candidato->congregacao?->cidade;
+        $membro->batismo_estado = $candidato->congregacao?->estado;
+
+        if ($membro->forma_entrada === FormaEntrada::CadastroInicial) {
+            $membro->forma_entrada = FormaEntrada::Batismo;
+            $membro->data_recebimento ??= $data;
+        }
+
+        $membro->save();
     }
 
     private function criarMembro(CandidatoBatismo $candidato, string $local, Carbon $data): Membro

@@ -31,8 +31,8 @@ trait CamposDaFicha
 
     /** @var list<string> */
     public const CAMPOS_FAMILIA = [
-        'conjuge_nome', 'conjuge_escolaridade', 'conjuge_profissao',
-        'conjuge_religiao', 'data_casamento',
+        'conjuge_nome', 'conjuge_membro_id', 'conjuge_escolaridade',
+        'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
     ];
 
     /** @var list<string> */

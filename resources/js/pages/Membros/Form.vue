@@ -113,6 +113,7 @@ const form = useForm({
     talentos: campo('talentos'),
 
     conjuge_nome: campo('conjuge_nome'),
+    conjuge_membro_id: (campo('conjuge_membro_id') as number | null) ?? null,
     conjuge_escolaridade: campo('conjuge_escolaridade'),
     conjuge_profissao: campo('conjuge_profissao'),
     conjuge_religiao: campo('conjuge_religiao'),

@@ -4,6 +4,7 @@ import {
     ArrowLeft,
     GraduationCap,
     HeartHandshake,
+    Link2,
     Save,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -23,15 +24,19 @@ import type { FichaCompartilhada } from '@/composables/useFichaCompartilhada';
 import { useSwal } from '@/composables/useSwal';
 import { formatarCep, formatarTelefone } from '@/lib/mascaras';
 import * as batismoRoutes from '@/routes/batismo';
+import * as membrosRoutes from '@/routes/membros';
 import type { FilhoDaFicha, OpcoesDaFicha } from '@/types/ficha';
 
 type FichaCandidato = Record<string, unknown> & {
-    id: number;
+    /** `null` na ficha pré-preenchida a partir de um membro (ainda não existe). */
+    id: number | null;
     filhos: FilhoDaFicha[];
 };
 
 const props = defineProps<{
     candidato: FichaCandidato | null;
+    /** Ficha ligada ao cadastro de um membro — sem redigitação. */
+    membro_vinculado: { id: number; nome: string } | null;
     congregacoes: OpcaoCongregacao[];
     congregacao_padrao: number | null;
     turmas: { value: string; label: string }[];
@@ -49,7 +54,15 @@ defineOptions({
 
 const { toastError } = useSwal();
 
-const editando = computed(() => props.candidato !== null);
+const editando = computed(
+    () =>
+        props.candidato !== null &&
+        props.candidato.id !== null &&
+        props.candidato.id !== undefined,
+);
+
+/** Ficha ligada a um membro: o cadastro dele é a fonte da verdade. */
+const vinculadaAMembro = computed(() => props.membro_vinculado !== null);
 
 function campo(nome: string, padrao: string | null = null): string | null {
     const valor = props.candidato?.[nome];
@@ -88,6 +101,7 @@ const form = useForm({
     talentos: campo('talentos'),
 
     conjuge_nome: campo('conjuge_nome'),
+    conjuge_membro_id: (campo('conjuge_membro_id') as number | null) ?? null,
     conjuge_escolaridade: campo('conjuge_escolaridade'),
     conjuge_profissao: campo('conjuge_profissao'),
     conjuge_religiao: campo('conjuge_religiao'),
@@ -98,6 +112,7 @@ const form = useForm({
     pg_qual: campo('pg_qual'),
     motivo_escolha_ibpaz: campo('motivo_escolha_ibpaz'),
     deseja_ser_membro: Boolean(props.candidato?.deseja_ser_membro ?? true),
+    membro_id: props.membro_vinculado?.id ?? null,
 });
 
 fornecerFicha(form as unknown as FichaCompartilhada<Record<string, unknown>>);
@@ -116,8 +131,10 @@ function salvar(): void {
             toastError('Confira os campos destacados e tente novamente.'),
     };
 
-    if (props.candidato) {
-        form.put(batismoRoutes.update.url(props.candidato.id), opcoes);
+    const id = props.candidato?.id ?? null;
+
+    if (id !== null) {
+        form.put(batismoRoutes.update.url(id), opcoes);
     } else {
         form.post(batismoRoutes.store.url(), opcoes);
     }
@@ -171,6 +188,30 @@ function salvar(): void {
             </nav>
 
             <form class="flex flex-col gap-5" @submit.prevent="salvar">
+                <!--
+                    Ficha ligada a um cadastro: quem edita os dados pessoais é a
+                    ficha do membro. Repetir a edição aqui criaria duas versões
+                    da mesma pessoa — o problema que o vínculo resolve.
+                -->
+                <div
+                    v-if="membro_vinculado"
+                    class="flex flex-wrap items-center gap-2 rounded-[10px] border border-[color:var(--primary)]/30 bg-accent px-4 py-3 text-[13px]"
+                >
+                    <Link2 class="size-4 shrink-0 text-primary" />
+                    <span>
+                        Ficha vinculada ao cadastro de
+                        <strong>{{ membro_vinculado.nome }}</strong
+                        >. Os dados vieram do cadastro e o batismo será
+                        registrado na ficha dele.
+                    </span>
+                    <Link
+                        :href="membrosRoutes.show.url(membro_vinculado.id)"
+                        class="ml-auto font-medium text-primary"
+                    >
+                        Abrir cadastro
+                    </Link>
+                </div>
+
                 <SecaoFicha
                     id="inscricao"
                     titulo="Inscrição"
@@ -257,6 +298,7 @@ function salvar(): void {
                     </div>
 
                     <label
+                        v-if="!vinculadaAMembro"
                         class="mt-4 flex cursor-pointer items-start gap-3 rounded-[10px] border border-border p-4"
                     >
                         <input
@@ -274,6 +316,14 @@ function salvar(): void {
                             </span>
                         </span>
                     </label>
+
+                    <p
+                        v-else
+                        class="mt-4 rounded-[10px] border border-dashed border-border px-4 py-3 text-[12.5px] text-muted-foreground"
+                    >
+                        Já é membro da IBPaz — o batismo será registrado na
+                        ficha existente.
+                    </p>
                 </SecaoFicha>
 
                 <div class="flex justify-end gap-3 pb-4">

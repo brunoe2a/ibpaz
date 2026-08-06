@@ -71,6 +71,39 @@ class CabecalhosDeSegurancaTest extends TestCase
         );
     }
 
+    /**
+     * A CSP não pode sumir porque o Vite ficou "quente".
+     *
+     * A primeira versão do middleware desligava a política inteira quando o
+     * arquivo `public/hot` existia. Bastava um `npm run dev` mal encerrado para
+     * os testes de CSP passarem a conferir uma resposta sem cabeçalho nenhum —
+     * verdes, e sem verificar nada.
+     */
+    public function test_csp_continua_valendo_com_o_vite_em_modo_dev(): void
+    {
+        $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);
+        $hot = public_path('hot');
+        $existia = file_exists($hot);
+
+        if (! $existia) {
+            file_put_contents($hot, 'http://localhost:5173');
+        }
+
+        try {
+            $csp = (string) $this->actingAs($pastor)
+                ->get(route('dashboard'))
+                ->headers->get('Content-Security-Policy');
+
+            $this->assertStringContainsString("default-src 'self'", $csp);
+            $this->assertMatchesRegularExpression("/script-src 'self' 'nonce-[^']+'/", $csp);
+            $this->assertStringNotContainsString('unsafe-eval', $csp);
+        } finally {
+            if (! $existia) {
+                @unlink($hot);
+            }
+        }
+    }
+
     public function test_hsts_so_sai_em_https(): void
     {
         $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);

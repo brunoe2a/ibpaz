@@ -17,6 +17,7 @@ import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { formatarTelefone } from '@/lib/mascaras';
@@ -198,30 +199,25 @@ function abrirMembro(id: number): void {
                     />
                 </div>
 
-                <select v-model="filtros.status" class="field-input xl:w-44">
-                    <option value="">Todos os status</option>
-                    <option
-                        v-for="status in opcoes.status"
-                        :key="status.value"
-                        :value="status.value"
-                    >
-                        {{ status.label }}
-                    </option>
-                </select>
+                <div class="xl:w-44">
+                    <SimpleSelect
+                        v-model="filtros.status"
+                        :options="[...opcoes.status]"
+                        allow-empty
+                        empty-label="Todos os status"
+                        placeholder="Todos os status"
+                    />
+                </div>
 
-                <select
-                    v-model="filtros.forma_entrada"
-                    class="field-input xl:w-48"
-                >
-                    <option value="">Todas as entradas</option>
-                    <option
-                        v-for="forma in opcoes.formas_entrada"
-                        :key="forma.value"
-                        :value="forma.value"
-                    >
-                        {{ forma.label }}
-                    </option>
-                </select>
+                <div class="xl:w-48">
+                    <SimpleSelect
+                        v-model="filtros.forma_entrada"
+                        :options="[...opcoes.formas_entrada]"
+                        allow-empty
+                        empty-label="Todas as entradas"
+                        placeholder="Todas as entradas"
+                    />
+                </div>
 
                 <button
                     type="button"

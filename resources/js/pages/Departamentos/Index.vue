@@ -2,12 +2,13 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
     HeartHandshake,
+    Pencil,
     Plus,
     Search,
     UserMinus,
     UsersRound,
 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
@@ -17,6 +18,11 @@ import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import {
+    SearchableSelect,
+    SimpleSelect,
+} from '@/components/ui/searchable-select';
+import { OPCOES_DE_SITUACAO } from '@/lib/opcoes';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
@@ -39,6 +45,7 @@ const props = defineProps<{
     departamentos: DepartamentoDaLista[];
     filtros: { busca: string; congregacao_id: string; status: string };
     congregacoes: OpcaoCongregacao[];
+    membros: { value: string; label: string; congregacao_id: number }[];
     estatisticas: {
         ativos: number;
         total: number;
@@ -77,11 +84,65 @@ const form = useForm({
     lideres: [{ membro_id: null as number | null, lider_nome_livre: '' }],
 });
 
+const emEdicao = ref<DepartamentoDaLista | null>(null);
+
 function abrirNovo(): void {
+    emEdicao.value = null;
     form.reset();
     form.clearErrors();
     form.lideres = [{ membro_id: null, lider_nome_livre: '' }];
     modalAberto.value = true;
+}
+
+/**
+ * Edição do departamento — é por aqui que a liderança criada pelo seeder
+ * (nomes soltos) passa a apontar para os membros cadastrados.
+ */
+function abrirEdicao(departamento: DepartamentoDaLista): void {
+    emEdicao.value = departamento;
+    form.clearErrors();
+    form.congregacao_id = departamento.congregacao_id;
+    form.nome = departamento.nome;
+    form.descricao = departamento.descricao;
+    form.ativo = departamento.ativo;
+    form.lideres =
+        departamento.lideres.length > 0
+            ? departamento.lideres.map((lider) => ({
+                  membro_id: lider.membro_id,
+                  // Quem já está vinculado não precisa do nome livre; quem não
+                  // está tem o nome do seeder para não se perder na conversão.
+                  lider_nome_livre: lider.membro_id === null ? lider.nome : '',
+              }))
+            : [{ membro_id: null, lider_nome_livre: '' }];
+    modalAberto.value = true;
+}
+
+/**
+ * Membros da congregação escolhida no formulário.
+ *
+ * O líder tem de ser membro da mesma congregação do departamento — a regra é
+ * validada no servidor, e aqui a lista já nem oferece os outros.
+ */
+const membrosDaCongregacao = computed(() =>
+    props.membros.filter(
+        (m) =>
+            form.congregacao_id === null ||
+            m.congregacao_id === form.congregacao_id,
+    ),
+);
+
+/**
+ * Vincular a um membro apaga o nome livre — os dois preenchidos deixariam a
+ * tela mostrando um nome e o banco guardando outro.
+ */
+function definirLider(indice: number, valor: string): void {
+    const lider = form.lideres[indice];
+
+    lider.membro_id = valor === '' ? null : Number(valor);
+
+    if (lider.membro_id !== null) {
+        lider.lider_nome_livre = '';
+    }
 }
 
 function adicionarLider(): void {
@@ -93,12 +154,18 @@ function removerLider(indice: number): void {
 }
 
 function salvar(): void {
-    form.post(departamentosRoutes.store.url(), {
+    const opcoes = {
         onSuccess: () => {
             modalAberto.value = false;
         },
         onError: () => toastError('Confira os campos destacados.'),
-    });
+    };
+
+    if (emEdicao.value) {
+        form.put(departamentosRoutes.update.url(emEdicao.value.id), opcoes);
+    } else {
+        form.post(departamentosRoutes.store.url(), opcoes);
+    }
 }
 </script>
 
@@ -184,11 +251,15 @@ function salvar(): void {
                 />
             </div>
 
-            <select v-model="filtros.status" class="field-input lg:w-40">
-                <option value="">Todos</option>
-                <option value="ativo">Ativos</option>
-                <option value="inativo">Inativos</option>
-            </select>
+            <div class="lg:w-40">
+                <SimpleSelect
+                    v-model="filtros.status"
+                    :options="OPCOES_DE_SITUACAO"
+                    allow-empty
+                    empty-label="Todos"
+                    placeholder="Todos"
+                />
+            </div>
 
             <button
                 type="button"
@@ -222,11 +293,26 @@ function salvar(): void {
             >
                 <div class="flex items-start justify-between gap-3">
                     <h3 class="adm-title text-sm">{{ departamento.nome }}</h3>
-                    <StatusTag
-                        :tone="departamento.ativo ? 'success' : 'danger'"
-                    >
-                        {{ departamento.ativo ? 'Ativo' : 'Inativo' }}
-                    </StatusTag>
+                    <div class="flex shrink-0 items-center gap-1.5">
+                        <StatusTag
+                            :tone="departamento.ativo ? 'success' : 'danger'"
+                        >
+                            {{ departamento.ativo ? 'Ativo' : 'Inativo' }}
+                        </StatusTag>
+                        <!--
+                            O card inteiro é um link para o departamento; o
+                            botão precisa impedir a navegação para abrir o modal.
+                        -->
+                        <button
+                            v-if="pode('departamentos.editar')"
+                            type="button"
+                            title="Editar departamento"
+                            class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                            @click.prevent.stop="abrirEdicao(departamento)"
+                        >
+                            <Pencil class="size-3.5" />
+                        </button>
+                    </div>
                 </div>
 
                 <p
@@ -264,7 +350,7 @@ function salvar(): void {
 
     <Modal
         :open="modalAberto"
-        title="Novo departamento"
+        :title="emEdicao ? 'Editar departamento' : 'Novo departamento'"
         eyebrow="Liderança e participantes"
         max-width="lg"
         @close="modalAberto = false"
@@ -311,11 +397,28 @@ function salvar(): void {
                         :key="indice"
                         class="flex items-center gap-2"
                     >
+                        <div class="min-w-0 flex-1">
+                            <SearchableSelect
+                                :model-value="
+                                    lider.membro_id === null
+                                        ? ''
+                                        : String(lider.membro_id)
+                                "
+                                :options="membrosDaCongregacao"
+                                allow-empty
+                                empty-label="Não é membro cadastrado"
+                                placeholder="Escolher membro..."
+                                @update:model-value="
+                                    definirLider(indice, $event)
+                                "
+                            />
+                        </div>
                         <input
+                            v-if="lider.membro_id === null"
                             v-model="lider.lider_nome_livre"
                             type="text"
-                            placeholder="Nome do líder"
-                            class="field-input"
+                            placeholder="Nome do líder (fora do cadastro)"
+                            class="field-input min-w-0 flex-1"
                         />
                         <button
                             v-if="form.lideres.length > 1"
@@ -329,8 +432,9 @@ function salvar(): void {
                 </div>
 
                 <p class="mt-1.5 text-[11.5px] text-muted-foreground">
-                    O nome pode ser livre agora e virar um membro cadastrado
-                    depois.
+                    Escolha o membro cadastrado sempre que possível — assim o
+                    nome acompanha o cadastro. O campo livre fica para quem
+                    ainda não tem ficha.
                 </p>
             </div>
 

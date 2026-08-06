@@ -23,6 +23,8 @@ import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
+import { SimpleSelect } from '@/components/ui/searchable-select';
+import { OPCOES_DE_SITUACAO } from '@/lib/opcoes';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
@@ -302,22 +304,25 @@ onUnmounted(() => pararDeOuvirFlash?.());
                     />
                 </div>
 
-                <select v-model="filtros.papel" class="field-input lg:w-52">
-                    <option value="">Todos os perfis</option>
-                    <option
-                        v-for="papel in papeis"
-                        :key="papel.value"
-                        :value="papel.value"
-                    >
-                        {{ papel.label }}
-                    </option>
-                </select>
+                <div class="lg:w-52">
+                    <SimpleSelect
+                        v-model="filtros.papel"
+                        :options="[...papeis]"
+                        allow-empty
+                        empty-label="Todos os perfis"
+                        placeholder="Todos os perfis"
+                    />
+                </div>
 
-                <select v-model="filtros.status" class="field-input lg:w-40">
-                    <option value="">Todos os status</option>
-                    <option value="ativo">Ativos</option>
-                    <option value="inativo">Inativos</option>
-                </select>
+                <div class="lg:w-40">
+                    <SimpleSelect
+                        v-model="filtros.status"
+                        :options="OPCOES_DE_SITUACAO"
+                        allow-empty
+                        empty-label="Todos os status"
+                        placeholder="Todos os status"
+                    />
+                </div>
 
                 <button
                     type="button"
@@ -564,19 +569,13 @@ onUnmounted(() => pararDeOuvirFlash?.());
                     <label class="field-label" for="usuario-papel">
                         Perfil de acesso
                     </label>
-                    <select
-                        id="usuario-papel"
-                        v-model="form.papel"
-                        class="field-input mt-1"
-                    >
-                        <option
-                            v-for="papel in papeis"
-                            :key="papel.value"
-                            :value="papel.value"
-                        >
-                            {{ papel.label }}
-                        </option>
-                    </select>
+                    <div id="usuario-papel" class="mt-1">
+                        <SimpleSelect
+                            v-model="form.papel"
+                            :options="[...papeis]"
+                            placeholder="Selecione o perfil"
+                        />
+                    </div>
                     <InputError :message="form.errors.papel" />
                 </div>
                 <div class="flex flex-col justify-end pb-1">

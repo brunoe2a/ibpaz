@@ -92,7 +92,8 @@ metade:
 |---|---|
 | `ArquivoDoSistema` | upload com nome aleatório sob o prefixo `ibpaz/` |
 | `GerenciarStatusDoMembro` | troca de status + linha no histórico, na mesma transação |
-| `RegistrarBatismo` | candidato batizado vira membro sem redigitação |
+| `RegistrarBatismo` | candidato batizado vira membro sem redigitação (ou atualiza o membro já vinculado) |
+| `VinculoDeConjuge` | cônjuge coerente nos dois lados: casamento é simétrico |
 | `RegistrarTransferenciaDeSaida` | saída do membro + carta de transferência |
 | `MoverChamadoDeManutencao` | fluxo do chamado, com o passo registrado |
 | `FinanceiroDoEvento` | um lançamento vivo por origem, estorno que preserva histórico |
@@ -124,7 +125,7 @@ composer types:check     # PHPStan nível 7 (larastan)
 npm run lint:check       # ESLint
 npm run format:check     # Prettier
 npm run types:check      # vue-tsc
-php artisan test         # 225 testes
+php artisan test         # 237 testes
 ```
 
 A suíte roda em **SQLite na memória**. Isso não é detalhe de conveniência: já pegou quatro bugs

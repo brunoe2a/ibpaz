@@ -7,15 +7,26 @@ interface Option {
     label: string;
 }
 
-const props = defineProps<{
-    modelValue: string;
-    options: Option[];
-    placeholder?: string;
-    allowEmpty?: boolean;
-    emptyLabel?: string;
-    createRoute?: string;
-    createLabel?: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        modelValue: string;
+        options: Option[];
+        placeholder?: string;
+        allowEmpty?: boolean;
+        emptyLabel?: string;
+        createRoute?: string;
+        createLabel?: string;
+        /**
+         * Campo de busca no topo do painel. Desligado, este é o "select
+         * simples" — mesmo desenho, sem a caixa de pesquisa. É o que o
+         * `SimpleSelect` usa; não existe uma segunda implementação de select
+         * no projeto.
+         */
+        searchable?: boolean;
+        disabled?: boolean;
+    }>(),
+    { searchable: true, disabled: false },
+);
 
 const emit = defineEmits<{
     'update:modelValue': [value: string];
@@ -70,6 +81,10 @@ const atualizarPosicao = () => {
 };
 
 const toggle = () => {
+    if (props.disabled) {
+        return;
+    }
+
     if (open.value) {
         close();
     } else {
@@ -134,7 +149,8 @@ onUnmounted(() => {
         <!-- Trigger -->
         <button
             type="button"
-            class="flex w-full items-center justify-between rounded-[10px] border border-border bg-card px-[13px] py-[9px] text-sm transition-colors outline-none focus:border-ring focus:ring-2 focus:ring-ring/20"
+            :disabled="disabled"
+            class="flex w-full items-center justify-between rounded-[10px] border border-border bg-card px-[13px] py-[9px] text-sm transition-colors outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60"
             @click="toggle"
         >
             <span v-if="selectedLabel" class="truncate text-foreground">{{ selectedLabel }}</span>
@@ -162,7 +178,10 @@ onUnmounted(() => {
                     class="adm-card fixed z-[100] flex flex-col overflow-hidden p-0 shadow-lg"
                 >
                     <!-- Busca -->
-                    <div class="shrink-0 border-b border-[color:var(--border-soft)] p-2">
+                    <div
+                        v-if="searchable"
+                        class="shrink-0 border-b border-[color:var(--border-soft)] p-2"
+                    >
                         <div class="relative">
                             <Search
                                 class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -224,8 +243,17 @@ onUnmounted(() => {
                             v-if="filteredOptions.length === 0"
                             class="select-none px-3 py-5 text-center text-sm text-muted-foreground"
                         >
-                            <Search class="mx-auto mb-1.5 size-5 text-muted-foreground/50" />
-                            <p class="mb-2">Nenhum resultado encontrado</p>
+                            <Search
+                                v-if="searchable"
+                                class="mx-auto mb-1.5 size-5 text-muted-foreground/50"
+                            />
+                            <p class="mb-2">
+                                {{
+                                    searchable
+                                        ? 'Nenhum resultado encontrado'
+                                        : 'Nenhuma opção disponível'
+                                }}
+                            </p>
                             <a
                                 v-if="createRoute"
                                 :href="createRoute"

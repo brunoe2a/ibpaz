@@ -878,19 +878,11 @@ class EventoController extends Controller
      */
     private function membrosParaSelect(Evento $evento): array
     {
-        $lista = [];
-
-        foreach (
+        return Membro::opcoesDeSelect(
             Membro::query()
                 ->where('congregacao_id', $evento->congregacao_id)
-                ->presentes()
-                ->orderBy('nome')
-                ->get(['id', 'nome']) as $membro
-        ) {
-            $lista[] = ['value' => (string) $membro->id, 'label' => $membro->nome];
-        }
-
-        return $lista;
+                ->presentes(),
+        );
     }
 
     /**
