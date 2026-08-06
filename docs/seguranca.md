@@ -86,6 +86,17 @@ embutida em iframe (clickjacking).
 confere se o nonce da CSP é o mesmo do script inline. Sem essa checagem, uma mudança no blade
 quebraria a tela em produção sem quebrar teste nenhum.
 
+> [!warning] A CSP não aceita endereço IPv6 literal
+> O Vite escuta em `[::1]` por padrão e grava essa origem no `public/hot`. A gramática de
+> `host-source` do CSP não prevê IPv6 literal: a origem entra na política e o browser não
+> consegue casar — todo asset do dev server é bloqueado, com uma mensagem de erro que exibe
+> exatamente a origem "permitida". Por isso o `vite.config.ts` fixa `server.host = '127.0.0.1'`.
+
+**Uma dependência externa removida no caminho:** `Welcome.vue`, do starter kit, carregava a
+fonte Inter de `https://rsms.me`. Era a única coisa da aplicação que dependia de um domínio de
+terceiros — e seria bloqueada em produção também. O sistema já empacota a Instrument Sans
+localmente.
+
 ---
 
 ### A-04 · Média · Falta de limite nas rotas caras
