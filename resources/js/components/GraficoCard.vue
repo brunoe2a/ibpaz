@@ -8,11 +8,9 @@ import {
     LinearScale,
     LineElement,
     PointElement,
-    Tooltip
-    
-    
+    Tooltip,
 } from 'chart.js';
-import type {ChartData, ChartOptions} from 'chart.js';
+import type { ChartData, ChartOptions } from 'chart.js';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Bar, Doughnut, Line } from 'vue-chartjs';
 
@@ -105,7 +103,9 @@ const dados = computed<ChartData<'bar' | 'line' | 'doughnut'>>(() => ({
         data: serie.valores,
         backgroundColor:
             props.tipo === 'rosca'
-                ? props.rotulos.map((_, j) => cores.value[j % cores.value.length])
+                ? props.rotulos.map(
+                      (_, j) => cores.value[j % cores.value.length],
+                  )
                 : cores.value[i % cores.value.length],
         borderColor: cores.value[i % cores.value.length],
         borderWidth: props.tipo === 'linha' ? 2 : 0,
@@ -127,7 +127,11 @@ const opcoes = computed<ChartOptions<'bar' | 'line' | 'doughnut'>>(() => {
             legend: {
                 display: props.tipo === 'rosca' || props.series.length > 1,
                 position: props.tipo === 'rosca' ? 'right' : 'top',
-                labels: { color: corDoTexto.value, boxWidth: 12, font: { size: 11 } },
+                labels: {
+                    color: corDoTexto.value,
+                    boxWidth: 12,
+                    font: { size: 11 },
+                },
             },
             tooltip: {
                 callbacks: {
@@ -141,12 +145,18 @@ const opcoes = computed<ChartOptions<'bar' | 'line' | 'doughnut'>>(() => {
                 ? undefined
                 : {
                       x: {
-                          ticks: { color: corDoTexto.value, font: { size: 10 } },
+                          ticks: {
+                              color: corDoTexto.value,
+                              font: { size: 10 },
+                          },
                           grid: { color: corDaGrade.value },
                       },
                       y: {
                           beginAtZero: true,
-                          ticks: { color: corDoTexto.value, font: { size: 10 } },
+                          ticks: {
+                              color: corDoTexto.value,
+                              font: { size: 10 },
+                          },
                           grid: { color: corDaGrade.value },
                       },
                   },

@@ -95,7 +95,8 @@ const grupos = computed<Grupo[]>(() => [
         relatorios: [
             {
                 titulo: 'Listagem completa',
-                descricao: 'Todos os membros, com os filtros de status e forma de entrada.',
+                descricao:
+                    'Todos os membros, com os filtros de status e forma de entrada.',
                 url: comFiltros(membrosRel.excel.url(), [
                     'congregacao_id',
                     'status',
@@ -114,19 +115,26 @@ const grupos = computed<Grupo[]>(() => [
             },
             {
                 titulo: 'Membros por departamento',
-                descricao: 'Quem está em cada departamento, com função e data de entrada.',
-                url: comFiltros(membrosRel.porDepartamento.url(), ['congregacao_id']),
+                descricao:
+                    'Quem está em cada departamento, com função e data de entrada.',
+                url: comFiltros(membrosRel.porDepartamento.url(), [
+                    'congregacao_id',
+                ]),
                 formato: 'PDF',
             },
             {
                 titulo: 'Membros sem departamento',
-                descricao: 'Quem ainda não serve em nenhum lugar — a lista do convite.',
-                url: comFiltros(membrosRel.semDepartamento.url(), ['congregacao_id']),
+                descricao:
+                    'Quem ainda não serve em nenhum lugar — a lista do convite.',
+                url: comFiltros(membrosRel.semDepartamento.url(), [
+                    'congregacao_id',
+                ]),
                 formato: 'PDF',
             },
             {
                 titulo: 'Entradas e saídas',
-                descricao: 'Quem entrou (batismo/transferência) e quem saiu no período.',
+                descricao:
+                    'Quem entrou (batismo/transferência) e quem saiu no período.',
                 url: comFiltros(membrosRel.entradasESaidas.url(), [
                     'congregacao_id',
                     'de',
@@ -168,7 +176,9 @@ const grupos = computed<Grupo[]>(() => [
                 titulo: 'Participantes por departamento',
                 descricao:
                     'A mesma lista do relatório de membros, organizada para o líder.',
-                url: comFiltros(membrosRel.porDepartamento.url(), ['congregacao_id']),
+                url: comFiltros(membrosRel.porDepartamento.url(), [
+                    'congregacao_id',
+                ]),
                 formato: 'PDF',
             },
         ],
@@ -180,7 +190,8 @@ const grupos = computed<Grupo[]>(() => [
         relatorios: [
             {
                 titulo: 'Chamados e custos por setor',
-                descricao: 'Chamados do período com prioridade, situação e custo total.',
+                descricao:
+                    'Chamados do período com prioridade, situação e custo total.',
                 url: comFiltros(manutencaoRel.porSetor.url(), [
                     'congregacao_id',
                     'de',
@@ -197,7 +208,8 @@ const grupos = computed<Grupo[]>(() => [
         relatorios: [
             {
                 titulo: 'Escala mensal',
-                descricao: 'A mesma escala da tela da cozinha, pronta para a parede.',
+                descricao:
+                    'A mesma escala da tela da cozinha, pronta para a parede.',
                 url: cozinhaRoutes.pdf.url({
                     query: {
                         mes: `${filtros.ano}-${String(filtros.mes).padStart(2, '0')}`,
@@ -231,7 +243,8 @@ const grupos = computed<Grupo[]>(() => [
         relatorios: [
             {
                 titulo: 'Programação anual',
-                descricao: 'A agenda do ano inteiro, mês a mês, para a liderança.',
+                descricao:
+                    'A agenda do ano inteiro, mês a mês, para a liderança.',
                 url: calendarioRoutes.pdf.url({ query: { ano: filtros.ano } }),
                 formato: 'PDF',
             },
@@ -244,8 +257,18 @@ const gruposVisiveis = computed(() =>
 );
 
 const MESES = [
-    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+    'Janeiro',
+    'Fevereiro',
+    'Março',
+    'Abril',
+    'Maio',
+    'Junho',
+    'Julho',
+    'Agosto',
+    'Setembro',
+    'Outubro',
+    'Novembro',
+    'Dezembro',
 ];
 </script>
 
@@ -277,7 +300,9 @@ const MESES = [
                         permitir-todas
                         :somente-ativas="false"
                         @update:model-value="
-                            (v) => (filtros.congregacao_id = v === null ? '' : String(v))
+                            (v) =>
+                                (filtros.congregacao_id =
+                                    v === null ? '' : String(v))
                         "
                     />
                 </div>
@@ -315,8 +340,16 @@ const MESES = [
 
                 <div>
                     <label class="field-label" for="rel-mes">Mês</label>
-                    <select id="rel-mes" v-model="filtros.mes" class="field-input mt-1">
-                        <option v-for="(nome, i) in MESES" :key="nome" :value="i + 1">
+                    <select
+                        id="rel-mes"
+                        v-model="filtros.mes"
+                        class="field-input mt-1"
+                    >
+                        <option
+                            v-for="(nome, i) in MESES"
+                            :key="nome"
+                            :value="i + 1"
+                        >
                             {{ nome }}
                         </option>
                     </select>
@@ -365,7 +398,11 @@ const MESES = [
         </section>
 
         <!-- Grupos -->
-        <section v-for="grupo in gruposVisiveis" :key="grupo.titulo" class="flex flex-col gap-3">
+        <section
+            v-for="grupo in gruposVisiveis"
+            :key="grupo.titulo"
+            class="flex flex-col gap-3"
+        >
             <div class="flex items-center gap-2">
                 <component :is="grupo.icone" class="size-4 text-primary" />
                 <h2 class="adm-eyebrow">{{ grupo.titulo }}</h2>
@@ -379,7 +416,9 @@ const MESES = [
                     class="adm-card flex flex-col gap-2 p-5 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-lg"
                 >
                     <div class="flex items-start justify-between gap-3">
-                        <h3 class="adm-title text-sm">{{ relatorio.titulo }}</h3>
+                        <h3 class="adm-title text-sm">
+                            {{ relatorio.titulo }}
+                        </h3>
                         <span
                             class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold"
                             :class="
@@ -400,7 +439,9 @@ const MESES = [
                         </span>
                     </div>
 
-                    <p class="text-[12.5px] leading-relaxed text-muted-foreground">
+                    <p
+                        class="text-[12.5px] leading-relaxed text-muted-foreground"
+                    >
                         {{ relatorio.descricao }}
                     </p>
 

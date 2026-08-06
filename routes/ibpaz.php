@@ -23,12 +23,16 @@ use Illuminate\Support\Facades\Route;
 | A regra e sempre a mesma: `permission:{modulo}.{acao}` na rota, nunca so na
 | tela — o `auth.can` do Inertia esconde botoes, ele nao protege nada.
 |
+| O `throttle:escrita` (120/min por usuario) vale para o modulo inteiro; os
+| relatorios levam um teto proprio, mais baixo, porque montam PDF na memoria.
+| Os limites estao em FortifyServiceProvider::configureRateLimiting().
+|
 */
 
-Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): void {
+Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->group(function (): void {
     // -------------------------------------------------------------- Relatorios
     Route::prefix('relatorios')->name('relatorios.')
-        ->middleware('permission:relatorios.visualizar')
+        ->middleware(['permission:relatorios.visualizar', 'throttle:relatorios'])
         ->group(function (): void {
             Route::get('/', [RelatorioController::class, 'index'])->name('index');
 

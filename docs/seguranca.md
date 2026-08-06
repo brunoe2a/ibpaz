@@ -1,0 +1,234 @@
+# Relatório de segurança e LGPD
+
+Auditoria White Hat do Sistema IBPaz — varredura estática (SAST) sobre todo o código, revisão
+manual de autorização rota a rota e testes de regressão para o que foi encontrado.
+
+**Data:** agosto de 2026 · **Escopo:** aplicação Laravel + Vue, deploy Docker/EasyPanel.
+
+---
+
+## Resumo
+
+| | |
+|---|---|
+| Achados de severidade **alta** | 2 — corrigidos |
+| Achados de severidade **média** | 3 — corrigidos |
+| Achados de severidade **baixa** / observações | 4 — corrigidos ou aceitos com justificativa |
+| Testes de regressão criados | 19 (`tests/Feature/Seguranca/`) |
+
+Nenhum achado em aberto.
+
+---
+
+## Achados
+
+### A-01 · Alta · IDOR na escolha da congregação
+
+**O que era.** Os Form Requests validavam `congregacao_id` com `exists:congregacoes,id`. Isso
+prova que a congregação existe — **não** que o usuário pode escrever nela. Um usuário da filial
+podia cadastrar membro na sede trocando o campo no formulário.
+
+**Correção.** Regra `App\Rules\CongregacaoPermitida`, aplicada em todo Form Request que aceita
+`congregacao_id`. Quem tem vínculo só passa a própria congregação; quem não tem passa qualquer
+uma ativa.
+
+**Regressão.** `tests/Feature/Seguranca/IsolamentoEntreCongregacoesTest.php`.
+
+---
+
+### A-02 · Alta · Associação entre congregações diferentes
+
+**O que era.** `exists:membros,id` prova que o membro existe, não que ele é da mesma congregação
+do registro sendo criado. Dava para colocar um membro da sede na escala de cozinha de uma
+filial — e, a partir daí, ler o nome dele em telas onde ele não deveria aparecer.
+
+**Correção.** Regra `App\Rules\PertenceAMesmaCongregacao`, aplicada em toda chave estrangeira que
+atravessa entidades (membro em escala, membro em departamento, membro em inscrição, setor em
+chamado).
+
+**Regressão.** Mesmo arquivo de teste, um caso por módulo.
+
+---
+
+### A-03 · Média · Ausência de cabeçalhos de segurança
+
+**O que era.** Nenhum `Content-Security-Policy`, `X-Frame-Options`, `Strict-Transport-Security`
+ou `X-Content-Type-Options`. Um XSS que passasse ficaria sem contenção, e a aplicação podia ser
+embutida em iframe (clickjacking).
+
+**Correção.** Middleware `App\Http\Middleware\CabecalhosDeSeguranca`, no grupo `web`:
+
+| Cabeçalho | Valor |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'`; `script-src 'self' 'nonce-<por requisição>'`; `style-src 'self' 'unsafe-inline'`; `img-src 'self' data: blob: https:`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'` |
+| `X-Frame-Options` | `DENY` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | câmera, microfone e geolocalização desligados |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` — só sobre HTTPS |
+
+**Decisões que valem registro:**
+
+- **Script só com nonce.** Sem `unsafe-inline` e sem `unsafe-eval` — um script injetado não
+  roda. O único inline da aplicação (detecção de tema no `app.blade.php`) recebe o nonce da
+  requisição; o Vite marca os dele automaticamente.
+- **`style-src` com `unsafe-inline`, de propósito.** O Vue aplica `:style` em componentes (cor
+  do evento no calendário, altura do gráfico). Como a diretiva não tem nonce, o `unsafe-inline`
+  continua valendo — e o risco de injeção via CSS é muito menor que o de script.
+- **CSP não é publicada com o Vite em modo dev**, onde os assets vêm de outra origem. Fechar a
+  política ali quebraria o desenvolvimento sem proteger nada.
+
+**Regressão.** `tests/Feature/Seguranca/CabecalhosDeSegurancaTest.php` — inclusive um teste que
+confere se o nonce da CSP é o mesmo do script inline. Sem essa checagem, uma mudança no blade
+quebraria a tela em produção sem quebrar teste nenhum.
+
+---
+
+### A-04 · Média · Falta de limite nas rotas caras
+
+**O que era.** Só o login tinha rate limit (Fortify, 5/min). Os relatórios em PDF montam o
+documento inteiro na memória; um F5 preso derrubaria o container.
+
+**Correção.** Dois limitadores em `FortifyServiceProvider`:
+
+- `throttle:escrita` — 120/min por usuário, no módulo inteiro. Teto alto de propósito: a
+  secretaria cadastrando uma turma dispara muitos POSTs seguidos e não pode esbarrar no limite.
+  Serve contra script, não contra gente trabalhando.
+- `throttle:relatorios` — 30/min, no grupo de relatórios.
+
+---
+
+### A-05 · Média · Direito de exclusão da LGPD sem caminho
+
+**O que era.** Não havia como atender o art. 18, VI. Apagar a linha do banco levaria junto a
+estatística da igreja; não apagar deixaria a igreja em falta com o titular.
+
+**Correção.** Comando `php artisan ibpaz:anonimizar-membro {id}`:
+
+- **sai** tudo que identifica — nome, contatos, endereço, filiação, cônjuge, filhos, foto (do
+  S3 também), preferências, observações e os motivos escritos à mão no histórico de status;
+- **fica** o que a igreja conta — congregação, forma de entrada, datas de batismo e recebimento;
+- a ficha vira `Membro anonimizado #id`, status `desligado`, e é arquivada (soft delete);
+- o pedido do titular fica registrado no Activity Log;
+- tudo numa transação, com confirmação obrigatória (`--force` para automação).
+
+**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (7 casos) — inclusive a
+fronteira entre "o que identifica" e "o que a igreja conta".
+
+---
+
+### A-06 · Baixa · Ordenação com função exclusiva do MySQL
+
+`FIELD()` e `DAY()` em `orderByRaw` não são injeção (não recebem entrada do usuário), mas
+quebram em qualquer outro banco — e quebravam a suíte. Substituídos por `CASE WHEN` e por
+ordenação em PHP. Efeito colateral bom: a aplicação deixou de depender de dialeto.
+
+---
+
+### A-07 · Baixa · `v-html` na configuração de 2FA
+
+`TwoFactorSetupModal.vue` renderiza o QR Code com `v-html`. O SVG é gerado pelo **servidor**
+(Fortify), não vem de entrada do usuário. **Aceito** — é o único `v-html` do projeto e trocá-lo
+por `<img>` com data URI não reduziria risco algum.
+
+---
+
+### A-08 · Baixa · Dependência sem uso
+
+`vue-sonner` e o componente `ui/sonner` estavam instalados e nunca renderizados — o projeto usa
+SweetAlert2. Dependência que ninguém usa é superfície de ataque de graça. Removidos, junto com
+`MoneyInput.vue`, `PlaceholderPattern.vue`, `ThemeToggle.vue`, `ui/badge` e `ui/select`, todos
+órfãos.
+
+---
+
+### A-09 · Observação · Cookie de sessão em produção
+
+`SESSION_SECURE_COOKIE` não tem valor padrão no `.env.example` — em produção **precisa** ser
+`true`. Documentado em [deploy.md](deploy.md#variáveis-de-ambiente). `http_only` já é `true` e
+`same_site` é `lax` por padrão.
+
+---
+
+## OWASP Top 10 — verificação
+
+| Risco | Situação |
+|---|---|
+| **A01 Controle de acesso quebrado** | Rota a rota com `permission:{modulo}.{acao}`; escopo de congregação em toda consulta; A-01 e A-02 corrigidos. Cada módulo tem teste de "usuário sem permissão recebe 403". |
+| **A02 Falhas criptográficas** | Senhas com bcrypt (12 rounds); `APP_KEY` fora do código; HTTPS com HSTS; cookie `Secure` em produção. |
+| **A03 Injeção** | Eloquent com bindings em 100% das consultas. Os quatro `orderByRaw`/`selectRaw` do projeto são literais fixos, sem entrada do usuário. XSS contido pelo escape padrão do Vue — o único `v-html` é A-07. |
+| **A04 Design inseguro** | Regras de negócio nos Services, dentro de transação. Fluxos irreversíveis (batismo, estorno, anonimização) pedem confirmação. |
+| **A05 Configuração incorreta** | `APP_DEBUG=false` em produção; `display_errors=Off`; cabeçalhos de segurança; `.env` fora da imagem pelo `.dockerignore`. |
+| **A06 Componentes vulneráveis** | Laravel 13, Vue 3.5, dependências no lock. `composer audit`: *nenhum advisory*. `npm audit --omit=dev`: *0 vulnerabilidades*. Órfãs removidas (A-08). |
+| **A07 Falhas de autenticação** | Fortify com 2FA opcional; 5 tentativas/min no login; sessão rotacionada no login; `usuario.ativo` derruba conta desativada na hora. |
+| **A08 Integridade de software e dados** | Build por Dockerfile versionado; CI obrigatório; sem download de artefato em runtime. |
+| **A09 Falhas de registro e monitoramento** | Activity Log em todos os models sensíveis, **inclusive na leitura da ficha completa**. Logs de PHP, fila e scheduler em volume persistente. |
+| **A10 SSRF** | A aplicação não faz requisição para URL informada pelo usuário. |
+
+## Uploads
+
+Foto de membro e anexo de chamado, os dois únicos pontos de upload:
+
+- validados por `image` + `mimes:jpg,jpeg,png,webp` + tamanho (2 MB e 4 MB);
+- gravados com **nome aleatório** — o nome original nunca toca o disco;
+- sob o prefixo `ibpaz/`, no S3 em produção;
+- servidos como arquivo estático, nunca executados; a pasta não é `public/`.
+
+## CSRF e sessão
+
+Middleware CSRF do Laravel ativo em todo o grupo `web` (o Inertia manda o token em cada
+requisição). Sessão em banco, rotacionada no login e invalidada no logout e na desativação da
+conta.
+
+---
+
+## LGPD
+
+### Dados pessoais tratados
+
+| Categoria | Onde | Base legal |
+|---|---|---|
+| Identificação, contato, endereço | ficha de membro e de candidato | legítimo interesse da associação religiosa |
+| Filiação, estado civil, cônjuge, filhos | ficha | idem |
+| **Convicção religiosa** (dado sensível, art. 5º, II) | batismo, igreja anterior, participação | tratamento pela entidade religiosa dos seus membros — art. 11, II, "a" |
+| Dados de **menores** (filhos) | `membro_filhos`, `candidato_batismo_filhos` | melhor interesse da criança, com o responsável informando |
+| Financeiro | inscrições e caixa de evento | execução do serviço |
+
+### Princípios aplicados
+
+- **Minimização** — a ficha reproduz o formulário de papel que a igreja já usa; nenhum campo foi
+  inventado para "ter o dado".
+- **Finalidade** — a nota fixa em todo PDF: *"Todos os dados aqui inseridos são de uso exclusivo
+  da IBPaz. Não serão fornecidos a terceiros."*
+- **Acesso restrito** — cada relatório e cada bloco do dashboard exige permissão, e o escopo de
+  congregação limita quem enxerga quem.
+- **Rastreabilidade** — Activity Log registra criação, alteração, exclusão e **também a abertura
+  da ficha completa**. Quem consultou, e quando, é informação recuperável.
+- **Direito de exclusão** — `ibpaz:anonimizar-membro` (A-05).
+- **Retenção** — soft delete preserva histórico; a anonimização é o caminho para apagar de
+  verdade o que identifica.
+- **Backup** — dump diário fora da VPS, retenção de 30 dias
+  ([deploy.md](deploy.md#backup)).
+
+### O que ainda depende da igreja, não do sistema
+
+1. **Aviso de privacidade** entregue a quem preenche a ficha, dizendo o que é coletado e para
+   quê.
+2. **Encarregado (DPO)** indicado e com contato publicado.
+3. **Procedimento interno** para receber o pedido do titular e disparar a anonimização.
+
+Isso é processo, não código — mas sem isso a conformidade fica incompleta.
+
+---
+
+## Como repetir a auditoria
+
+```bash
+composer types:check                 # PHPStan nível 7
+composer lint:check                  # Pint
+npm run lint:check                   # ESLint
+php artisan test                     # 225 testes, 19 deles de segurança
+composer audit                       # CVEs nas dependências PHP
+npm audit                            # CVEs nas dependências JS
+php artisan route:list --except-vendor   # conferir permissão rota a rota
+```

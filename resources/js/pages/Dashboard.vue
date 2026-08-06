@@ -201,7 +201,9 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
                 descricao="Novos cadastros por mês, últimos 12 meses"
                 tipo="linha"
                 :rotulos="crescimento.rotulos"
-                :series="[{ nome: 'Novos membros', valores: crescimento.valores }]"
+                :series="[
+                    { nome: 'Novos membros', valores: crescimento.valores },
+                ]"
             />
             <GraficoCard
                 v-if="formas_entrada"
@@ -217,7 +219,9 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
                 descricao="Top 10 — somente participações ativas"
                 tipo="barra-horizontal"
                 :rotulos="departamentos.rotulos"
-                :series="[{ nome: 'Participantes', valores: departamentos.valores }]"
+                :series="[
+                    { nome: 'Participantes', valores: departamentos.valores },
+                ]"
                 :altura="320"
             />
             <GraficoCard
@@ -383,10 +387,14 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
                                 :href="manutencaoRoutes.show.url(chamado.id)"
                                 class="flex min-w-0 flex-col"
                             >
-                                <span class="truncate text-[13px] hover:text-primary">
+                                <span
+                                    class="truncate text-[13px] hover:text-primary"
+                                >
                                     {{ chamado.titulo }}
                                 </span>
-                                <span class="text-[11.5px] text-muted-foreground">
+                                <span
+                                    class="text-[11.5px] text-muted-foreground"
+                                >
                                     {{ chamado.setor ?? '—' }}
                                 </span>
                             </Link>

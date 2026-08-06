@@ -1,0 +1,329 @@
+# Manual do usuário — Sistema IBPaz
+
+Este manual é para quem usa o sistema no dia a dia da igreja. Não é preciso entender nada de
+tecnologia para acompanhar.
+
+> **Como ler:** procure o seu perfil no índice e vá direto para a parte que interessa. Cada
+> tarefa está em passos numerados, na ordem em que aparecem na tela.
+
+> **Capturas de tela:** este manual está escrito para funcionar sem imagens. As telas devem ser
+> capturadas com dados reais de treinamento, depois da instalação em produção, e inseridas ao
+> lado dos passos correspondentes (cadastro de membro, turma de batismo, evento completo, escala
+> da cozinha e chamado de manutenção).
+
+## Índice
+
+- [Primeiros passos](#primeiros-passos)
+- [A tela inicial](#a-tela-inicial)
+- [Para a secretaria](#para-a-secretaria)
+- [Para o pastor](#para-o-pastor)
+- [Para o líder de departamento](#para-o-líder-de-departamento)
+- [Perguntas frequentes](#perguntas-frequentes)
+
+---
+
+## Primeiros passos
+
+### Entrar no sistema
+
+1. Abra o endereço do sistema no navegador.
+2. Digite seu **e-mail** e sua **senha**.
+3. Clique em **Entrar**.
+
+Se errar a senha cinco vezes seguidas, o sistema bloqueia novas tentativas por um minuto. É
+proteção — espere e tente de novo.
+
+### Trocar a senha
+
+1. Clique no seu nome, no canto superior direito.
+2. Escolha **Configurações → Segurança**.
+3. Informe a senha atual, a nova senha duas vezes, e salve.
+
+> **Troque a senha do primeiro acesso.** A senha inicial foi criada pelo administrador e ele a
+> conhece.
+
+### Tema claro e escuro
+
+No mesmo menu do seu nome existe a opção de aparência: **claro**, **escuro** ou **seguir o
+sistema**. Não muda nada no funcionamento — só o conforto da vista.
+
+### No celular
+
+O sistema funciona no celular. O menu lateral vira um botão no canto superior esquerdo; toque
+nele para abrir a lista de módulos.
+
+---
+
+## A tela inicial
+
+O **Dashboard** mostra o retrato da igreja hoje:
+
+- **Membros ativos** — com a variação em relação ao mês passado.
+- **Batizados no ano** e **em aulas de batismo**.
+- **Chamados abertos** — fica vermelho quando existe algo urgente.
+- **Gráficos** — crescimento de membros, como as pessoas entraram, participação por
+  departamento e o resultado financeiro dos eventos do ano.
+- **Listas rápidas** — aniversariantes do mês, o que acontece nos próximos 7 dias, a próxima
+  escala da cozinha e os chamados na fila.
+
+Você só vê os blocos dos módulos aos quais tem acesso. Se algo não aparece, é porque seu perfil
+não usa aquele módulo — não é erro.
+
+Quem tem acesso a todas as congregações pode trocar a congregação no seletor do topo; os números
+todos mudam junto.
+
+---
+
+## Para a secretaria
+
+É o perfil que mais usa o sistema. Você tem acesso completo a **membros, batismo,
+transferências, calendário e eventos**, e pode consultar os demais módulos.
+
+### Cadastrar um novo membro
+
+1. No menu lateral, clique em **Membros**.
+2. Clique em **Novo membro**.
+3. Preencha os blocos da ficha — são os mesmos do formulário de papel:
+   - **Dados pessoais** — nome, sexo, estado civil, nascimento, naturalidade, pai e mãe;
+   - **Endereço e contato** — CEP, endereço, bairro, telefone, celular, e-mail;
+   - **Dados profissionais** — ocupação, empresa, contatos do trabalho;
+   - **Formação** — escolaridade e curso;
+   - **Igreja e batismo** — data, igreja, cidade e estado do batismo; igreja anterior, se houver;
+   - **Família** — cônjuge e filhos (clique em **Adicionar filho** para cada um);
+   - **Preferências e observações** — dons e talentos, o que a pessoa gosta, por que escolheu a
+     IBPaz.
+4. Escolha a **forma de entrada** (cadastro inicial, batismo, transferência, aclamação ou
+   reconciliação).
+5. Se tiver foto, clique em **Selecionar foto**.
+6. Clique em **Salvar**.
+
+> Só o **nome** e o **sexo** são obrigatórios. O resto pode ser completado depois — é melhor ter
+> a pessoa cadastrada com pouca informação do que não ter.
+
+### Encontrar um membro
+
+Na tela de **Membros**, use a barra de busca (nome, e-mail ou telefone) e os filtros de
+**status**, **congregação** e **forma de entrada**. Os filtros ficam guardados enquanto você
+navega.
+
+### Imprimir a ficha de um membro
+
+1. Abra o membro.
+2. Clique em **Ficha em PDF**.
+
+O arquivo baixa pronto para imprimir, com o aviso de uso exclusivo da igreja no rodapé.
+
+### Mudar o status de um membro
+
+1. Abra o membro.
+2. Clique em **Alterar status**.
+3. Escolha o novo status (ativo, inativo, transferido, desligado, falecido), a **data** e o
+   **motivo**.
+4. Confirme.
+
+O sistema guarda todas as mudanças no histórico da ficha, com a data e quem fez. **Nada se
+perde.**
+
+### Turma de batismo, do começo ao fim
+
+**1. Criar a turma**
+
+1. Menu **Batismo** → **Nova turma**.
+2. Nome da turma, professor e data de início. Salvar.
+
+**2. Inscrever os candidatos**
+
+1. Ainda em **Batismo**, clique em **Novo candidato**.
+2. Preencha a ficha — é **a mesma ficha do membro**. O que for preenchido aqui não precisará ser
+   digitado de novo depois do batismo.
+3. Marque **"deseja ser membro da IBPaz"** se for o caso.
+4. Escolha a turma e salve.
+
+**3. Registrar as aulas e a presença**
+
+1. Abra a turma.
+2. Em **Aulas**, clique em **Nova aula** e informe data e tema.
+3. Para fazer a chamada, clique na aula: abre a lista de candidatos. Marque quem veio e clique em
+   **Salvar chamada**.
+
+A grade da turma mostra, de relance, quem está acompanhando e quem está faltando.
+
+**4. Batizar**
+
+- **Um por vez:** abra o candidato e clique em **Registrar batismo**.
+- **A turma toda:** na tela da turma, clique em **Batizar em lote**, marque quem foi batizado,
+  informe data e local, e confirme.
+
+Quem marcou "deseja ser membro" **vira membro automaticamente**, com forma de entrada
+"batismo" e todos os dados já preenchidos. Você não redigita nada.
+
+### Transferências
+
+**Membro que sai para outra igreja:**
+
+1. Abra o membro → **Transferir membro**.
+2. Informe a data e a igreja de destino. Confirme.
+3. Vá em **Transferências** e clique em **Carta** para baixar a carta de transferência em PDF.
+
+O status do membro passa a "transferido" automaticamente.
+
+**Membro que chega de outra igreja:** cadastre normalmente em **Membros**, escolhendo forma de
+entrada **transferência** e preenchendo a igreja anterior.
+
+### Calendário anual
+
+1. Menu **Calendário**.
+2. Clique no dia desejado (ou em **Nova programação**).
+3. Informe título, tipo (culto, ensaio, reunião, evento, data comemorativa), horário e local.
+4. Salvar.
+
+Cada tipo tem uma cor, e é ela que aparece no calendário. Para imprimir o mês ou o ano inteiro,
+clique em **PDF**.
+
+### Organizar um evento
+
+O módulo de **Eventos** tem sete abas. A ordem natural de uso:
+
+1. **Dados** — nome, período, local, vagas e valor da inscrição.
+2. **Equipes** — quem trabalha no evento, por frente (cozinha, recepção, som…).
+3. **Inscrições** — inscreva membros ou visitantes. O sistema controla as vagas e lança o valor
+   no caixa do evento sozinho.
+4. **Cardápios** — o que será servido em cada dia.
+5. **Compras** — o que foi comprado. Cada compra vira uma saída no caixa.
+6. **Cantina** — os itens vendidos durante o evento.
+7. **Financeiro** — o caixa completo: entradas, saídas e saldo.
+
+> **Cancelar uma inscrição não apaga o lançamento.** Entra um estorno, e o registro original
+> continua visível. É assim que a prestação de contas fica honesta.
+
+**Lista de presença:** na aba de inscrições, clique em **Gerar lista** e escolha o dia. Só entram
+as inscrições confirmadas. Gerar duas vezes não duplica ninguém. O botão **PDF** imprime a lista
+para conferência na porta.
+
+### Escala da cozinha
+
+1. Menu **Cozinha**.
+2. Clique no dia e escolha o turno (manhã, tarde ou noite).
+3. Escolha o responsável — um **departamento** ou um **membro**.
+4. Monte a equipe. Se escolheu um departamento, clique em **Sugerir equipe** para trazer os
+   participantes dele.
+5. Escreva o cardápio e salve.
+
+Para o mural: **PDF do mês**.
+
+---
+
+## Para o pastor
+
+Você enxerga a igreja inteira — todas as congregações — e tem acesso a todos os módulos.
+
+### Acompanhar pelo dashboard
+
+O dashboard já responde as perguntas do dia: quantos membros ativos, quantos batizados no ano,
+quantos em aulas, o que está previsto na semana e o que está parado na manutenção.
+
+Use o seletor de congregação no topo para olhar sede e filiais separadamente.
+
+### Relatórios
+
+Menu **Relatórios**. Escolha o período, a congregação e clique no relatório:
+
+| Preciso saber… | Relatório |
+|---|---|
+| Quem faz aniversário este mês | Aniversariantes do mês |
+| Quem entrou e quem saiu no período | Entradas e saídas |
+| Como está a participação nos departamentos | Membros por departamento |
+| Quem ainda não serve em lugar nenhum | Membros sem departamento |
+| Como andam as turmas de batismo | Turmas de batismo |
+| Quem foi batizado no período | Batizados no período |
+| O que está custando na manutenção | Chamados por setor |
+| Se os eventos do ano fecharam no azul | Consolidado dos eventos |
+
+Os relatórios saem em PDF prontos para imprimir; a listagem de membros sai em Excel para quem
+quiser trabalhar os dados.
+
+> **Membros sem departamento** é o relatório mais útil para o trabalho pastoral: é a lista de
+> quem pode ser convidado a servir.
+
+### Congregações
+
+Menu **Congregações**. Cadastre filiais, atualize endereço e contato, ative ou desative.
+
+Desativar não apaga: quem está na congregação continua lá, só não entram cadastros novos.
+
+### Usuários
+
+Menu **Usuários**. Aqui você cria o acesso de quem vai usar o sistema:
+
+1. **Novo usuário** — nome, e-mail, senha inicial.
+2. Escolha o **papel**: administrador, pastor, secretaria ou líder de departamento.
+3. Escolha a **congregação** — deixe em branco para quem precisa ver a igreja toda.
+4. Salvar.
+
+Para tirar o acesso de alguém, use **Desativar**. Vale na hora: se a pessoa estiver com o
+sistema aberto, ela é desconectada na ação seguinte.
+
+---
+
+## Para o líder de departamento
+
+Você acompanha o seu departamento e consulta a lista de membros.
+
+### Ver quem está no departamento
+
+1. Menu **Departamentos**.
+2. Clique no seu departamento.
+
+A tela mostra os líderes, os participantes ativos e o histórico de quem já passou por ali.
+
+### Incluir alguém
+
+1. Na tela do departamento, clique em **Adicionar participante**.
+2. Busque o membro pelo nome (só aparecem membros ativos).
+3. Informe a **função** e a **data de entrada**. Salvar.
+
+### Registrar a saída de alguém
+
+1. Encontre a pessoa na lista.
+2. Clique em **Registrar saída** e informe a data.
+
+A pessoa sai da lista de ativos, mas continua no histórico — o departamento não perde a memória
+de quem serviu.
+
+### Levar a lista para a reunião
+
+Clique em **Exportar** para baixar a lista de participantes em Excel.
+
+---
+
+## Perguntas frequentes
+
+**Apaguei alguém sem querer. E agora?**
+Praticamente nada é apagado de verdade no sistema — membros, eventos e chamados ficam
+arquivados. Fale com o administrador: dá para recuperar.
+
+**Cadastrei o mesmo membro duas vezes.**
+Abra o cadastro errado e mude o status para **desligado**, explicando no motivo. Se preferir
+apagar, o administrador consegue.
+
+**A pessoa foi batizada, mas continua como candidata.**
+O batismo precisa ser registrado: abra o candidato e clique em **Registrar batismo**, ou use
+"Batizar em lote" na tela da turma.
+
+**O valor da inscrição não apareceu no caixa do evento.**
+Ele aparece quando a inscrição está **confirmada**. Inscrição pendente ou cancelada não entra.
+
+**Não consigo abrir um módulo — aparece "acesso negado".**
+Seu perfil não tem permissão para ele. Fale com o administrador ou com o pastor.
+
+**Cadastrei um membro na congregação errada.**
+Se você tem acesso a mais de uma congregação, edite o membro e troque o campo. Se não tem, peça
+a quem tem — o sistema impede, de propósito, cadastrar fora da sua congregação.
+
+**O sistema saiu sozinho.**
+Ou a sessão expirou por inatividade, ou o acesso foi desativado. Entre de novo; se não conseguir,
+fale com o administrador.
+
+**Alguém pediu para apagar os dados dele (LGPD).**
+É um direito previsto em lei. Encaminhe ao administrador: existe um procedimento que apaga tudo
+que identifica a pessoa e mantém só os números que a igreja precisa para estatística.

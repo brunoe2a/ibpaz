@@ -1,0 +1,51 @@
+# Dependencias — reinstaladas dentro da imagem
+node_modules
+vendor
+
+# Assets — gerados no stage de frontend
+public/build
+public/hot
+
+# Ambiente local (as variaveis de producao vem do EasyPanel)
+.env
+.env.local
+.env.*.local
+
+# Editor
+.idea
+.vscode
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# Testes e analise estatica
+tests
+phpunit.xml
+phpstan.neon
+.phpunit.cache
+.phpunit.result.cache
+
+# CI
+.github
+
+# Documentacao e notas (nao vao para a imagem)
+docs
+*.md
+CONTEXT.md
+
+# Restos de execucao local
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*

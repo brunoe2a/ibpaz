@@ -1,9 +1,12 @@
-name: tests
+name: ci
 
+# So integracao continua. O deploy e o EasyPanel que faz, observando o branch
+# configurado no painel — nao existe workflow de deploy aqui.
 on:
   push:
     branches:
       - main
+      - master
   pull_request:
 
 permissions:
@@ -23,6 +26,7 @@ jobs:
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
           php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, intl, gd, zip, bcmath, exif
           tools: composer:v2
           coverage: none
 
@@ -30,9 +34,40 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+          cache: npm
 
-      - name: Setup Application
-        run: composer setup
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist
 
-      - name: Run CI Checks
-        run: composer ci:check
+      # A suite roda em SQLite na memoria (ver phpunit.xml), entao o CI nao
+      # precisa de MySQL nem de `artisan migrate`.
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # O Wayfinder gera os tipos das rotas durante o build — o vue-tsc so passa
+      # depois que `resources/js/routes` existe.
+      - name: Build assets
+        run: npm run build
+
+      - name: Pint (formatacao PHP)
+        run: composer lint:check
+
+      - name: PHPStan (analise estatica, nivel 7)
+        run: composer types:check
+
+      - name: ESLint
+        run: npm run lint:check
+
+      - name: Prettier
+        run: npm run format:check
+
+      - name: vue-tsc (tipos do frontend)
+        run: npm run types:check
+
+      - name: Testes
+        run: php artisan test

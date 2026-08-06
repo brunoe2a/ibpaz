@@ -1,0 +1,201 @@
+# Módulos e regras de negócio
+
+Onze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
+congregação.
+
+---
+
+## Congregações
+
+Sede e filiais. **Só pode existir uma sede** — a regra é validada no Form Request e no banco, e
+a listagem sempre traz a sede primeiro.
+
+Congregação **inativa** não recebe cadastro novo, mas continua visível para quem já está nela —
+desativar não é apagar.
+
+Não se apaga congregação que tenha membro, departamento, setor ou evento vinculado.
+
+---
+
+## Membros
+
+O coração do sistema. A ficha reproduz o **"MODELO FICHA DE MEMBRO"** em papel, com 6 blocos:
+dados pessoais, endereço e contato, dados profissionais, formação, igreja e batismo, família,
+preferências e observações.
+
+**Formas de entrada:** cadastro inicial, batismo, transferência, aclamação, reconciliação.
+**Status:** ativo, inativo, transferido, desligado, falecido.
+
+Regras:
+
+1. **Trocar o status sempre gera uma linha de histórico** — com data, motivo e quem registrou.
+   As duas coisas acontecem na mesma transação: não existe status mudado sem registro.
+2. Só membro **ativo** aparece nas seleções de departamento, cozinha e evento.
+3. A **foto** vai para o storage com nome aleatório (`ibpaz/membros/`); trocar apaga a anterior.
+4. A ficha em PDF leva o aviso de uso exclusivo da LGPD.
+5. **Abrir a ficha completa fica registrado no Activity Log** — é dado sensível.
+
+Saídas: ficha individual em PDF, listagem filtrada em Excel.
+
+---
+
+## Batismo
+
+Turmas com aulas, candidatos, chamada de presença e batismo em lote.
+
+O candidato preenche **a mesma ficha do membro** — literalmente os mesmos componentes Vue e os
+mesmos campos no banco (`CandidatoBatismo::camposComuns()`). É o que garante que, ao batizar,
+nada seja redigitado.
+
+**Fluxo:** candidato inscrito → em aulas → batizado.
+
+Ao registrar o batismo:
+
+- se o candidato marcou **"deseja ser membro"**, `RegistrarBatismo` copia os campos comuns para
+  a tabela `membros`, com `forma_entrada = batismo`;
+- o `membro_id` gravado no candidato impede que o mesmo batismo vire dois membros;
+- quem não quis ser membro fica registrado como batizado e pronto.
+
+A **chamada** é feita numa grade aula × candidato. O rascunho vive no navegador até o envio —
+numa turma de 30, uma requisição por clique seria insuportável.
+
+---
+
+## Transferências
+
+**Saída:** o membro sai para outra igreja. Gera a carta de transferência em PDF e muda o status
+para `transferido`.
+
+**Entrada:** membro novo com `forma_entrada = transferencia`, registrando a igreja anterior.
+
+A tela mostra entradas e saídas lado a lado, no mesmo período.
+
+---
+
+## Departamentos
+
+Os **21 departamentos** da IBPaz vêm de seeder idempotente, já com os líderes atuais: Atitude
+Jovens, Atitude Mulher, Atitude Solidária, Atitude Teen, Coral, Dep. Dança Restaurar, Dep.
+Infantil Kid's, Bom Samaritano, Dep. Teatro, Diáconos, EBD, Dejoca, Livraria, Louvor, Mídia,
+PG's, Projeto de Deus, Recepção, Secretaria, Tesouraria e Geral.
+
+Cada departamento tem **líderes** e **participantes**. Participação tem entrada e saída: quem
+sai continua no histórico com a data de saída, não desaparece.
+
+O **líder de departamento** enxerga membros e edita o próprio departamento — o recorte "o meu
+departamento" é aplicado na consulta, não na permissão.
+
+Saída: lista de participantes em Excel.
+
+---
+
+## Manutenção
+
+Chamados sobre os **14 setores** do patrimônio: Templo Principal, Recepção Principal, Corredor
+Principal, Salão Maria Kleim, Salas Corredor Principal, Secretaria e Gabinetes, Sala Parte
+Superior, Departamento Infantil — Bloco 1 e Bloco 2, Espaço Gourmet, Studio, Cozinha e
+Almoxarifado, Quadra e Estacionamento, Guarita e Apartamento.
+
+**Prioridades:** baixa, média, alta, urgente.
+**Fluxo:** aberto → em andamento → concluído (ou cancelado a qualquer momento).
+
+Regras:
+
+1. O fluxo é validado pelo enum (`StatusChamado::permiteIrPara()`) — não se pula de "aberto"
+   para "concluído" sem passar por "em andamento".
+2. **Cada movimento vira linha na linha do tempo**, com status anterior, novo, observação e
+   autor. A abertura é o primeiro movimento.
+3. Concluir exige **data de conclusão**; o **custo** é opcional e entra no total por setor.
+4. A fila é ordenada por prioridade e depois por data de abertura.
+5. Fotos do problema: até 6 por chamado, validadas por tipo e tamanho.
+
+---
+
+## Cozinha
+
+Escala de refeições por dia e turno (manhã, tarde, noite), com responsável, equipe e cardápio.
+
+- Não existem **duas escalas para o mesmo dia e turno** na mesma congregação.
+- O responsável pode ser um departamento (a escala do mês costuma girar entre eles) ou um
+  membro.
+- A equipe é montada a partir dos membros ativos; há um atalho que sugere a equipe puxando os
+  participantes do departamento escolhido.
+- Saída: escala do mês em PDF, do jeito que vai para o mural.
+
+---
+
+## Calendário
+
+Programação anual da igreja: cultos, ensaios, reuniões, eventos, datas comemorativas.
+
+- Cada tipo de programação tem cor própria, e é ela que aparece no calendário.
+- Programação criada por um **evento** aparece automaticamente e some junto com ele.
+- Uma programação que **toca** o período pertence a ele: um retiro de 28/12 a 03/01 aparece nos
+  dois anos.
+- Saída: calendário anual ou mensal em PDF.
+
+---
+
+## Eventos
+
+O módulo mais completo, com 7 abas: **dados, equipes, inscrições, cardápios, compras, cantina e
+financeiro**.
+
+Regras que importam:
+
+1. **Cada origem tem no máximo um lançamento financeiro vivo.** Inscrição, compra e item de
+   cantina geram o movimento sozinhas, ligadas por relação polimórfica — não por texto na
+   descrição.
+2. **Cancelar não apaga.** O lançamento original fica como histórico e entra uma saída de
+   estorno. Quem olha o relatório vê o que aconteceu, não uma versão limpa.
+3. Categorias automáticas não podem ser lançadas à mão — o valor entraria duas vezes.
+4. **Evento concluído ou cancelado é somente leitura**, exceto para o administrador, que precisa
+   poder corrigir depois.
+5. Inscrição respeita as **vagas**; canceladas liberam vaga.
+6. Inscrição exige membro **ou** nome de visitante — não os dois vazios.
+7. A **lista de presença** sai das inscrições confirmadas, por dia, e gerar duas vezes não
+   duplica ninguém.
+
+Saídas: ficha de inscrição, lista de presença em PDF, inscritos em Excel, relatório financeiro
+em PDF.
+
+---
+
+## Usuários
+
+Quem entra no sistema. Cada usuário tem **um papel** e, opcionalmente, uma congregação.
+
+- Usuário **sem congregação** vê a igreja inteira (é o caso de administrador e pastor).
+- Desativar um usuário vale **na hora**: o middleware `usuario.ativo` derruba a sessão na
+  requisição seguinte, sem esperar o logout.
+- O administrador pode redefinir a senha de qualquer usuário.
+- Ninguém apaga a própria conta pela tela de usuários.
+
+---
+
+## Relatórios
+
+Central com 9 relatórios, agrupados por módulo e filtrados pela permissão de quem abriu:
+
+| Relatório | Formato |
+|---|---|
+| Membros (listagem filtrada) | Excel |
+| Aniversariantes do mês | PDF |
+| Membros por departamento | PDF |
+| Membros sem departamento | PDF |
+| Entradas e saídas por período | PDF |
+| Turmas de batismo | PDF |
+| Batizados no período | PDF |
+| Chamados de manutenção por setor | PDF |
+| Consolidado financeiro dos eventos | PDF |
+
+Todos passam pelo escopo de congregação, e os que trazem dado pessoal levam o aviso de LGPD no
+rodapé.
+
+---
+
+## Dashboard
+
+Quatro indicadores, quatro gráficos e três listas rápidas. **Cada bloco só é calculado para quem
+pode vê-lo** — quem não tem `manutencao.visualizar` não paga a consulta dos chamados nem recebe
+o dado. Cache de 5 minutos por bloco, com a congregação na chave.

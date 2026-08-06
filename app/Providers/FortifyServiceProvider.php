@@ -106,6 +106,20 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($throttleKey);
         });
 
+        // Escrita dos modulos do IBPaz. O teto e alto de proposito: a secretaria
+        // cadastrando uma turma de batismo inteira dispara muitos POSTs
+        // seguidos e nao pode esbarrar no limite. Serve contra script, nao
+        // contra gente trabalhando.
+        RateLimiter::for('escrita', function (Request $request) {
+            return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Relatorios e PDFs sao as rotas mais caras do sistema — cada uma monta
+        // o documento inteiro na memoria. Um F5 preso aqui derruba o container.
+        RateLimiter::for('relatorios', function (Request $request) {
+            return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
+        });
+
         /* @chisel-passkeys */
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(
