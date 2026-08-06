@@ -32,6 +32,7 @@ import * as departamentos from '@/routes/departamentos';
 import * as eventos from '@/routes/eventos';
 import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
+import * as relatorios from '@/routes/relatorios';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
 import type { NavItem } from '@/types';
@@ -122,7 +123,7 @@ const footerNavItems: NavItem[] = [
     },
     {
         title: 'Relatórios',
-        href: '#',
+        href: relatorios.index(),
         icon: FileBarChart,
         permission: 'relatorios.visualizar',
     },

@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
 use App\Http\Controllers\UsuarioController;
@@ -25,6 +26,35 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): void {
+    // -------------------------------------------------------------- Relatorios
+    Route::prefix('relatorios')->name('relatorios.')
+        ->middleware('permission:relatorios.visualizar')
+        ->group(function (): void {
+            Route::get('/', [RelatorioController::class, 'index'])->name('index');
+
+            Route::get('membros/excel', [RelatorioController::class, 'membrosExcel'])
+                ->name('membros.excel');
+            Route::get('membros/aniversariantes', [RelatorioController::class, 'aniversariantes'])
+                ->name('membros.aniversariantes');
+            Route::get('membros/por-departamento', [RelatorioController::class, 'membrosPorDepartamento'])
+                ->name('membros.por-departamento');
+            Route::get('membros/sem-departamento', [RelatorioController::class, 'membrosSemDepartamento'])
+                ->name('membros.sem-departamento');
+            Route::get('membros/entradas-e-saidas', [RelatorioController::class, 'entradasESaidas'])
+                ->name('membros.entradas-e-saidas');
+
+            Route::get('batismo/turmas', [RelatorioController::class, 'turmasDeBatismo'])
+                ->name('batismo.turmas');
+            Route::get('batismo/batizados', [RelatorioController::class, 'batizadosPorPeriodo'])
+                ->name('batismo.batizados');
+
+            Route::get('manutencao/por-setor', [RelatorioController::class, 'chamadosPorSetor'])
+                ->name('manutencao.por-setor');
+
+            Route::get('eventos/consolidado', [RelatorioController::class, 'consolidadoDeEventos'])
+                ->name('eventos.consolidado');
+        });
+
     // ----------------------------------------------------------------- Usuarios
     Route::prefix('usuarios')->name('usuarios.')->group(function (): void {
         Route::get('/', [UsuarioController::class, 'index'])

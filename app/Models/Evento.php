@@ -33,6 +33,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $valor_inscricao
  * @property int|null $vagas
  * @property int|null $inscritos_count contagem do withCount() da listagem
+ * @property int|null $inscricoes_count contagem do withCount() dos relatorios
+ * @property string|null $entradas soma do withSum() dos movimentos de entrada
+ * @property string|null $saidas soma do withSum() dos movimentos de saida
  */
 #[Fillable([
     'congregacao_id', 'nome', 'data_inicio', 'data_fim', 'local',
