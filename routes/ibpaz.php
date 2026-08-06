@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BatismoController;
 use App\Http\Controllers\CongregacaoController;
+use App\Http\Controllers\CozinhaController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
@@ -280,6 +281,33 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
 
         Route::delete('{chamado}', [ManutencaoController::class, 'destroy'])
             ->middleware('permission:manutencao.deletar')
+            ->name('destroy');
+    });
+
+    // ----------------------------------------------------------------- Cozinha
+    Route::prefix('cozinha')->name('cozinha.')->group(function (): void {
+        Route::get('/', [CozinhaController::class, 'index'])
+            ->middleware('permission:cozinha.visualizar')
+            ->name('index');
+
+        Route::get('pdf', [CozinhaController::class, 'pdfDoMes'])
+            ->middleware('permission:cozinha.visualizar')
+            ->name('pdf');
+
+        Route::get('departamentos/{departamento}/equipe', [CozinhaController::class, 'sugerirEquipe'])
+            ->middleware('permission:cozinha.visualizar')
+            ->name('sugestao-equipe');
+
+        Route::post('/', [CozinhaController::class, 'store'])
+            ->middleware('permission:cozinha.cadastrar')
+            ->name('store');
+
+        Route::put('{escala}', [CozinhaController::class, 'update'])
+            ->middleware('permission:cozinha.editar')
+            ->name('update');
+
+        Route::delete('{escala}', [CozinhaController::class, 'destroy'])
+            ->middleware('permission:cozinha.deletar')
             ->name('destroy');
     });
 });

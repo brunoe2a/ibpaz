@@ -26,6 +26,7 @@ import {
 import { dashboard } from '@/routes';
 import * as batismo from '@/routes/batismo';
 import * as congregacoes from '@/routes/congregacoes';
+import * as cozinha from '@/routes/cozinha';
 import * as departamentos from '@/routes/departamentos';
 import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
@@ -93,7 +94,7 @@ const mainNavItems: NavItem[] = [
             },
             {
                 title: 'Cozinha (escala)',
-                href: '#',
+                href: cozinha.index(),
                 permission: 'cozinha.visualizar',
             },
         ],
