@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BatismoController;
 use App\Http\Controllers\CongregacaoController;
+use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
@@ -192,5 +193,40 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
         Route::get('{transferencia}/carta', [TransferenciaController::class, 'carta'])
             ->middleware('permission:transferencias.visualizar')
             ->name('carta');
+    });
+
+    // ----------------------------------------------------------- Departamentos
+    Route::prefix('departamentos')->name('departamentos.')->group(function (): void {
+        Route::get('/', [DepartamentoController::class, 'index'])
+            ->middleware('permission:departamentos.visualizar')
+            ->name('index');
+
+        Route::post('/', [DepartamentoController::class, 'store'])
+            ->middleware('permission:departamentos.cadastrar')
+            ->name('store');
+
+        Route::get('{departamento}', [DepartamentoController::class, 'show'])
+            ->middleware('permission:departamentos.visualizar')
+            ->name('show');
+
+        Route::get('{departamento}/exportar', [DepartamentoController::class, 'exportarParticipantes'])
+            ->middleware('permission:departamentos.visualizar')
+            ->name('exportar');
+
+        Route::put('{departamento}', [DepartamentoController::class, 'update'])
+            ->middleware('permission:departamentos.editar')
+            ->name('update');
+
+        Route::post('{departamento}/participantes', [DepartamentoController::class, 'adicionarParticipante'])
+            ->middleware('permission:departamentos.editar')
+            ->name('participantes.store');
+
+        Route::post('{departamento}/participantes/{participante}/saida', [DepartamentoController::class, 'registrarSaida'])
+            ->middleware('permission:departamentos.editar')
+            ->name('participantes.saida');
+
+        Route::delete('{departamento}', [DepartamentoController::class, 'destroy'])
+            ->middleware('permission:departamentos.deletar')
+            ->name('destroy');
     });
 });

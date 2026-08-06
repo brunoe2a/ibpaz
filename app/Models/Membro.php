@@ -138,6 +138,18 @@ class Membro extends Model
         return $this->hasMany(MembroHistoricoStatus::class)->latest('data');
     }
 
+    /**
+     * Participações em departamentos — atuais e passadas.
+     *
+     * @return HasMany<DepartamentoParticipante, $this>
+     */
+    public function participacoesEmDepartamentos(): HasMany
+    {
+        return $this->hasMany(DepartamentoParticipante::class)
+            ->orderByRaw('data_saida IS NOT NULL')
+            ->orderByDesc('data_entrada');
+    }
+
     /** Idade em anos completos, ou null se a data de nascimento nao foi informada. */
     public function idade(): ?int
     {

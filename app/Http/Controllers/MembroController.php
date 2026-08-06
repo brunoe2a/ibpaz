@@ -88,6 +88,7 @@ class MembroController extends Controller
             'congregacao:id,nome',
             'filhos',
             'historicoStatus.registradoPor:id,name',
+            'participacoesEmDepartamentos.departamento:id,nome',
         ]);
 
         // Ficha completa e dado sensivel: quem abriu fica registrado.
@@ -106,6 +107,15 @@ class MembroController extends Controller
                 'data' => $linha->data->format('Y-m-d'),
                 'motivo' => $linha->motivo,
                 'registrado_por' => $linha->registradoPor?->name,
+            ]),
+            'departamentos' => $membro->participacoesEmDepartamentos->map(fn ($p): array => [
+                'id' => $p->id,
+                'departamento_id' => $p->departamento_id,
+                'nome' => $p->departamento?->nome,
+                'funcao' => $p->funcao,
+                'data_entrada' => $p->data_entrada->format('Y-m-d'),
+                'data_saida' => $p->data_saida?->format('Y-m-d'),
+                'ativo' => $p->estaAtivo(),
             ]),
             'opcoes' => ['status' => StatusMembro::paraSelect()],
         ]);

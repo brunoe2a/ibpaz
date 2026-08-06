@@ -13,6 +13,7 @@ import {
     Send,
     Sparkles,
     Trash2,
+    UsersRound,
     UserRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -33,6 +34,7 @@ import {
     formatarTelefone,
 } from '@/lib/mascaras';
 import { UNIDADES_FEDERATIVAS } from '@/lib/mascaras';
+import * as departamentosRoutes from '@/routes/departamentos';
 import * as membrosRoutes from '@/routes/membros';
 import * as transferenciasRoutes from '@/routes/transferencias';
 
@@ -49,6 +51,16 @@ type Ficha = Record<string, unknown> & {
     filhos: { nome: string; data_nascimento: string | null }[];
 };
 
+type ParticipacaoEmDepartamento = {
+    id: number;
+    departamento_id: number;
+    nome: string | null;
+    funcao: string | null;
+    data_entrada: string;
+    data_saida: string | null;
+    ativo: boolean;
+};
+
 type LinhaHistorico = {
     id: number;
     status_anterior: string | null;
@@ -62,6 +74,7 @@ type LinhaHistorico = {
 const props = defineProps<{
     membro: Ficha;
     historico: LinhaHistorico[];
+    departamentos: ParticipacaoEmDepartamento[];
     opcoes: { status: { value: string; label: string }[] };
 }>();
 
@@ -544,6 +557,68 @@ function excluir(): void {
                             </li>
                         </ul>
                     </div>
+                </section>
+
+                <section class="adm-card p-5 sm:p-6">
+                    <div class="mb-4 flex items-center gap-2">
+                        <UsersRound class="size-4 text-primary" />
+                        <h3 class="adm-title text-sm">Departamentos</h3>
+                    </div>
+
+                    <p
+                        v-if="departamentos.length === 0"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        Este membro ainda não participa de nenhum departamento.
+                    </p>
+
+                    <ul v-else class="flex flex-col gap-2">
+                        <li
+                            v-for="participacao in departamentos"
+                            :key="participacao.id"
+                            class="flex items-center justify-between gap-3 rounded-[10px] border border-border px-3 py-2.5"
+                        >
+                            <div class="flex min-w-0 flex-col">
+                                <Link
+                                    :href="
+                                        departamentosRoutes.show.url(
+                                            participacao.departamento_id,
+                                        )
+                                    "
+                                    class="truncate text-[13px] font-medium hover:text-primary"
+                                >
+                                    {{ participacao.nome }}
+                                </Link>
+                                <span
+                                    class="text-[11.5px] text-muted-foreground"
+                                >
+                                    {{
+                                        participacao.funcao ??
+                                        'Sem função definida'
+                                    }}
+                                    · desde
+                                    {{
+                                        formatarData(participacao.data_entrada)
+                                    }}
+                                    <template v-if="participacao.data_saida">
+                                        até
+                                        {{
+                                            formatarData(
+                                                participacao.data_saida,
+                                            )
+                                        }}
+                                    </template>
+                                </span>
+                            </div>
+                            <StatusTag
+                                :tone="
+                                    participacao.ativo ? 'success' : 'neutral'
+                                "
+                            >
+                                {{ participacao.ativo ? 'Ativo' : 'Saiu' }}
+                            </StatusTag>
+                        </li>
+                    </ul>
                 </section>
 
                 <section class="adm-card p-5 sm:p-6">

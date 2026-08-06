@@ -1,0 +1,375 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\StatusMembro;
+use App\Exports\ParticipantesDepartamentoExport;
+use App\Http\Requests\DepartamentoRequest;
+use App\Http\Requests\ParticipanteDepartamentoRequest;
+use App\Models\Congregacao;
+use App\Models\Departamento;
+use App\Models\DepartamentoParticipante;
+use App\Models\Membro;
+use App\Models\User;
+use App\Support\Permissoes;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+class DepartamentoController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $filtros = [
+            'busca' => trim((string) $request->query('busca', '')),
+            'congregacao_id' => (string) $request->query('congregacao_id', ''),
+            'status' => (string) $request->query('status', ''),
+        ];
+
+        $departamentos = Departamento::query()
+            ->visiveisPara(
+                $request->user(),
+                $filtros['congregacao_id'] === '' ? null : (int) $filtros['congregacao_id'],
+            )
+            ->with(['congregacao:id,nome', 'lideres.membro:id,nome'])
+            ->withCount(['participantes as participantes_ativos_count' => fn (Builder $q) => $q->whereNull('data_saida')])
+            ->when($filtros['busca'] !== '', fn ($q) => $q->where('nome', 'like', '%'.$filtros['busca'].'%'))
+            ->when($filtros['status'] !== '', fn ($q) => $q->where('ativo', $filtros['status'] === 'ativo'))
+            ->orderBy('nome')
+            ->get();
+
+        $cards = [];
+
+        foreach ($departamentos as $departamento) {
+            $cards[] = [
+                'id' => $departamento->id,
+                'nome' => $departamento->nome,
+                'descricao' => $departamento->descricao,
+                'congregacao_id' => $departamento->congregacao_id,
+                'congregacao_nome' => $departamento->congregacao?->nome,
+                'ativo' => $departamento->ativo,
+                'participantes_count' => $departamento->participantes_ativos_count,
+                'lideres' => $this->lideresParaTela($departamento),
+            ];
+        }
+
+        return inertia('Departamentos/Index', [
+            'departamentos' => $cards,
+            'filtros' => $filtros,
+            'congregacoes' => $this->congregacoes(),
+            'estatisticas' => $this->estatisticas($request),
+        ]);
+    }
+
+    public function show(Request $request, Departamento $departamento): Response
+    {
+        $this->garantirAcesso($request, $departamento);
+
+        $departamento->load([
+            'congregacao:id,nome',
+            'lideres.membro:id,nome',
+            'participantes.membro:id,nome,celular,status',
+        ]);
+
+        $participantes = $departamento->participantes
+            ->sortBy(fn (DepartamentoParticipante $p): string => (string) $p->membro?->nome)
+            ->values()
+            ->map(fn (DepartamentoParticipante $p): array => [
+                'id' => $p->id,
+                'membro_id' => $p->membro_id,
+                'nome' => $p->membro?->nome,
+                'celular' => $p->membro?->celular,
+                'funcao' => $p->funcao,
+                'data_entrada' => $p->data_entrada->format('Y-m-d'),
+                'data_saida' => $p->data_saida?->format('Y-m-d'),
+                'ativo' => $p->estaAtivo(),
+                'status_membro' => $p->membro?->status->rotulo(),
+                'status_tom' => $p->membro?->status->tom(),
+            ])
+            ->all();
+
+        return inertia('Departamentos/Show', [
+            'departamento' => [
+                'id' => $departamento->id,
+                'nome' => $departamento->nome,
+                'descricao' => $departamento->descricao,
+                'congregacao_id' => $departamento->congregacao_id,
+                'congregacao_nome' => $departamento->congregacao?->nome,
+                'ativo' => $departamento->ativo,
+                'lideres' => $this->lideresParaTela($departamento),
+            ],
+            'participantes' => $participantes,
+            'membros' => $this->membrosParaSelect($departamento),
+            'congregacoes' => $this->congregacoes(),
+            'pode_gerenciar' => $this->podeGerenciar($request, $departamento),
+        ]);
+    }
+
+    public function store(DepartamentoRequest $request): RedirectResponse
+    {
+        $departamento = DB::transaction(function () use ($request): Departamento {
+            $departamento = Departamento::create($request->safe()->only([
+                'congregacao_id', 'nome', 'descricao', 'ativo',
+            ]));
+
+            $this->sincronizarLideres($departamento, $request->lideres());
+
+            return $departamento;
+        });
+
+        return redirect()
+            ->route('departamentos.show', $departamento)
+            ->with('toast', ['type' => 'success', 'message' => 'Departamento criado.']);
+    }
+
+    public function update(DepartamentoRequest $request, Departamento $departamento): RedirectResponse
+    {
+        $this->garantirAcesso($request, $departamento);
+        abort_unless($this->podeGerenciar($request, $departamento), 403);
+
+        DB::transaction(function () use ($request, $departamento): void {
+            $departamento->update($request->safe()->only([
+                'congregacao_id', 'nome', 'descricao', 'ativo',
+            ]));
+
+            $this->sincronizarLideres($departamento, $request->lideres());
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Departamento atualizado.']);
+    }
+
+    public function destroy(Request $request, Departamento $departamento): RedirectResponse
+    {
+        abort_unless($request->user()->can('departamentos.deletar'), 403);
+        $this->garantirAcesso($request, $departamento);
+
+        // Departamento com histórico de participantes é inativado, não apagado:
+        // apagá-lo levaria junto a passagem de cada membro por ele.
+        if ($departamento->participantes()->exists()) {
+            $departamento->update(['ativo' => false]);
+
+            return back()->with('toast', [
+                'type' => 'info',
+                'message' => 'O departamento tem histórico de participantes e foi inativado em vez de excluído.',
+            ]);
+        }
+
+        $departamento->delete();
+
+        return redirect()
+            ->route('departamentos.index')
+            ->with('toast', ['type' => 'success', 'message' => 'Departamento removido.']);
+    }
+
+    // ------------------------------------------------------- Participantes
+
+    public function adicionarParticipante(
+        ParticipanteDepartamentoRequest $request,
+        Departamento $departamento,
+    ): RedirectResponse {
+        $this->garantirAcesso($request, $departamento);
+        abort_unless($this->podeGerenciar($request, $departamento), 403);
+
+        $dados = $request->validated();
+
+        $jaParticipa = $departamento->participantesAtivos()
+            ->where('membro_id', $dados['membro_id'])
+            ->exists();
+
+        if ($jaParticipa) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'message' => 'Este membro já participa do departamento.',
+            ]);
+        }
+
+        $departamento->participantes()->create($dados);
+
+        return back()->with('toast', [
+            'type' => 'success',
+            'message' => 'Participante adicionado.',
+        ]);
+    }
+
+    /**
+     * Saída do participante — preenche `data_saida`, nunca apaga o vínculo.
+     */
+    public function registrarSaida(
+        Request $request,
+        Departamento $departamento,
+        DepartamentoParticipante $participante,
+    ): RedirectResponse {
+        $this->garantirAcesso($request, $departamento);
+        abort_unless($this->podeGerenciar($request, $departamento), 403);
+        abort_if($participante->departamento_id !== $departamento->id, 404);
+
+        $dados = $request->validate([
+            'data_saida' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:'.$participante->data_entrada->toDateString()],
+        ], [
+            'data_saida.after_or_equal' => 'A saída não pode ser anterior à entrada.',
+            'data_saida.before_or_equal' => 'A saída não pode ser no futuro.',
+        ], ['data_saida' => 'data de saída']);
+
+        $participante->update(['data_saida' => $dados['data_saida']]);
+
+        return back()->with('toast', [
+            'type' => 'success',
+            'message' => 'Saída registrada. O histórico foi preservado.',
+        ]);
+    }
+
+    public function exportarParticipantes(Request $request, Departamento $departamento): BinaryFileResponse
+    {
+        $this->garantirAcesso($request, $departamento);
+        abort_unless($request->user()->can('departamentos.visualizar'), 403);
+
+        $nomeArquivo = 'participantes-'.str($departamento->nome)->slug().'.xlsx';
+
+        return Excel::download(new ParticipantesDepartamentoExport($departamento), $nomeArquivo);
+    }
+
+    // ------------------------------------------------------------- Internos
+
+    /**
+     * @return array<int, array{id: int, nome: string, membro_id: int|null}>
+     */
+    private function lideresParaTela(Departamento $departamento): array
+    {
+        $lideres = [];
+
+        foreach ($departamento->lideres as $lider) {
+            $lideres[] = [
+                'id' => $lider->id,
+                'nome' => $lider->nome(),
+                'membro_id' => $lider->membro_id,
+            ];
+        }
+
+        return $lideres;
+    }
+
+    /**
+     * @param  array<int, array{membro_id: int|null, lider_nome_livre: string|null}>  $lideres
+     */
+    private function sincronizarLideres(Departamento $departamento, array $lideres): void
+    {
+        $departamento->lideres()->delete();
+
+        foreach ($lideres as $lider) {
+            $departamento->lideres()->create($lider);
+        }
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function estatisticas(Request $request): array
+    {
+        $departamentos = Departamento::query()->visiveisPara($request->user());
+
+        $participantesDistintos = DepartamentoParticipante::query()
+            ->ativos()
+            ->whereIn('departamento_id', (clone $departamentos)->select('id'))
+            ->distinct()
+            ->count('membro_id');
+
+        $membrosAtivos = Membro::query()
+            ->visiveisPara($request->user())
+            ->where('status', StatusMembro::Ativo);
+
+        $semDepartamento = (clone $membrosAtivos)
+            ->whereNotIn(
+                'id',
+                DepartamentoParticipante::query()->ativos()->select('membro_id'),
+            )
+            ->count();
+
+        return [
+            'ativos' => (clone $departamentos)->where('ativo', true)->count(),
+            'total' => (clone $departamentos)->count(),
+            'participantes_distintos' => $participantesDistintos,
+            'membros_sem_departamento' => $semDepartamento,
+        ];
+    }
+
+    /**
+     * Membros que podem entrar neste departamento: os da mesma congregação que
+     * ainda estão na igreja.
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function membrosParaSelect(Departamento $departamento): array
+    {
+        return Membro::query()
+            ->where('congregacao_id', $departamento->congregacao_id)
+            ->presentes()
+            ->orderBy('nome')
+            ->get(['id', 'nome'])
+            ->map(fn (Membro $membro): array => [
+                'value' => (string) $membro->id,
+                'label' => $membro->nome,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, mixed>
+     */
+    private function congregacoes(): Collection
+    {
+        return Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']);
+    }
+
+    /**
+     * O papel `lider-departamento` só mexe nos departamentos que lidera.
+     *
+     * Os demais papéis obedecem apenas à permissão `departamentos.editar`.
+     */
+    private function podeGerenciar(Request $request, Departamento $departamento): bool
+    {
+        $usuario = $request->user();
+
+        if (! $usuario->can('departamentos.editar')) {
+            return false;
+        }
+
+        if (! $usuario->hasRole(Permissoes::PAPEL_LIDER_DEPARTAMENTO)) {
+            return true;
+        }
+
+        return $departamento->eLideradoPeloMembro($this->membroDoUsuario($usuario->id));
+    }
+
+    /**
+     * Membro correspondente ao usuário logado.
+     *
+     * O vínculo é pelo e-mail: o sistema não guarda `membro_id` em `users`, e
+     * criar essa coluna agora mudaria a Etapa 02 sem necessidade — quem entra
+     * como líder foi cadastrado com o mesmo e-mail da ficha.
+     */
+    private function membroDoUsuario(int $usuarioId): ?int
+    {
+        $email = User::query()->whereKey($usuarioId)->value('email');
+
+        if ($email === null) {
+            return null;
+        }
+
+        return Membro::query()->where('email', $email)->value('id');
+    }
+
+    private function garantirAcesso(Request $request, Departamento $departamento): void
+    {
+        $usuario = $request->user();
+
+        abort_if(
+            ! $usuario->veTodasCongregacoes() && $departamento->congregacao_id !== $usuario->congregacao_id,
+            403,
+        );
+    }
+}

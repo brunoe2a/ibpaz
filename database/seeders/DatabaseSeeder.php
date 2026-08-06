@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             PermissionSeeder::class,
             CongregacaoSeeder::class,
             AdminSeeder::class,
+            DepartamentoSeeder::class,
         ]);
     }
 }

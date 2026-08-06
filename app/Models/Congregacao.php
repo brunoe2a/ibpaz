@@ -86,16 +86,24 @@ class Congregacao extends Model
         return $this->hasMany(Membro::class);
     }
 
+    /** @return HasMany<Departamento, $this> */
+    public function departamentos(): HasMany
+    {
+        return $this->hasMany(Departamento::class);
+    }
+
     /**
      * Esta congregacao tem algum vinculo que impeca a exclusao?
      *
-     * Cresce a cada etapa: departamentos (06), chamados (07), escalas (08),
-     * eventos (09). Manter a checagem num lugar so evita que alguem esqueca de
-     * somar o modulo novo na hora de excluir.
+     * Cresce a cada etapa: chamados (07), escalas (08), eventos (09). Manter a
+     * checagem num lugar so evita que alguem esqueca de somar o modulo novo na
+     * hora de excluir.
      */
     public function temVinculos(): bool
     {
-        return $this->usuarios()->exists() || $this->membros()->exists();
+        return $this->usuarios()->exists()
+            || $this->membros()->exists()
+            || $this->departamentos()->exists();
     }
 
     /** A sede da igreja (usada como padrao nos formularios). */
