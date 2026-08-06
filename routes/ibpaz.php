@@ -3,6 +3,7 @@
 use App\Http\Controllers\BatismoController;
 use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\DepartamentoController;
+use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
@@ -227,6 +228,58 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
 
         Route::delete('{departamento}', [DepartamentoController::class, 'destroy'])
             ->middleware('permission:departamentos.deletar')
+            ->name('destroy');
+    });
+
+    // -------------------------------------------------------------- Manutencao
+    Route::prefix('manutencao')->name('manutencao.')->group(function (): void {
+        Route::get('/', [ManutencaoController::class, 'index'])
+            ->middleware('permission:manutencao.visualizar')
+            ->name('index');
+
+        Route::get('exportar', [ManutencaoController::class, 'exportar'])
+            ->middleware('permission:manutencao.visualizar')
+            ->name('exportar');
+
+        Route::post('/', [ManutencaoController::class, 'store'])
+            ->middleware('permission:manutencao.cadastrar')
+            ->name('store');
+
+        // Setores antes de `{chamado}` para o prefixo nao virar id de chamado.
+        Route::post('setores', [ManutencaoController::class, 'guardarSetor'])
+            ->middleware('permission:manutencao.cadastrar')
+            ->name('setores.store');
+
+        Route::put('setores/{setor}', [ManutencaoController::class, 'atualizarSetor'])
+            ->middleware('permission:manutencao.editar')
+            ->name('setores.update');
+
+        Route::delete('setores/{setor}', [ManutencaoController::class, 'removerSetor'])
+            ->middleware('permission:manutencao.deletar')
+            ->name('setores.destroy');
+
+        Route::get('{chamado}', [ManutencaoController::class, 'show'])
+            ->middleware('permission:manutencao.visualizar')
+            ->name('show');
+
+        Route::put('{chamado}', [ManutencaoController::class, 'update'])
+            ->middleware('permission:manutencao.editar')
+            ->name('update');
+
+        Route::post('{chamado}/mover', [ManutencaoController::class, 'mover'])
+            ->middleware('permission:manutencao.editar')
+            ->name('mover');
+
+        Route::post('{chamado}/anexos', [ManutencaoController::class, 'anexarFotos'])
+            ->middleware('permission:manutencao.editar')
+            ->name('anexos.store');
+
+        Route::delete('{chamado}/anexos/{anexo}', [ManutencaoController::class, 'removerAnexo'])
+            ->middleware('permission:manutencao.editar')
+            ->name('anexos.destroy');
+
+        Route::delete('{chamado}', [ManutencaoController::class, 'destroy'])
+            ->middleware('permission:manutencao.deletar')
             ->name('destroy');
     });
 });

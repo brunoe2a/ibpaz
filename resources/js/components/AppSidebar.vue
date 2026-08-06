@@ -27,6 +27,7 @@ import { dashboard } from '@/routes';
 import * as batismo from '@/routes/batismo';
 import * as congregacoes from '@/routes/congregacoes';
 import * as departamentos from '@/routes/departamentos';
+import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
@@ -87,7 +88,7 @@ const mainNavItems: NavItem[] = [
         items: [
             {
                 title: 'Manutenção',
-                href: '#',
+                href: manutencao.index(),
                 permission: 'manutencao.visualizar',
             },
             {

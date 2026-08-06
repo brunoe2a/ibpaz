@@ -8,6 +8,7 @@ use App\Enums\FormaEntrada;
 use App\Enums\Sexo;
 use App\Http\Requests\Concerns\SanitizaCamposDeFicha;
 use App\Models\Membro;
+use App\Rules\CongregacaoPermitida;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -38,7 +39,7 @@ class MembroRequest extends FormRequest
     {
         return [
             // Identificacao
-            'congregacao_id' => ['required', 'integer', 'exists:congregacoes,id'],
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($this->user())],
             'forma_entrada' => ['required', Rule::enum(FormaEntrada::class)],
             'data_recebimento' => ['nullable', 'date'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

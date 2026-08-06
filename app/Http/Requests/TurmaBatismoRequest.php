@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\StatusTurmaBatismo;
+use App\Rules\CongregacaoPermitida;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,7 +24,7 @@ class TurmaBatismoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'congregacao_id' => ['required', 'integer', 'exists:congregacoes,id'],
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($this->user())],
             'nome' => ['required', 'string', 'max:255'],
             'data_inicio' => ['nullable', 'date'],
             'data_fim' => ['nullable', 'date', 'after_or_equal:data_inicio'],

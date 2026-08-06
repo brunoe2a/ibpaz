@@ -32,7 +32,8 @@ class CongregacaoController extends Controller
             ->when($filtros['tipo'] !== '', fn ($query) => $query->where('tipo', $filtros['tipo']))
             ->when($filtros['status'] !== '', fn ($query) => $query->where('ativa', $filtros['status'] === 'ativa'))
             // Sede primeiro: e a congregacao com que a secretaria trabalha todo dia.
-            ->orderByRaw("FIELD(tipo, 'sede', 'filial')")
+            // `CASE WHEN` e não `FIELD()`: o `FIELD` só existe no MySQL.
+            ->orderByRaw("CASE tipo WHEN 'sede' THEN 1 ELSE 2 END")
             ->orderBy('nome')
             ->paginate(15)
             ->withQueryString()

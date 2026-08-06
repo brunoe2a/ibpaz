@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\CongregacaoPermitida;
+use App\Rules\PertenceAMesmaCongregacao;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DepartamentoRequest extends FormRequest
@@ -21,13 +23,21 @@ class DepartamentoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'congregacao_id' => ['required', 'integer', 'exists:congregacoes,id'],
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($this->user())],
             'nome' => ['required', 'string', 'max:255'],
             'descricao' => ['nullable', 'string', 'max:2000'],
             'ativo' => ['boolean'],
             // Lideranças: membro cadastrado OU nome livre, nunca os dois vazios.
             'lideres' => ['array', 'max:10'],
-            'lideres.*.membro_id' => ['nullable', 'integer', 'exists:membros,id'],
+            // Líder tem de ser membro da mesma congregação do departamento.
+            'lideres.*.membro_id' => [
+                'nullable', 'integer',
+                new PertenceAMesmaCongregacao(
+                    'membros',
+                    $this->congregacaoAlvo(),
+                    'O líder selecionado é membro de outra congregação.',
+                ),
+            ],
             'lideres.*.lider_nome_livre' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -38,6 +48,17 @@ class DepartamentoRequest extends FormRequest
     public function attributes(): array
     {
         return ['congregacao_id' => 'congregação'];
+    }
+
+    /**
+     * Congregação que o formulário está mirando — usada pelas regras de
+     * consistência entre entidades.
+     */
+    private function congregacaoAlvo(): ?int
+    {
+        $valor = $this->input('congregacao_id');
+
+        return $valor === null || $valor === '' ? null : (int) $valor;
     }
 
     /**

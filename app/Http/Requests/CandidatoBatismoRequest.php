@@ -8,6 +8,8 @@ use App\Enums\Sexo;
 use App\Enums\StatusCandidato;
 use App\Http\Requests\Concerns\SanitizaCamposDeFicha;
 use App\Models\CandidatoBatismo;
+use App\Rules\CongregacaoPermitida;
+use App\Rules\PertenceAMesmaCongregacao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -36,8 +38,16 @@ class CandidatoBatismoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'congregacao_id' => ['required', 'integer', 'exists:congregacoes,id'],
-            'turma_batismo_id' => ['nullable', 'integer', 'exists:turmas_batismo,id'],
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($this->user())],
+            // A turma tem de ser da mesma congregação do candidato.
+            'turma_batismo_id' => [
+                'nullable', 'integer',
+                new PertenceAMesmaCongregacao(
+                    'turmas_batismo',
+                    $this->congregacaoAlvo(),
+                    'A turma selecionada é de outra congregação.',
+                ),
+            ],
             'status' => ['nullable', Rule::enum(StatusCandidato::class)],
 
             'nome' => ['required', 'string', 'max:255'],
@@ -123,6 +133,13 @@ class CandidatoBatismoRequest extends FormRequest
                 'data_casamento' => null,
             ]);
         }
+    }
+
+    private function congregacaoAlvo(): ?int
+    {
+        $valor = $this->input('congregacao_id');
+
+        return $valor === null || $valor === '' ? null : (int) $valor;
     }
 
     /** Candidato em edição, quando houver. */
