@@ -1,0 +1,957 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\CategoriaMovimentoEvento;
+use App\Enums\StatusEvento;
+use App\Enums\StatusInscricao;
+use App\Enums\TipoMovimentoEvento;
+use App\Exports\InscritosEventoExport;
+use App\Http\Requests\EventoRequest;
+use App\Models\Congregacao;
+use App\Models\Departamento;
+use App\Models\Evento;
+use App\Models\EventoCantinaItem;
+use App\Models\EventoCardapio;
+use App\Models\EventoCompra;
+use App\Models\EventoEquipe;
+use App\Models\EventoInscricao;
+use App\Models\EventoMovimento;
+use App\Models\EventoPresenca;
+use App\Models\Membro;
+use App\Services\FinanceiroDoEvento;
+use App\Support\Permissoes;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
+/**
+ * Eventos completos: inscricoes, presenca, financeiro, cardapio, compras,
+ * cantina e equipes.
+ */
+class EventoController extends Controller
+{
+    public function __construct(
+        private readonly FinanceiroDoEvento $financeiro,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        $filtros = [
+            'busca' => trim((string) $request->query('busca', '')),
+            'congregacao_id' => (string) $request->query('congregacao_id', ''),
+            'status' => (string) $request->query('status', ''),
+            'ano' => (string) $request->query('ano', (string) now()->year),
+        ];
+
+        $eventos = Evento::query()
+            ->visiveisPara(
+                $request->user(),
+                $filtros['congregacao_id'] === '' ? null : (int) $filtros['congregacao_id'],
+            )
+            ->with(['departamento:id,nome', 'congregacao:id,nome'])
+            ->withCount([
+                'inscricoes as inscritos_count' => fn (Builder $q) => $q->where('status', '!=', StatusInscricao::Cancelada->value),
+            ])
+            ->when($filtros['busca'] !== '', fn ($q) => $q->where('nome', 'like', '%'.$filtros['busca'].'%'))
+            ->when($filtros['status'] !== '', fn ($q) => $q->where('status', $filtros['status']))
+            ->when($filtros['ano'] !== '', fn ($q) => $q->whereYear('data_inicio', $filtros['ano']))
+            ->orderByDesc('data_inicio')
+            ->get();
+
+        $lista = [];
+
+        foreach ($eventos as $evento) {
+            $lista[] = [
+                'id' => $evento->id,
+                'nome' => $evento->nome,
+                'local' => $evento->local,
+                'departamento_nome' => $evento->departamento?->nome,
+                'congregacao_nome' => $evento->congregacao?->nome,
+                'data_inicio' => $evento->data_inicio->format('Y-m-d'),
+                'data_fim' => $evento->data_fim->format('Y-m-d'),
+                'status' => $evento->status->value,
+                'status_rotulo' => $evento->status->rotulo(),
+                'status_tom' => $evento->status->tom(),
+                'valor_inscricao' => $evento->valor_inscricao,
+                'vagas' => $evento->vagas,
+                'inscritos_count' => $evento->inscritos_count,
+                'saldo' => $evento->saldo(),
+            ];
+        }
+
+        return inertia('Eventos/Index', [
+            'eventos' => $lista,
+            'filtros' => $filtros,
+            'congregacoes' => $this->congregacoes(),
+            'departamentos' => $this->departamentosParaSelect($request),
+            'opcoes' => ['status' => StatusEvento::paraSelect()],
+            'estatisticas' => $this->estatisticas($request, $filtros['ano']),
+        ]);
+    }
+
+    public function show(Request $request, Evento $evento): Response
+    {
+        $this->garantirAcesso($request, $evento);
+
+        $evento->load([
+            'congregacao:id,nome',
+            'departamento:id,nome',
+            'inscricoes.membro:id,nome,celular',
+            'presencas.inscricao.membro:id,nome',
+            'movimentos.registradoPor:id,name',
+            'cardapios',
+            'compras',
+            'cantinaItens',
+            'equipes.membros:id,nome',
+        ]);
+
+        return inertia('Eventos/Show', [
+            'evento' => $this->cabecalho($evento),
+            'inscricoes' => $this->inscricoesParaTela($evento),
+            'presencas' => $this->presencasParaTela($evento),
+            'financeiro' => [
+                'resumo' => $this->financeiro->resumo($evento),
+                'movimentos' => $this->movimentosParaTela($evento),
+            ],
+            'cardapios' => $evento->cardapios->map(fn (EventoCardapio $c): array => [
+                'id' => $c->id,
+                'data' => $c->data?->format('Y-m-d'),
+                'refeicao' => $c->refeicao,
+                'descricao' => $c->descricao,
+            ])->all(),
+            'compras' => $this->comprasParaTela($evento),
+            'cantina' => $this->cantinaParaTela($evento),
+            'equipes' => $this->equipesParaTela($evento),
+            'membros' => $this->membrosParaSelect($evento),
+            'congregacoes' => $this->congregacoes(),
+            'departamentos' => $this->departamentosParaSelect($request),
+            'opcoes' => [
+                'status' => StatusEvento::paraSelect(),
+                'status_inscricao' => StatusInscricao::paraSelect(),
+                'tipos_movimento' => TipoMovimentoEvento::paraSelect(),
+                'categorias_movimento' => CategoriaMovimentoEvento::paraSelectManual(),
+            ],
+            'pode_lancar' => $this->podeLancar($request, $evento),
+        ]);
+    }
+
+    public function store(EventoRequest $request): RedirectResponse
+    {
+        $evento = Evento::create($request->validated());
+
+        return redirect()
+            ->route('eventos.show', $evento)
+            ->with('toast', ['type' => 'success', 'message' => 'Evento criado.']);
+    }
+
+    public function update(EventoRequest $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirAcesso($request, $evento);
+        $evento->update($request->validated());
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Evento atualizado.']);
+    }
+
+    public function destroy(Request $request, Evento $evento): RedirectResponse
+    {
+        abort_unless($request->user()->can('eventos.deletar'), 403);
+        $this->garantirAcesso($request, $evento);
+
+        $evento->delete();
+
+        return redirect()
+            ->route('eventos.index')
+            ->with('toast', ['type' => 'success', 'message' => 'Evento removido.']);
+    }
+
+    // ---------------------------------------------------- Aba: inscrições
+
+    public function guardarInscricao(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'membro_id' => ['nullable', 'integer', 'exists:membros,id'],
+            'nome_visitante' => ['nullable', 'string', 'max:255'],
+            'telefone_visitante' => ['nullable', 'string', 'max:20'],
+            'data_inscricao' => ['required', 'date'],
+            'valor_pago' => ['required', 'numeric', 'min:0'],
+            'forma_pagamento' => ['nullable', 'string', 'max:30'],
+            'status' => ['required', Rule::enum(StatusInscricao::class)],
+            'observacoes' => ['nullable', 'string', 'max:1000'],
+        ], [], ['data_inscricao' => 'data da inscrição', 'valor_pago' => 'valor pago']);
+
+        if (($dados['membro_id'] ?? null) === null && trim((string) ($dados['nome_visitante'] ?? '')) === '') {
+            return back()->withErrors([
+                'membro_id' => 'Escolha um membro ou informe o nome do visitante.',
+            ]);
+        }
+
+        if (! $evento->status->aceitaInscricoes()) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'message' => 'Este evento não está aceitando inscrições.',
+            ]);
+        }
+
+        if (! $evento->temVagaDisponivel()) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'message' => 'As vagas deste evento acabaram.',
+            ]);
+        }
+
+        DB::transaction(function () use ($request, $evento, $dados): void {
+            $inscricao = $evento->inscricoes()->create($dados);
+            // Inscrição paga vira entrada no financeiro do evento.
+            $this->financeiro->sincronizarInscricao($inscricao, $request->user());
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Inscrição registrada.']);
+    }
+
+    /**
+     * Cancelar inscrição confirmada estorna o valor no financeiro.
+     */
+    public function cancelarInscricao(Request $request, Evento $evento, EventoInscricao $inscricao): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($inscricao->evento_id !== $evento->id, 404);
+
+        if ($inscricao->status === StatusInscricao::Cancelada) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'message' => 'Esta inscrição já está cancelada.',
+            ]);
+        }
+
+        $tinhaPagamento = (float) $inscricao->valor_pago > 0;
+
+        DB::transaction(function () use ($request, $inscricao, $tinhaPagamento): void {
+            // A entrada original **fica** e o estorno é uma saída nova: o
+            // dinheiro entrou de verdade e depois saiu de verdade, e o relatório
+            // precisa contar as duas coisas. Apagar a entrada esconderia
+            // movimento de caixa que existiu.
+            if ($tinhaPagamento) {
+                $this->financeiro->estornarInscricao($inscricao, $request->user());
+            }
+
+            $inscricao->update(['status' => StatusInscricao::Cancelada]);
+        });
+
+        return back()->with('toast', [
+            'type' => 'success',
+            'message' => $tinhaPagamento
+                ? 'Inscrição cancelada e valor estornado no financeiro.'
+                : 'Inscrição cancelada.',
+        ]);
+    }
+
+    // ------------------------------------------------------ Aba: presença
+
+    /** Gera a lista de presença de um dia a partir das inscrições confirmadas. */
+    public function gerarListaDePresenca(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'data_presenca' => ['required', 'date'],
+        ], [], ['data_presenca' => 'data']);
+
+        $confirmadas = $evento->inscricoes()
+            ->where('status', StatusInscricao::Confirmada)
+            ->pluck('id');
+
+        $data = Carbon::parse($dados['data_presenca'])->toDateString();
+
+        DB::transaction(function () use ($evento, $data, $confirmadas): void {
+            foreach ($confirmadas as $inscricaoId) {
+                // `firstOrCreate` com a data crua não serve: o cast `date` grava
+                // "2026-08-13 00:00:00" e a busca por "2026-08-13" não casa —
+                // gerar a lista duas vezes duplicaria todo mundo. `whereDate`
+                // compara só a parte da data.
+                $jaExiste = EventoPresenca::query()
+                    ->where('evento_id', $evento->getKey())
+                    ->where('evento_inscricao_id', $inscricaoId)
+                    ->whereDate('data', $data)
+                    ->exists();
+
+                if ($jaExiste) {
+                    continue;
+                }
+
+                EventoPresenca::create([
+                    'evento_id' => $evento->getKey(),
+                    'evento_inscricao_id' => $inscricaoId,
+                    'data' => $data,
+                    'presente' => false,
+                ]);
+            }
+        });
+
+        return back()->with('toast', [
+            'type' => 'success',
+            'message' => $confirmadas->count().' nome(s) na lista de presença.',
+        ]);
+    }
+
+    public function registrarPresencas(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'presencas' => ['array'],
+            'presencas.*' => ['boolean'],
+        ]);
+
+        $marcadas = $dados['presencas'] ?? [];
+
+        DB::transaction(function () use ($evento, $marcadas): void {
+            foreach ($evento->presencas()->pluck('id') as $presencaId) {
+                EventoPresenca::whereKey($presencaId)->update([
+                    'presente' => (bool) ($marcadas[$presencaId] ?? false),
+                ]);
+            }
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Presenças registradas.']);
+    }
+
+    public function adicionarPresencaAvulsa(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'nome_avulso' => ['required', 'string', 'max:255'],
+            'data_presenca' => ['required', 'date'],
+        ], [], ['nome_avulso' => 'nome', 'data_presenca' => 'data']);
+
+        $evento->presencas()->create([
+            'nome_avulso' => $dados['nome_avulso'],
+            'data' => $dados['data_presenca'],
+            'presente' => true,
+        ]);
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Presença avulsa adicionada.']);
+    }
+
+    // ---------------------------------------------------- Aba: financeiro
+
+    public function guardarMovimento(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'tipo' => ['required', Rule::enum(TipoMovimentoEvento::class)],
+            'categoria' => ['required', Rule::enum(CategoriaMovimentoEvento::class)],
+            'descricao' => ['required', 'string', 'max:255'],
+            'valor' => ['required', 'numeric', 'min:0.01'],
+            'data_movimento' => ['required', 'date'],
+        ], [], ['data_movimento' => 'data']);
+
+        // Categorias automáticas não entram à mão — o valor entraria duas vezes.
+        if (CategoriaMovimentoEvento::from($dados['categoria'])->geradaPeloSistema()) {
+            return back()->withErrors([
+                'categoria' => 'Esta categoria é lançada automaticamente pelas abas de inscrições, compras e cantina.',
+            ]);
+        }
+
+        $evento->movimentos()->create([
+            'tipo' => $dados['tipo'],
+            'categoria' => $dados['categoria'],
+            'descricao' => $dados['descricao'],
+            'valor' => $dados['valor'],
+            'data' => $dados['data_movimento'],
+            'registrado_por' => $request->user()->getKey(),
+        ]);
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Lançamento registrado.']);
+    }
+
+    public function removerMovimento(Request $request, Evento $evento, EventoMovimento $movimento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($movimento->evento_id !== $evento->id, 404);
+
+        if ($movimento->origem_id !== null) {
+            return back()->with('toast', [
+                'type' => 'error',
+                'message' => 'Este lançamento veio de outra aba — desfaça a inscrição, a compra ou a venda de origem.',
+            ]);
+        }
+
+        $movimento->delete();
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Lançamento removido.']);
+    }
+
+    // ------------------------------------------------------ Aba: cardápio
+
+    public function guardarCardapio(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'data_cardapio' => ['nullable', 'date'],
+            'refeicao' => ['required', 'string', 'max:255'],
+            'descricao' => ['nullable', 'string', 'max:2000'],
+        ], [], ['data_cardapio' => 'data', 'refeicao' => 'refeição']);
+
+        $evento->cardapios()->create([
+            'data' => $dados['data_cardapio'] ?? null,
+            'refeicao' => $dados['refeicao'],
+            'descricao' => $dados['descricao'] ?? null,
+        ]);
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Cardápio adicionado.']);
+    }
+
+    public function removerCardapio(Request $request, Evento $evento, EventoCardapio $cardapio): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($cardapio->evento_id !== $evento->id, 404);
+
+        $cardapio->delete();
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Cardápio removido.']);
+    }
+
+    // ------------------------------------------------------- Aba: compras
+
+    public function guardarCompra(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $this->validarCompra($request);
+
+        DB::transaction(function () use ($request, $evento, $dados): void {
+            $compra = $evento->compras()->create($dados);
+            $this->financeiro->sincronizarCompra($compra, $request->user());
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Item adicionado à lista.']);
+    }
+
+    public function atualizarCompra(Request $request, Evento $evento, EventoCompra $compra): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($compra->evento_id !== $evento->id, 404);
+
+        $dados = $this->validarCompra($request);
+
+        DB::transaction(function () use ($request, $compra, $dados): void {
+            $compra->update($dados);
+            // Marcar como comprado com valor pago vira saída no financeiro.
+            $this->financeiro->sincronizarCompra($compra->fresh(), $request->user());
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Item atualizado.']);
+    }
+
+    public function removerCompra(Request $request, Evento $evento, EventoCompra $compra): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($compra->evento_id !== $evento->id, 404);
+
+        DB::transaction(function () use ($compra): void {
+            $compra->movimentos()->delete();
+            $compra->delete();
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Item removido.']);
+    }
+
+    // ------------------------------------------------------- Aba: cantina
+
+    public function guardarCantina(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'produto' => ['required', 'string', 'max:255'],
+            'preco_venda' => ['required', 'numeric', 'min:0'],
+            'quantidade_vendida' => ['required', 'integer', 'min:0'],
+        ], [], ['preco_venda' => 'preço de venda', 'quantidade_vendida' => 'quantidade vendida']);
+
+        DB::transaction(function () use ($request, $evento, $dados): void {
+            $item = $evento->cantinaItens()->create($dados);
+            $this->financeiro->sincronizarCantina($item, $request->user());
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Produto registrado.']);
+    }
+
+    public function atualizarCantina(Request $request, Evento $evento, EventoCantinaItem $item): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($item->evento_id !== $evento->id, 404);
+
+        $dados = $request->validate([
+            'produto' => ['required', 'string', 'max:255'],
+            'preco_venda' => ['required', 'numeric', 'min:0'],
+            'quantidade_vendida' => ['required', 'integer', 'min:0'],
+        ], [], ['preco_venda' => 'preço de venda', 'quantidade_vendida' => 'quantidade vendida']);
+
+        DB::transaction(function () use ($request, $item, $dados): void {
+            $item->update($dados);
+            $this->financeiro->sincronizarCantina($item->fresh(), $request->user());
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Produto atualizado.']);
+    }
+
+    public function removerCantina(Request $request, Evento $evento, EventoCantinaItem $item): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($item->evento_id !== $evento->id, 404);
+
+        DB::transaction(function () use ($item): void {
+            $item->movimentos()->delete();
+            $item->delete();
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Produto removido.']);
+    }
+
+    // ------------------------------------------------------- Aba: equipes
+
+    public function guardarEquipe(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'area' => ['required', 'string', 'max:255'],
+            'observacoes' => ['nullable', 'string', 'max:2000'],
+            'membros' => ['array', 'max:60'],
+            'membros.*' => ['integer', 'exists:membros,id'],
+        ], [], ['area' => 'área']);
+
+        DB::transaction(function () use ($evento, $dados): void {
+            $equipe = $evento->equipes()->create([
+                'area' => $dados['area'],
+                'observacoes' => $dados['observacoes'] ?? null,
+            ]);
+
+            $equipe->membros()->sync($dados['membros'] ?? []);
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Equipe criada.']);
+    }
+
+    public function atualizarEquipe(Request $request, Evento $evento, EventoEquipe $equipe): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($equipe->evento_id !== $evento->id, 404);
+
+        $dados = $request->validate([
+            'area' => ['required', 'string', 'max:255'],
+            'observacoes' => ['nullable', 'string', 'max:2000'],
+            'membros' => ['array', 'max:60'],
+            'membros.*' => ['integer', 'exists:membros,id'],
+        ], [], ['area' => 'área']);
+
+        DB::transaction(function () use ($equipe, $dados): void {
+            $equipe->update([
+                'area' => $dados['area'],
+                'observacoes' => $dados['observacoes'] ?? null,
+            ]);
+
+            $equipe->membros()->sync($dados['membros'] ?? []);
+        });
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Equipe atualizada.']);
+    }
+
+    public function removerEquipe(Request $request, Evento $evento, EventoEquipe $equipe): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+        abort_if($equipe->evento_id !== $evento->id, 404);
+
+        $equipe->delete();
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Equipe removida.']);
+    }
+
+    // ---------------------------------------------------------- Relatórios
+
+    public function fichaDeInscricao(Request $request, Evento $evento, EventoInscricao $inscricao): HttpResponse
+    {
+        $this->garantirAcesso($request, $evento);
+        abort_if($inscricao->evento_id !== $evento->id, 404);
+
+        $inscricao->load('membro:id,nome,celular,email');
+
+        return Pdf::loadView('pdf.ficha-inscricao', [
+            'evento' => $evento->load('congregacao:id,nome'),
+            'inscricao' => $inscricao,
+        ])->setPaper('a4')->download('inscricao-'.$inscricao->id.'.pdf');
+    }
+
+    public function listaDePresencaPdf(Request $request, Evento $evento): HttpResponse
+    {
+        $this->garantirAcesso($request, $evento);
+
+        $data = (string) $request->query('data_presenca', '');
+        $evento->load(['congregacao:id,nome', 'presencas.inscricao.membro:id,nome']);
+
+        $presencas = $evento->presencas
+            ->when($data !== '', fn ($lista) => $lista->filter(
+                fn (EventoPresenca $p): bool => $p->data->format('Y-m-d') === $data
+            ))
+            ->sortBy(fn (EventoPresenca $p): string => $p->nome());
+
+        return Pdf::loadView('pdf.lista-presenca-evento', [
+            'evento' => $evento,
+            'presencas' => $presencas,
+            'data' => $data,
+        ])->setPaper('a4')->download('presenca-'.$evento->id.'.pdf');
+    }
+
+    public function relatorioFinanceiroPdf(Request $request, Evento $evento): HttpResponse
+    {
+        $this->garantirAcesso($request, $evento);
+        $evento->load(['congregacao:id,nome', 'movimentos']);
+
+        return Pdf::loadView('pdf.financeiro-evento', [
+            'evento' => $evento,
+            'resumo' => $this->financeiro->resumo($evento),
+        ])->setPaper('a4')->download('financeiro-evento-'.$evento->id.'.pdf');
+    }
+
+    public function exportarInscritos(Request $request, Evento $evento): BinaryFileResponse
+    {
+        $this->garantirAcesso($request, $evento);
+
+        return Excel::download(
+            new InscritosEventoExport($evento),
+            'inscritos-'.str($evento->nome)->slug().'.xlsx',
+        );
+    }
+
+    // ------------------------------------------------------------- Internos
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validarCompra(Request $request): array
+    {
+        return $request->validate([
+            'item' => ['required', 'string', 'max:255'],
+            'quantidade' => ['required', 'numeric', 'min:0.01'],
+            'unidade' => ['nullable', 'string', 'max:20'],
+            'valor_previsto' => ['nullable', 'numeric', 'min:0'],
+            'valor_pago' => ['nullable', 'numeric', 'min:0'],
+            'comprado' => ['boolean'],
+            'responsavel' => ['nullable', 'string', 'max:255'],
+        ], [], ['valor_previsto' => 'valor previsto', 'valor_pago' => 'valor pago']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function cabecalho(Evento $evento): array
+    {
+        return [
+            'id' => $evento->id,
+            'nome' => $evento->nome,
+            'descricao' => $evento->descricao,
+            'local' => $evento->local,
+            'congregacao_id' => $evento->congregacao_id,
+            'congregacao_nome' => $evento->congregacao?->nome,
+            'departamento_id' => $evento->departamento_id,
+            'departamento_nome' => $evento->departamento?->nome,
+            'data_inicio' => $evento->data_inicio->format('Y-m-d'),
+            'data_fim' => $evento->data_fim->format('Y-m-d'),
+            'datas' => $evento->datasDoEvento(),
+            'dias' => $evento->dias(),
+            'status' => $evento->status->value,
+            'status_rotulo' => $evento->status->rotulo(),
+            'status_tom' => $evento->status->tom(),
+            'valor_inscricao' => $evento->valor_inscricao,
+            'vagas' => $evento->vagas,
+            'inscritos' => $evento->inscritosAtivos(),
+            'tem_vaga' => $evento->temVagaDisponivel(),
+            'saldo' => $evento->saldo(),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function inscricoesParaTela(Evento $evento): array
+    {
+        $lista = [];
+
+        foreach ($evento->inscricoes as $inscricao) {
+            $lista[] = [
+                'id' => $inscricao->id,
+                'nome' => $inscricao->nome(),
+                'membro_id' => $inscricao->membro_id,
+                'telefone' => $inscricao->membro_id === null
+                    ? $inscricao->telefone_visitante
+                    : $inscricao->membro->celular,
+                'data_inscricao' => $inscricao->data_inscricao->format('Y-m-d'),
+                'valor_pago' => $inscricao->valor_pago,
+                'forma_pagamento' => $inscricao->forma_pagamento,
+                'status' => $inscricao->status->value,
+                'status_rotulo' => $inscricao->status->rotulo(),
+                'status_tom' => $inscricao->status->tom(),
+            ];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function presencasParaTela(Evento $evento): array
+    {
+        $lista = [];
+
+        foreach ($evento->presencas as $presenca) {
+            $lista[] = [
+                'id' => $presenca->id,
+                'nome' => $presenca->nome(),
+                'data' => $presenca->data->format('Y-m-d'),
+                'presente' => $presenca->presente,
+                'avulso' => $presenca->evento_inscricao_id === null,
+            ];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function movimentosParaTela(Evento $evento): array
+    {
+        $lista = [];
+
+        foreach ($evento->movimentos as $movimento) {
+            $lista[] = [
+                'id' => $movimento->id,
+                'tipo' => $movimento->tipo->value,
+                'tipo_rotulo' => $movimento->tipo->rotulo(),
+                'tipo_tom' => $movimento->tipo->tom(),
+                'categoria' => $movimento->categoria->value,
+                'categoria_rotulo' => $movimento->categoria->rotulo(),
+                'descricao' => $movimento->descricao,
+                'valor' => $movimento->valor,
+                'data' => $movimento->data->format('Y-m-d'),
+                // Lançamentos automáticos não podem ser apagados na mão.
+                'automatico' => $movimento->origem_id !== null,
+                'registrado_por' => $movimento->registradoPor?->name,
+            ];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function comprasParaTela(Evento $evento): array
+    {
+        $itens = [];
+        $previsto = 0.0;
+        $realizado = 0.0;
+
+        foreach ($evento->compras as $compra) {
+            $previsto += (float) ($compra->valor_previsto ?? 0);
+            $realizado += (float) ($compra->valor_pago ?? 0);
+
+            $itens[] = [
+                'id' => $compra->id,
+                'item' => $compra->item,
+                'quantidade' => $compra->quantidade,
+                'unidade' => $compra->unidade,
+                'valor_previsto' => $compra->valor_previsto,
+                'valor_pago' => $compra->valor_pago,
+                'comprado' => $compra->comprado,
+                'responsavel' => $compra->responsavel,
+            ];
+        }
+
+        return [
+            'itens' => $itens,
+            'total_previsto' => round($previsto, 2),
+            'total_realizado' => round($realizado, 2),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function cantinaParaTela(Evento $evento): array
+    {
+        $itens = [];
+        $total = 0.0;
+
+        foreach ($evento->cantinaItens as $item) {
+            $total += $item->total();
+
+            $itens[] = [
+                'id' => $item->id,
+                'produto' => $item->produto,
+                'preco_venda' => $item->preco_venda,
+                'quantidade_vendida' => $item->quantidade_vendida,
+                'total' => $item->total(),
+            ];
+        }
+
+        return ['itens' => $itens, 'total' => round($total, 2)];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function equipesParaTela(Evento $evento): array
+    {
+        $lista = [];
+
+        foreach ($evento->equipes as $equipe) {
+            $membros = [];
+
+            foreach ($equipe->membros as $membro) {
+                $membros[] = ['id' => $membro->id, 'nome' => $membro->nome];
+            }
+
+            $lista[] = [
+                'id' => $equipe->id,
+                'area' => $equipe->area,
+                'observacoes' => $equipe->observacoes,
+                'membros' => $membros,
+            ];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function estatisticas(Request $request, string $ano): array
+    {
+        $eventos = Evento::query()->visiveisPara($request->user());
+
+        $ids = (clone $eventos)
+            ->when($ano !== '', fn ($q) => $q->whereYear('data_inicio', $ano))
+            ->pluck('id');
+
+        $inscritos = EventoInscricao::query()
+            ->whereIn('evento_id', $ids)
+            ->where('status', '!=', StatusInscricao::Cancelada->value)
+            ->count();
+
+        $entradas = (float) EventoMovimento::query()
+            ->whereIn('evento_id', $ids)
+            ->where('tipo', TipoMovimentoEvento::Entrada->value)
+            ->sum('valor');
+
+        $saidas = (float) EventoMovimento::query()
+            ->whereIn('evento_id', $ids)
+            ->where('tipo', TipoMovimentoEvento::Saida->value)
+            ->sum('valor');
+
+        return [
+            'eventos_no_ano' => $ids->count(),
+            'inscritos_no_ano' => $inscritos,
+            'receita' => round($entradas, 2),
+            'saldo' => round($entradas - $saidas, 2),
+        ];
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function membrosParaSelect(Evento $evento): array
+    {
+        $lista = [];
+
+        foreach (
+            Membro::query()
+                ->where('congregacao_id', $evento->congregacao_id)
+                ->presentes()
+                ->orderBy('nome')
+                ->get(['id', 'nome']) as $membro
+        ) {
+            $lista[] = ['value' => (string) $membro->id, 'label' => $membro->nome];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function departamentosParaSelect(Request $request): array
+    {
+        $lista = [];
+
+        foreach (
+            Departamento::query()
+                ->visiveisPara($request->user())
+                ->orderBy('nome')
+                ->get(['id', 'nome']) as $departamento
+        ) {
+            $lista[] = ['value' => (string) $departamento->id, 'label' => $departamento->nome];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * @return Collection<int, mixed>
+     */
+    private function congregacoes(): Collection
+    {
+        return Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']);
+    }
+
+    /**
+     * Evento concluído ou cancelado é somente leitura — exceto para o
+     * administrador, que precisa poder corrigir um lançamento errado depois.
+     */
+    private function podeLancar(Request $request, Evento $evento): bool
+    {
+        $usuario = $request->user();
+
+        if (! $usuario->can('eventos.editar')) {
+            return false;
+        }
+
+        if (! $evento->status->bloqueiaLancamentos()) {
+            return true;
+        }
+
+        return $usuario->hasRole(Permissoes::PAPEL_ADMINISTRADOR);
+    }
+
+    private function garantirEscrita(Request $request, Evento $evento): void
+    {
+        $this->garantirAcesso($request, $evento);
+        abort_unless($this->podeLancar($request, $evento), 403);
+    }
+
+    private function garantirAcesso(Request $request, Evento $evento): void
+    {
+        $usuario = $request->user();
+
+        abort_if(
+            ! $usuario->veTodasCongregacoes() && $evento->congregacao_id !== $usuario->congregacao_id,
+            403,
+        );
+    }
+}

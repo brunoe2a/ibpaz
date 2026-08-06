@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\BatismoController;
+use App\Http\Controllers\CalendarioController;
 use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\CozinhaController;
 use App\Http\Controllers\DepartamentoController;
+use App\Http\Controllers\EventoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\TransferenciaController;
@@ -309,5 +311,109 @@ Route::middleware(['auth', 'verified', 'usuario.ativo'])->group(function (): voi
         Route::delete('{escala}', [CozinhaController::class, 'destroy'])
             ->middleware('permission:cozinha.deletar')
             ->name('destroy');
+    });
+
+    // -------------------------------------------------------------- Calendario
+    Route::prefix('calendario')->name('calendario.')->group(function (): void {
+        Route::get('/', [CalendarioController::class, 'index'])
+            ->middleware('permission:calendario.visualizar')
+            ->name('index');
+
+        Route::get('pdf', [CalendarioController::class, 'pdf'])
+            ->middleware('permission:calendario.visualizar')
+            ->name('pdf');
+
+        Route::post('/', [CalendarioController::class, 'store'])
+            ->middleware('permission:calendario.cadastrar')
+            ->name('store');
+
+        Route::put('{programacao}', [CalendarioController::class, 'update'])
+            ->middleware('permission:calendario.editar')
+            ->name('update');
+
+        Route::delete('{programacao}', [CalendarioController::class, 'destroy'])
+            ->middleware('permission:calendario.deletar')
+            ->name('destroy');
+    });
+
+    // ----------------------------------------------------------------- Eventos
+    Route::prefix('eventos')->name('eventos.')->group(function (): void {
+        Route::get('/', [EventoController::class, 'index'])
+            ->middleware('permission:eventos.visualizar')
+            ->name('index');
+
+        Route::post('/', [EventoController::class, 'store'])
+            ->middleware('permission:eventos.cadastrar')
+            ->name('store');
+
+        Route::get('{evento}', [EventoController::class, 'show'])
+            ->middleware('permission:eventos.visualizar')
+            ->name('show');
+
+        Route::put('{evento}', [EventoController::class, 'update'])
+            ->middleware('permission:eventos.editar')
+            ->name('update');
+
+        Route::delete('{evento}', [EventoController::class, 'destroy'])
+            ->middleware('permission:eventos.deletar')
+            ->name('destroy');
+
+        // ---------------------------------------------------------- Abas
+        Route::middleware('permission:eventos.editar')->group(function (): void {
+            Route::post('{evento}/inscricoes', [EventoController::class, 'guardarInscricao'])
+                ->name('inscricoes.store');
+            Route::post('{evento}/inscricoes/{inscricao}/cancelar', [EventoController::class, 'cancelarInscricao'])
+                ->name('inscricoes.cancelar');
+
+            Route::post('{evento}/presencas/gerar', [EventoController::class, 'gerarListaDePresenca'])
+                ->name('presencas.gerar');
+            Route::post('{evento}/presencas', [EventoController::class, 'registrarPresencas'])
+                ->name('presencas.registrar');
+            Route::post('{evento}/presencas/avulsa', [EventoController::class, 'adicionarPresencaAvulsa'])
+                ->name('presencas.avulsa');
+
+            Route::post('{evento}/movimentos', [EventoController::class, 'guardarMovimento'])
+                ->name('movimentos.store');
+            Route::delete('{evento}/movimentos/{movimento}', [EventoController::class, 'removerMovimento'])
+                ->name('movimentos.destroy');
+
+            Route::post('{evento}/cardapios', [EventoController::class, 'guardarCardapio'])
+                ->name('cardapios.store');
+            Route::delete('{evento}/cardapios/{cardapio}', [EventoController::class, 'removerCardapio'])
+                ->name('cardapios.destroy');
+
+            Route::post('{evento}/compras', [EventoController::class, 'guardarCompra'])
+                ->name('compras.store');
+            Route::put('{evento}/compras/{compra}', [EventoController::class, 'atualizarCompra'])
+                ->name('compras.update');
+            Route::delete('{evento}/compras/{compra}', [EventoController::class, 'removerCompra'])
+                ->name('compras.destroy');
+
+            Route::post('{evento}/cantina', [EventoController::class, 'guardarCantina'])
+                ->name('cantina.store');
+            Route::put('{evento}/cantina/{item}', [EventoController::class, 'atualizarCantina'])
+                ->name('cantina.update');
+            Route::delete('{evento}/cantina/{item}', [EventoController::class, 'removerCantina'])
+                ->name('cantina.destroy');
+
+            Route::post('{evento}/equipes', [EventoController::class, 'guardarEquipe'])
+                ->name('equipes.store');
+            Route::put('{evento}/equipes/{equipe}', [EventoController::class, 'atualizarEquipe'])
+                ->name('equipes.update');
+            Route::delete('{evento}/equipes/{equipe}', [EventoController::class, 'removerEquipe'])
+                ->name('equipes.destroy');
+        });
+
+        // ----------------------------------------------------- Relatorios
+        Route::middleware('permission:eventos.visualizar')->group(function (): void {
+            Route::get('{evento}/inscricoes/{inscricao}/ficha', [EventoController::class, 'fichaDeInscricao'])
+                ->name('inscricoes.ficha');
+            Route::get('{evento}/presencas/pdf', [EventoController::class, 'listaDePresencaPdf'])
+                ->name('presencas.pdf');
+            Route::get('{evento}/financeiro/pdf', [EventoController::class, 'relatorioFinanceiroPdf'])
+                ->name('financeiro.pdf');
+            Route::get('{evento}/inscritos/exportar', [EventoController::class, 'exportarInscritos'])
+                ->name('inscritos.exportar');
+        });
     });
 });

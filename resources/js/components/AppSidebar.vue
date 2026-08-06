@@ -25,9 +25,11 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import * as batismo from '@/routes/batismo';
+import * as calendario from '@/routes/calendario';
 import * as congregacoes from '@/routes/congregacoes';
 import * as cozinha from '@/routes/cozinha';
 import * as departamentos from '@/routes/departamentos';
+import * as eventos from '@/routes/eventos';
 import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
 import * as transferencias from '@/routes/transferencias';
@@ -77,10 +79,14 @@ const mainNavItems: NavItem[] = [
         items: [
             {
                 title: 'Calendário anual',
-                href: '#',
+                href: calendario.index(),
                 permission: 'calendario.visualizar',
             },
-            { title: 'Eventos', href: '#', permission: 'eventos.visualizar' },
+            {
+                title: 'Eventos',
+                href: eventos.index(),
+                permission: 'eventos.visualizar',
+            },
         ],
     },
     {
