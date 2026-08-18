@@ -215,6 +215,51 @@ A aplicação responde em `http://localhost:8080`.
 6. CI verde no branch.
 7. Push para o branch que o EasyPanel observa.
 
+## 502 em todas as páginas, menos no `/up`
+
+Aconteceu em 2026-08-18, no primeiro build que subiu. Sintomas: o container **saudável**
+no EasyPanel, o php-fpm logando `"GET /index.php" 200`, e mesmo assim 502 no navegador.
+
+O erro estava no log do nginx, que vai para arquivo e **não** aparece no log do serviço:
+
+```bash
+docker exec $(docker ps -q -f name=aplicativos_ibpaz) tail -20 /var/log/nginx/error.log
+```
+
+```
+upstream sent too big header while reading response header from upstream
+```
+
+O PHP respondia 200, mas os cabeçalhos não cabiam no buffer do nginx, e o nginx traduz isso
+para 502. Medição real da resposta de `/`:
+
+| Cabeçalho | Bytes |
+|---|---|
+| `Link` (preload dos chunks do Vite) | 7.269 |
+| `Set-Cookie` (×2) | 885 |
+| `Content-Security-Policy` | 305 |
+| demais | ~550 |
+| **total** | **9.012** |
+
+O padrão do nginx é 4 KB. A correção está no `docker/nginx.conf`: `fastcgi_buffer_size 32k`
+e `fastcgi_buffers 8 16k`.
+
+> [!warning] O `HEALTHCHECK` não pega esse caso
+> `/up` é rota de health do Laravel e **não passa pelo grupo `web`** — sem sessão, sem CSP e
+> sem o `Link`. Os cabeçalhos dela cabem em 4 KB, então ela responde 200 e o container fica
+> marcado como *healthy* com o site inteiro devolvendo 502. Ao investigar um 502, testar uma
+> rota real, não só o `/up`:
+>
+> ```bash
+> CID=$(docker ps -q -f name=aplicativos_ibpaz)
+> docker exec $CID curl -s -o /dev/null -w "%{http_code}
+" -H "Host: ibpaz.e2adigital.com" http://localhost/
+> ```
+
+Se o `Link` crescer muito (mais chunks no build), reavaliar: ou sobe o buffer, ou tira o
+`AddLinkHeadersForPreloadedAssets` do `bootstrap/app.php` — ele manda esses 7 KB em **toda**
+resposta, inclusive nas requisições XHR do Inertia.
+
 ## Backup
 
 O banco é o que não pode ser perdido — é a ficha de cada membro. Rotina recomendada:
