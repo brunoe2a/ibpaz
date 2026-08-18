@@ -4,8 +4,14 @@
 # Stage 1 monta os assets. O Wayfinder gera tipos TypeScript a partir das rotas
 # do Laravel durante o `npm run build`, entao o stage de frontend precisa de PHP
 # e do vendor/ instalado — nao da para separar em "so Node".
+#
+# PHP 8.4 nos dois stages: o composer.lock resolve symfony 8.1 (>=8.4.1) e
+# spatie/laravel-activitylog 5.x (^8.4). O composer.json fixa config.platform.php
+# em 8.4.1 para o lock nao depender do PHP da maquina de quem roda composer update.
+# O `check-platform-reqs` apos cada install confere o PHP real da imagem — sem ele o
+# pin de plataforma esconderia uma imagem errada ate o runtime.
 # ============================================================
-FROM php:8.3-cli-alpine AS frontend
+FROM php:8.4-cli-alpine AS frontend
 
 RUN apk add --no-cache nodejs npm
 
@@ -40,6 +46,8 @@ RUN composer install \
     --no-scripts \
     --prefer-dist
 
+RUN composer check-platform-reqs --no-dev
+
 COPY . .
 
 RUN composer dump-autoload --optimize \
@@ -52,7 +60,7 @@ RUN npm run build
 # ============================================================
 # Stage 2: aplicacao (nginx + php-fpm + worker da fila)
 # ============================================================
-FROM php:8.3-fpm-alpine AS app
+FROM php:8.4-fpm-alpine AS app
 
 RUN apk add --no-cache \
     nginx \
@@ -107,6 +115,8 @@ RUN composer install \
     --no-scripts \
     --prefer-dist \
     --optimize-autoloader
+
+RUN composer check-platform-reqs --no-dev
 
 COPY . .
 

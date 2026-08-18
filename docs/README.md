@@ -26,7 +26,7 @@ Tudo em **português (pt-BR)** — código, telas, mensagens e esta documentaç�
 
 | Camada | Tecnologia |
 |---|---|
-| Backend | Laravel 13 (PHP 8.3+) |
+| Backend | Laravel 13 (PHP 8.4+) |
 | Frontend | Vue 3 — Composition API com `<script setup>` e TypeScript |
 | Ponte SPA | Inertia.js 3 |
 | Banco | MySQL 8 |

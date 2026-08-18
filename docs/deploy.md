@@ -18,17 +18,37 @@ ibpaz/
 
 ## O Dockerfile
 
-**Stage 1 (`frontend`, `php:8.3-cli-alpine`)** — instala Node e as extensões PHP, roda
+**Stage 1 (`frontend`, `php:8.4-cli-alpine`)** — instala Node e as extensões PHP, roda
 `composer install --no-dev`, `package:discover`, `npm ci` e `npm run build`.
 
 > Por que PHP no stage de frontend? O **Wayfinder** gera os tipos TypeScript das rotas rodando
 > um comando artisan durante o `vite build`. Sem PHP e sem `vendor/`, o build do frontend não
 > passa.
 
-**Stage 2 (`app`, `php:8.3-fpm-alpine`)** — nginx, supervisor e as extensões de produção
+**Stage 2 (`app`, `php:8.4-fpm-alpine`)** — nginx, supervisor e as extensões de produção
 (`pdo_mysql`, `gd`, `zip`, `intl`, `opcache`, `bcmath`, `pcntl`, `exif`); copia o código e o
 `public/build` do stage 1; ajusta permissões de `storage/` e `bootstrap/cache/`;
 `HEALTHCHECK` em `/up`; expõe a porta 80.
+
+### A versao do PHP e o `composer.lock`
+
+Os dois stages usam **PHP 8.4**, e isso nao e opcional: o `composer.lock` resolve
+`symfony/*` 8.1 (exige `>=8.4.1`) e `spatie/laravel-activitylog` 5.x (exige `^8.4`).
+Em PHP 8.3 o `composer install` quebra o build com *"Your lock file does not contain a
+compatible set of packages"*.
+
+Duas travas impedem que isso volte:
+
+- **`config.platform.php` = `8.4.1`** no `composer.json` — o `composer update` resolve
+  sempre contra 8.4.1, nao contra o PHP da maquina de quem rodou o comando. Sem esse pin,
+  um Herd atualizado para 8.5 geraria um lock que a imagem nao consegue instalar.
+- **`composer check-platform-reqs --no-dev`** apos cada `composer install` no Dockerfile —
+  o pin acima faz o `install` confiar na versao fixada, entao e esse comando que confere o
+  PHP **real** da imagem e falha o build na hora certa, em vez de so estourar em runtime.
+
+Ao trocar a imagem base, atualizar tudo junto: os dois `FROM` do Dockerfile, o `require.php`
+e o `config.platform.php` do `composer.json`, o `php-version` do
+`.github/workflows/tests.yml` — e rodar `composer update --lock`.
 
 ## O entrypoint
 
@@ -129,8 +149,9 @@ A aplicação responde em `http://localhost:8080`.
 2. `entrypoint.sh` cobre as migrations e os seeders novos.
 3. Build Docker testado localmente.
 4. `.dockerignore` não está ignorando nada necessário.
-5. CI verde no branch.
-6. Push para o branch que o EasyPanel observa.
+5. PHP da imagem, do `config.platform` e do CI batendo entre si (ver acima).
+6. CI verde no branch.
+7. Push para o branch que o EasyPanel observa.
 
 ## Backup
 
