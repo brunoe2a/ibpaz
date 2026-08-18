@@ -13,7 +13,12 @@
 # ============================================================
 FROM php:8.4-cli-alpine AS frontend
 
-RUN apk add --no-cache nodejs npm
+# O npm da imagem le um package-lock.json gerado no Windows, e versoes diferentes de npm
+# discordam sobre as peer/bundled deps dos pacotes wasm (@emnapi/*) — o mais novo aceita o
+# lock do mais antigo, o contrario nao. Por isso a versao e fixada aqui em vez de aceitar o
+# que o Alpine servir no dia. Mesma ideia do config.platform do PHP.
+RUN apk add --no-cache nodejs npm \
+    && npm install -g npm@11.6.2
 
 # Extensoes exigidas pelo Laravel enquanto o Wayfinder roda o artisan no build.
 RUN apk add --no-cache \

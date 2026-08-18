@@ -1,12 +1,15 @@
 name: ci
 
 # So integracao continua. O deploy e o EasyPanel que faz, observando o branch
-# configurado no painel — nao existe workflow de deploy aqui.
+# configurado no painel — nao existe workflow de deploy aqui. O `dev` entra na lista
+# porque e o branch que o EasyPanel deploya: sem CI nele, quebra de build so aparecia
+# no deploy.
 on:
   push:
     branches:
       - main
       - master
+      - dev
   pull_request:
 
 permissions:

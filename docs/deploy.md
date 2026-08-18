@@ -52,27 +52,65 @@ e o `config.platform.php` do `composer.json`, o `php-version` do
 
 ### Pacotes npm nativos e o `npm ci`
 
-O build roda em **Alpine Linux**, mas o `package-lock.json` é gerado no Windows. Pacotes com
-binário nativo (rolldown, rollup, tailwindcss/oxide, lightningcss) publicam um artefato por
-plataforma e declaram todos como `optionalDependencies` — o npm instala só o que casa com o
-sistema e ignora o resto sem reclamar.
+Esta é a parte mais frágil do build, e por dois motivos independentes. Os dois já quebraram
+o deploy em 2026-08-18.
 
-O que **não** pode acontecer é um desses binários entrar em `dependencies`. Ali ele vira
-obrigatório, e o `npm ci` da imagem aborta com `EBADPLATFORM`:
+**1. Binário de plataforma em `dependencies`.** O build roda em Alpine Linux, mas o
+`package-lock.json` é gerado no Windows. Pacotes com binário nativo (rolldown, rollup,
+tailwindcss/oxide, lightningcss) publicam um artefato por plataforma e os declaram como
+`optionalDependencies` — o npm instala só o que casa com o sistema e ignora o resto. Se um
+desses binários entrar em `dependencies`, ele vira obrigatório e o `npm ci` aborta:
 
 ```
 npm error notsup Unsupported platform for @rolldown/binding-win32-x64-msvc@1.2.3:
 npm error notsup wanted {"os":"win32"} (current: {"os":"linux"})
 ```
 
-Foi exatamente o que aconteceu em 2026-08-18. Se um pacote `*-win32-*` ou `*-darwin-*`
-precisar ser fixado, o lugar é `optionalDependencies` — nunca `dependencies`.
+Um pacote `*-win32-*` ou `*-darwin-*` que precise ser fixado vai em
+`optionalDependencies` — nunca em `dependencies`.
 
-Para conferir antes de subir, sem depender do Docker:
+**2. Divergência de versão do npm.** Pacotes wasm (`@tailwindcss/oxide-wasm32-wasi`,
+`@unrs/resolver-binding-wasm32-wasi`) empacotam `@napi-rs/wasm-runtime`, que declara
+`@emnapi/core` e `@emnapi/runtime` como peers. Versões de npm discordam sobre gravar essas
+peers no lock: o npm 11.6.2 as omite, o 11.3.0 e o 10.9.4 as exigem. Lock gerado pelo mais
+novo e lido pelo mais antigo dá:
+
+```
+npm error code EUSAGE
+npm error `npm ci` can only install packages when your package.json and
+npm error package-lock.json are in sync.
+npm error Missing: @emnapi/core@1.11.3 from lock file
+```
+
+A relação é assimétrica: **npm novo aceita lock de npm antigo, o contrário não.** Por isso o
+Dockerfile fixa `npm@11.6.2` em vez de usar o que o Alpine servir, e o lock versionado é o
+superset — validado em npm 10.9.4, 11.3.0 e 11.6.2.
+
+Se um `npm install` local encolher o lock e sumir com as entradas `@emnapi/*`, regerar com
+uma versão mais antiga:
+
+```bash
+npx -y npm@11.3.0 install --package-lock-only
+```
+
+### Conferir antes de subir
+
+O `npm ci` local reproduz a checagem de sincronia da imagem (mas não a de plataforma — no
+Windows os binários win32 casam):
+
+```bash
+npm ci --dry-run
+```
+
+Para a checagem de plataforma, que só falharia em Linux:
 
 ```bash
 node -e "const p=require('./package-lock.json').packages;const r=Object.entries(p).filter(([k,e])=>k&&e.optional!==true&&((e.os&&!e.os.includes('linux'))||(e.cpu&&!e.cpu.includes('x64'))));console.log(r.length?r.map(([k])=>k):'ok: nenhum pacote obrigatorio incompativel com linux/x64')"
 ```
+
+Desde 2026-08-18 o CI também roda no branch `dev`, que é o que o EasyPanel deploya — antes
+disso ele só rodava em `main`/`master`, e por isso nenhuma dessas duas quebras apareceu
+antes do deploy.
 
 ## O entrypoint
 
