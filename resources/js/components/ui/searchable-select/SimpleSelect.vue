@@ -31,7 +31,9 @@ withDefaults(
         disabled?: boolean;
         searchable?: boolean;
     }>(),
-    { disabled: false },
+    // Ver o comentario no SearchableSelect: sem o `undefined` explicito, o Vue
+    // converte a prop boolean omitida para `false` e a busca automatica morre.
+    { searchable: undefined, disabled: false },
 );
 
 defineEmits<{ 'update:modelValue': [value: string] }>();

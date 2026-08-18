@@ -27,7 +27,11 @@ const props = withDefaults(
         searchable?: boolean;
         disabled?: boolean;
     }>(),
-    { disabled: false },
+    // `searchable: undefined` e obrigatorio, nao decorativo: prop declarada como
+    // boolean e omitida pelo pai vira `false` no Vue (boolean casting), e nao
+    // `undefined`. Sem este default explicito o `??` abaixo nunca dispara e a
+    // busca some de todos os selects.
+    { searchable: undefined, disabled: false },
 );
 
 const emit = defineEmits<{

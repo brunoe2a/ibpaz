@@ -66,6 +66,11 @@ jobs:
       - name: ESLint
         run: npm run lint:check
 
+      # O vitest.config.ts e isolado do vite.config.ts de proposito: nao carrega o
+      # plugin Wayfinder, entao o teste de componente nao depende de PHP.
+      - name: Vitest (componentes Vue)
+        run: npm test
+
       - name: Prettier
         run: npm run format:check
 
