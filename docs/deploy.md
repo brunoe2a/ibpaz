@@ -30,9 +30,9 @@ ibpaz/
 `public/build` do stage 1; ajusta permissões de `storage/` e `bootstrap/cache/`;
 `HEALTHCHECK` em `/up`; expõe a porta 80.
 
-### A versao do PHP e o `composer.lock`
+### A versão do PHP e o `composer.lock`
 
-Os dois stages usam **PHP 8.4**, e isso nao e opcional: o `composer.lock` resolve
+Os dois stages usam **PHP 8.4**, e isso não é opcional: o `composer.lock` resolve
 `symfony/*` 8.1 (exige `>=8.4.1`) e `spatie/laravel-activitylog` 5.x (exige `^8.4`).
 Em PHP 8.3 o `composer install` quebra o build com *"Your lock file does not contain a
 compatible set of packages"*.
@@ -40,15 +40,39 @@ compatible set of packages"*.
 Duas travas impedem que isso volte:
 
 - **`config.platform.php` = `8.4.1`** no `composer.json` — o `composer update` resolve
-  sempre contra 8.4.1, nao contra o PHP da maquina de quem rodou o comando. Sem esse pin,
-  um Herd atualizado para 8.5 geraria um lock que a imagem nao consegue instalar.
-- **`composer check-platform-reqs --no-dev`** apos cada `composer install` no Dockerfile —
-  o pin acima faz o `install` confiar na versao fixada, entao e esse comando que confere o
-  PHP **real** da imagem e falha o build na hora certa, em vez de so estourar em runtime.
+  sempre contra 8.4.1, não contra o PHP da máquina de quem rodou o comando. Sem esse pin,
+  um Herd atualizado para 8.5 geraria um lock que a imagem não consegue instalar.
+- **`composer check-platform-reqs --no-dev`** após cada `composer install` no Dockerfile —
+  o pin acima faz o `install` confiar na versão fixada, então é esse comando que confere o
+  PHP **real** da imagem e falha o build na hora certa, em vez de só estourar em runtime.
 
 Ao trocar a imagem base, atualizar tudo junto: os dois `FROM` do Dockerfile, o `require.php`
 e o `config.platform.php` do `composer.json`, o `php-version` do
 `.github/workflows/tests.yml` — e rodar `composer update --lock`.
+
+### Pacotes npm nativos e o `npm ci`
+
+O build roda em **Alpine Linux**, mas o `package-lock.json` é gerado no Windows. Pacotes com
+binário nativo (rolldown, rollup, tailwindcss/oxide, lightningcss) publicam um artefato por
+plataforma e declaram todos como `optionalDependencies` — o npm instala só o que casa com o
+sistema e ignora o resto sem reclamar.
+
+O que **não** pode acontecer é um desses binários entrar em `dependencies`. Ali ele vira
+obrigatório, e o `npm ci` da imagem aborta com `EBADPLATFORM`:
+
+```
+npm error notsup Unsupported platform for @rolldown/binding-win32-x64-msvc@1.2.3:
+npm error notsup wanted {"os":"win32"} (current: {"os":"linux"})
+```
+
+Foi exatamente o que aconteceu em 2026-08-18. Se um pacote `*-win32-*` ou `*-darwin-*`
+precisar ser fixado, o lugar é `optionalDependencies` — nunca `dependencies`.
+
+Para conferir antes de subir, sem depender do Docker:
+
+```bash
+node -e "const p=require('./package-lock.json').packages;const r=Object.entries(p).filter(([k,e])=>k&&e.optional!==true&&((e.os&&!e.os.includes('linux'))||(e.cpu&&!e.cpu.includes('x64'))));console.log(r.length?r.map(([k])=>k):'ok: nenhum pacote obrigatorio incompativel com linux/x64')"
+```
 
 ## O entrypoint
 
