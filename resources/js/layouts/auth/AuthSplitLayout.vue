@@ -14,11 +14,11 @@ defineProps<{
             importa e o formulario, e a marca ja aparece no topo dele.
         -->
         <aside
-            class="relative hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex"
+            class="relative hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex dark:bg-card dark:text-card-foreground"
         >
             <div class="flex items-center gap-3">
                 <div
-                    class="flex aspect-square size-11 items-center justify-center rounded-xl bg-primary-foreground/15"
+                    class="flex aspect-square size-11 items-center justify-center rounded-xl bg-primary-foreground/15 dark:bg-card-foreground/15"
                 >
                     <Church class="size-6 stroke-[1.9]" />
                 </div>
@@ -29,7 +29,7 @@ defineProps<{
                         IBPaz
                     </span>
                     <span
-                        class="font-mono text-[9px] tracking-[0.16em] text-primary-foreground/70 uppercase"
+                        class="font-mono text-[9px] tracking-[0.16em] text-primary-foreground/70 uppercase dark:text-card-foreground/70"
                     >
                         Igreja Batista da Paz
                     </span>
@@ -43,7 +43,7 @@ defineProps<{
             </p>
 
             <p
-                class="font-mono text-[10px] tracking-[0.16em] text-primary-foreground/60 uppercase"
+                class="font-mono text-[10px] tracking-[0.16em] text-primary-foreground/60 uppercase dark:text-card-foreground/60"
             >
                 Acesso restrito
             </p>
