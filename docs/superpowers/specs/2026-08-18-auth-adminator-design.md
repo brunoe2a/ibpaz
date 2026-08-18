@@ -59,8 +59,28 @@ Uma rota que permite alguém criar a própria conta é, na prática, uma porta a
 | `resources/js/layouts/AuthLayout.vue` | Passa a delegar para `AuthSplitLayout` |
 | `resources/js/layouts/auth/AuthSplitLayout.vue` | Reescrito nos tokens do Adminator |
 | `resources/js/pages/auth/*.vue` (6 arquivos) | Design + tradução; sai o bloco `@chisel-registration` do `Login` |
-| `resources/js/components/PasskeyVerify.vue` | Tradução |
-| `resources/js/components/PasswordInput.vue` | Tradução dos `aria-label` |
+| `resources/js/components/PasskeyVerify.vue` | Tradução — inclui os textos passados como prop nos call sites |
+| `resources/js/components/PasswordInput.vue` | **Migração para o design system** + tradução dos `aria-label` |
+
+#### Revisão de escopo: o `PasswordInput` precisa de mais que tradução
+
+Descoberto ao escrever o plano, depois do spec aprovado. O `PasswordInput` embrulha o `Input` do
+shadcn, e **as classes utilitárias do shadcn vencem o `.field-input`** — no Tailwind a camada
+`utilities` ganha da `components`. Passar `class="field-input"` não resolve; o componente precisa
+ser migrado para input nativo.
+
+Sem isso, a tela de login sairia com o campo de e-mail no visual Adminator e o campo de senha no
+visual shadcn, lado a lado.
+
+**Efeito colateral aceito:** `PasswordInput` também é usado por `settings/Security.vue` e
+`DeleteUser.vue`. Os dois herdam o input novo — melhoram de visual, mas seguem em inglês.
+
+#### Tarefa seguinte, já identificada
+
+A medição revelou que o starter kit não são 8 arquivos, são 13: `settings/Profile.vue`,
+`settings/Security.vue`, `settings/Appearance.vue`, `components/DeleteUser.vue` e
+`components/Heading.vue` também têm **zero** classes do design system. Ficam para uma tarefa
+própria, com spec próprio.
 
 ### Não confundir: o que tem "register" no nome e **fica**
 
