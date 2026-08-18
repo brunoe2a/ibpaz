@@ -16,7 +16,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 
 const passwordInput = useTemplateRef('passwordInput');
 </script>
@@ -25,23 +24,30 @@ const passwordInput = useTemplateRef('passwordInput');
     <div class="space-y-6">
         <Heading
             variant="small"
-            title="Delete account"
-            description="Delete your account and all of its resources"
+            title="Excluir conta"
+            description="Apaga sua conta e todos os dados ligados a ela"
         />
+
+        <!--
+            Zona de perigo: usa o token `destructive` do design system, não uma
+            cor da paleta do Tailwind, para acompanhar os dois temas.
+        -->
         <div
-            class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10"
+            class="space-y-4 rounded-[10px] border border-destructive/20 bg-destructive/10 p-4"
         >
-            <div class="relative space-y-0.5 text-red-600 dark:text-red-100">
-                <p class="font-medium">Warning</p>
-                <p class="text-sm">
-                    Please proceed with caution, this cannot be undone.
-                </p>
+            <div class="space-y-0.5 text-destructive">
+                <p class="font-medium">Atenção</p>
+                <p class="text-sm">Esta ação não pode ser desfeita.</p>
             </div>
+
             <Dialog>
                 <DialogTrigger as-child>
-                    <Button variant="destructive" data-test="delete-user-button"
-                        >Delete account</Button
+                    <Button
+                        variant="destructive"
+                        data-test="delete-user-button"
                     >
+                        Excluir conta
+                    </Button>
                 </DialogTrigger>
                 <DialogContent>
                     <Form
@@ -55,28 +61,28 @@ const passwordInput = useTemplateRef('passwordInput');
                         v-slot="{ errors, processing, reset, clearErrors }"
                     >
                         <DialogHeader class="space-y-3">
-                            <DialogTitle
-                                >Are you sure you want to delete your
-                                account?</DialogTitle
-                            >
+                            <DialogTitle>
+                                Tem certeza que deseja excluir sua conta?
+                            </DialogTitle>
                             <DialogDescription>
-                                Once your account is deleted, all of its
-                                resources and data will also be permanently
-                                deleted. Please enter your password to confirm
-                                you would like to permanently delete your
-                                account.
+                                Ao excluir a conta, todos os dados ligados a ela
+                                são apagados permanentemente. Informe sua senha
+                                para confirmar.
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div class="grid gap-2">
-                            <Label for="password" class="sr-only"
-                                >Password</Label
-                            >
+                        <div>
+                            <!--
+                                O rótulo fica só para leitor de tela: o próprio
+                                título e a descrição do diálogo já dizem o que o
+                                campo é, e repetir na tela seria ruído.
+                            -->
+                            <label for="password" class="sr-only">Senha</label>
                             <PasswordInput
                                 id="password"
                                 name="password"
                                 ref="passwordInput"
-                                placeholder="Password"
+                                placeholder="Sua senha"
                             />
                             <InputError :message="errors.password" />
                         </div>
@@ -92,7 +98,7 @@ const passwordInput = useTemplateRef('passwordInput');
                                         }
                                     "
                                 >
-                                    Cancel
+                                    Cancelar
                                 </Button>
                             </DialogClose>
 
@@ -102,7 +108,7 @@ const passwordInput = useTemplateRef('passwordInput');
                                 :disabled="processing"
                                 data-test="confirm-delete-user-button"
                             >
-                                Delete account
+                                Excluir conta
                             </Button>
                         </DialogFooter>
                     </Form>

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * Cabeçalho de página ou de seção.
+ *
+ * `default` abre a página inteira; `small` abre um bloco dentro dela. A API é
+ * a mesma de antes — as telas que usam este componente não precisaram mudar.
+ */
 type Props = {
     title: string;
     description?: string;
@@ -11,12 +17,12 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-    <header :class="variant === 'small' ? '' : 'mb-8 space-y-0.5'">
+    <header :class="variant === 'small' ? 'space-y-0.5' : 'mb-8 space-y-1'">
         <h2
             :class="
                 variant === 'small'
-                    ? 'mb-0.5 text-base font-medium'
-                    : 'text-xl font-semibold tracking-tight'
+                    ? 'adm-title text-base'
+                    : 'adm-title text-xl'
             "
         >
             {{ title }}
