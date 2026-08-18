@@ -129,7 +129,7 @@ Route::get('/', function () {
 
 - [ ] **Step 4: Desligar o cadastro no Fortify**
 
-Em `config/fortify.php`, remover as quatro linhas (169-172 são o `'features' => [` e o bloco; remover apenas o bloco do registro):
+Em `config/fortify.php`, dentro do array `'features'`, remover estas três linhas — o marcador de abertura, a chamada e o marcador de fechamento:
 
 ```php
         /* @chisel-registration */
@@ -1049,8 +1049,12 @@ Registrar também a **tarefa seguinte já identificada**: `settings/Profile.vue`
 
 - [ ] **Step 5: Commit**
 
+> **As notas do Obsidian ficam fora deste repositório.** O repo do `ibpaz` tem raiz em
+> `Aplicativos/ibpaz`; `Obsidian/` está acima dela. Editar os arquivos normalmente — mas
+> `git add ../../Obsidian/...` falha com "outside repository". O commit leva só `docs/`.
+
 ```bash
-git add docs/ ../../Obsidian/Desenvolvimento/ibpaz/
+git add docs/
 git commit -m "Documenta o fim do cadastro publico e o novo layout de auth"
 ```
 
