@@ -29,7 +29,7 @@ defineProps<{
                         IBPaz
                     </span>
                     <span
-                        class="font-mono text-[9px] tracking-[0.16em] text-primary-foreground/70 uppercase dark:text-card-foreground/70"
+                        class="adm-eyebrow text-primary-foreground/70 dark:text-card-foreground/70"
                     >
                         Igreja Batista da Paz
                     </span>
