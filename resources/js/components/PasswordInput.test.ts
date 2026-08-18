@@ -36,4 +36,14 @@ describe('PasswordInput', () => {
 
         expect(wrapper.find('input').attributes('name')).toBe('password');
     });
+
+    it('expoe focus() que foca o input nativo', () => {
+        const wrapper = mount(PasswordInput, { attachTo: document.body });
+
+        (wrapper.vm as unknown as { focus: () => void }).focus();
+
+        expect(document.activeElement).toBe(wrapper.find('input').element);
+
+        wrapper.unmount();
+    });
 });
