@@ -51,7 +51,6 @@ defineProps<{
                 class="field-input mt-1"
                 required
                 autofocus
-                :tabindex="1"
                 autocomplete="email"
                 placeholder="nome@exemplo.com.br"
             />
@@ -65,7 +64,6 @@ defineProps<{
                     v-if="canResetPassword"
                     :href="request()"
                     class="text-xs"
-                    :tabindex="5"
                 >
                     Esqueceu sua senha?
                 </TextLink>
@@ -75,7 +73,6 @@ defineProps<{
                 name="password"
                 class="mt-1"
                 required
-                :tabindex="2"
                 autocomplete="current-password"
                 placeholder="Sua senha"
             />
@@ -86,14 +83,13 @@ defineProps<{
             for="remember"
             class="flex items-center gap-2.5 text-sm text-foreground"
         >
-            <Checkbox id="remember" name="remember" :tabindex="3" />
+            <Checkbox id="remember" name="remember" />
             <span>Lembrar de mim</span>
         </label>
 
         <Button
             type="submit"
             class="mt-1 w-full"
-            :tabindex="4"
             :disabled="processing"
             data-test="login-button"
         >
