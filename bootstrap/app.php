@@ -20,6 +20,22 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // O Traefik do EasyPanel termina o TLS e conversa com o container em HTTP,
+        // sinalizando o esquema original no X-Forwarded-Proto. Sem confiar no proxy,
+        // `$request->secure()` e falso e todas as URLs saem em http:// — inclusive as
+        // dos assets, que a CSP entao bloqueia por serem outra origem (`'self'` compara
+        // o esquema tambem). Foi o que derrubou o visual no deploy de 2026-08-18.
+        //
+        // As faixas privadas cobrem qualquer rede Docker. Nao usamos `'*'` de proposito:
+        // aceitar X-Forwarded-For de qualquer origem deixaria o IP do log de acesso
+        // (LGPD) e o rate limiting por IP a merce de quem forjasse o cabecalho.
+        $middleware->trustProxies(at: [
+            '127.0.0.1',
+            '10.0.0.0/8',
+            '172.16.0.0/12',
+            '192.168.0.0/16',
+        ]);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->alias([

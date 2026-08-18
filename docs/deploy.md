@@ -192,6 +192,22 @@ ADMIN_PASSWORD=...            # troque no primeiro acesso
 > `FILESYSTEM_DISK=s3` é o que joga fotos e anexos para o bucket, sob o prefixo `ibpaz/`. Em
 > `local` os arquivos ficam no volume — funciona, mas não sobrevive a uma troca de volume.
 
+> [!danger] `APP_DEBUG=true` num domínio público vaza credenciais
+> Não importa se o ambiente é de teste: com `APP_DEBUG=true`, qualquer exceção não tratada
+> renderiza a página de debug do Laravel, que lista **todas** as variáveis de ambiente —
+> `APP_KEY`, `DB_PASSWORD`, chaves do S3, senha do SMTP. Basta uma URL que estoure erro para
+> qualquer visitante ler tudo. Em qualquer ambiente alcançável pela internet:
+> `APP_ENV=production` e `APP_DEBUG=false`.
+
+> [!warning] `SESSION_SECURE_COOKIE`
+> Sem essa variável o cookie de sessão sai **sem** a flag `Secure`, e o browser o envia
+> também em HTTP. Como o Traefik atende nas duas portas, o cookie pode trafegar em claro.
+> Definir `SESSION_SECURE_COOKIE=true` em todo ambiente servido por HTTPS.
+
+Num ambiente de **teste** é legítimo divergir da lista acima em `FILESYSTEM_DISK=local`
+(sem bucket) e `MAIL_MAILER=log` (sem disparar e-mail de verdade). O que não é legítimo
+divergir é `APP_DEBUG` e `SESSION_SECURE_COOKIE`.
+
 ## Testar o build localmente
 
 ```bash
@@ -259,6 +275,24 @@ e `fastcgi_buffers 8 16k`.
 Se o `Link` crescer muito (mais chunks no build), reavaliar: ou sobe o buffer, ou tira o
 `AddLinkHeadersForPreloadedAssets` do `bootstrap/app.php` — ele manda esses 7 KB em **toda**
 resposta, inclusive nas requisições XHR do Inertia.
+
+## Proxy reverso e HTTPS
+
+O Traefik termina o TLS e conversa com o container em **HTTP puro**, sinalizando o esquema
+original no `X-Forwarded-Proto`. O Laravel só respeita esse cabeçalho se o proxy for
+confiado — a configuração está no `bootstrap/app.php`, via `trustProxies`, nas faixas
+privadas (`10/8`, `172.16/12`, `192.168/16`), que cobrem qualquer rede Docker.
+
+Sem isso, `$request->secure()` é falso e **todas** as URLs saem em `http://`, inclusive as
+dos assets. Como a CSP compara também o esquema, o próprio `'self'` passa a bloquear o
+build do Vite e a tela sobe sem fonte e sem estilo — foi o que aconteceu em 2026-08-18,
+logo depois de resolver o 502.
+
+Não usamos `trustProxies(at: '*')` de propósito: aceitar `X-Forwarded-For` de qualquer
+origem deixaria o IP registrado no log de acesso (LGPD) e o rate limiting por IP à mercê de
+quem forjasse o cabeçalho.
+
+A regressão está coberta em `tests/Feature/Seguranca/ProxyReversoTest.php`.
 
 ## Backup
 
