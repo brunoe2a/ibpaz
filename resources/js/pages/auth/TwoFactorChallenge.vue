@@ -104,10 +104,14 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 reset-on-error
                 #default="{ errors, processing, clearErrors }"
             >
+                <label class="field-label" for="recovery_code">
+                    Código de recuperação
+                </label>
                 <input
+                    id="recovery_code"
                     name="recovery_code"
                     type="text"
-                    class="field-input"
+                    class="field-input mt-1"
                     placeholder="Digite o código de recuperação"
                     :autofocus="showRecoveryInput"
                     required
