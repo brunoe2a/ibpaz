@@ -7,15 +7,19 @@ interface Option {
 }
 
 /**
- * Select simples — mesmo desenho do select com pesquisa, sem a caixa de busca.
+ * Select simples — mesmo desenho do select com pesquisa.
  *
  * É o substituto do `<select>` nativo, que renderiza com o visual do sistema
  * operacional e destoa do resto da tela (e, no Windows, ignora o tema escuro).
  *
  * Não há uma segunda implementação por baixo: este componente é o
- * `SearchableSelect` com `searchable = false`. Um comportamento, dois nomes —
- * a lista curta não ganha um campo de busca inútil, e a longa continua com o
- * mesmo dropdown.
+ * `SearchableSelect`. Um comportamento, dois nomes — o nome escolhido diz ao
+ * leitor que ali vai uma lista curta e fixa (enum, status, meses), enquanto o
+ * `SearchableSelect` anuncia dado vindo do banco.
+ *
+ * A caixa de busca não depende do nome usado: ela aparece sozinha quando a
+ * lista passa de 6 opções. Um `SimpleSelect` de meses, portanto, vem com
+ * pesquisa. Para forçar, passar `searchable`.
  */
 withDefaults(
     defineProps<{
@@ -25,6 +29,7 @@ withDefaults(
         allowEmpty?: boolean;
         emptyLabel?: string;
         disabled?: boolean;
+        searchable?: boolean;
     }>(),
     { disabled: false },
 );
@@ -40,7 +45,7 @@ defineEmits<{ 'update:modelValue': [value: string] }>();
         :allow-empty="allowEmpty"
         :empty-label="emptyLabel"
         :disabled="disabled"
-        :searchable="false"
+        :searchable="searchable"
         @update:model-value="$emit('update:modelValue', $event)"
     />
 </template>

@@ -17,15 +17,17 @@ const props = withDefaults(
         createRoute?: string;
         createLabel?: string;
         /**
-         * Campo de busca no topo do painel. Desligado, este é o "select
-         * simples" — mesmo desenho, sem a caixa de pesquisa. É o que o
-         * `SimpleSelect` usa; não existe uma segunda implementação de select
-         * no projeto.
+         * Campo de busca no topo do painel.
+         *
+         * Sem valor explícito, a busca aparece sozinha quando a lista passa de
+         * `LIMITE_BUSCA` opções: lista curta não ganha uma caixa de pesquisa
+         * inútil, e lista longa não fica sem. Passar `true`/`false` força o
+         * comportamento e ignora a contagem.
          */
         searchable?: boolean;
         disabled?: boolean;
     }>(),
-    { searchable: true, disabled: false },
+    { disabled: false },
 );
 
 const emit = defineEmits<{
@@ -42,6 +44,13 @@ const panelStyle = ref<Record<string, string>>({});
 const GAP = 6;
 const ALTURA_ESTIMADA = 280;
 const ALTURA_MINIMA = 180;
+
+// Acima disto a lista deixa de ser varrível de olho e passa a pedir busca.
+const LIMITE_BUSCA = 6;
+
+const mostrarBusca = computed(
+    () => props.searchable ?? props.options.length > LIMITE_BUSCA,
+);
 
 const selectedLabel = computed(
     () => props.options.find((o) => o.value === props.modelValue)?.label || '',
@@ -179,7 +188,7 @@ onUnmounted(() => {
                 >
                     <!-- Busca -->
                     <div
-                        v-if="searchable"
+                        v-if="mostrarBusca"
                         class="shrink-0 border-b border-[color:var(--border-soft)] p-2"
                     >
                         <div class="relative">
@@ -244,12 +253,12 @@ onUnmounted(() => {
                             class="select-none px-3 py-5 text-center text-sm text-muted-foreground"
                         >
                             <Search
-                                v-if="searchable"
+                                v-if="mostrarBusca"
                                 class="mx-auto mb-1.5 size-5 text-muted-foreground/50"
                             />
                             <p class="mb-2">
                                 {{
-                                    searchable
+                                    mostrarBusca
                                         ? 'Nenhum resultado encontrado'
                                         : 'Nenhuma opção disponível'
                                 }}
