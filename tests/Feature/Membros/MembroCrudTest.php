@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Membros;
 
+use App\Enums\CargoEclesiastico;
 use App\Enums\FormaEntrada;
 use App\Enums\StatusMembro;
 use App\Models\Congregacao;
@@ -44,6 +45,51 @@ class MembroCrudTest extends TestCase
 
         $this->assertNotNull($membro);
         $this->assertSame(StatusMembro::Ativo, $membro->status);
+    }
+
+    public function test_cadastra_com_cpf_cargo_e_cidade(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            ...$this->fichaMinima($sede),
+            'cpf' => '004.743.301-92',
+            'cargo' => CargoEclesiastico::Diacono->value,
+            'cidade' => 'Cuiabá',
+            'estado' => 'mt',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $membro = Membro::firstWhere('nome', 'Ana Ferreira');
+
+        $this->assertNotNull($membro);
+        // A mascara sai no `prepareForValidation`: o banco guarda so digitos.
+        $this->assertSame('00474330192', $membro->cpf);
+        $this->assertSame(CargoEclesiastico::Diacono, $membro->cargo);
+        $this->assertSame('MT', $membro->estado);
+    }
+
+    public function test_cpf_invalido_e_recusado(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            ...$this->fichaMinima($sede),
+            'cpf' => '004.743.301-93',
+        ])->assertSessionHasErrors(['cpf']);
+    }
+
+    public function test_cpf_duplicado_e_recusado(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        Membro::factory()->for($sede)->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            ...$this->fichaMinima($sede),
+            'cpf' => '00474330192',
+        ])->assertSessionHasErrors(['cpf']);
     }
 
     public function test_ficha_sem_nome_ou_sexo_e_recusada(): void

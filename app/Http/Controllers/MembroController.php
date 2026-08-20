@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CargoEclesiastico;
 use App\Enums\Escolaridade;
 use App\Enums\EstadoCivil;
 use App\Enums\FormaEntrada;
@@ -365,6 +366,7 @@ class MembroController extends Controller
             'escolaridades' => Escolaridade::paraSelect(),
             'formas_entrada' => FormaEntrada::paraSelect(),
             'status' => StatusMembro::paraSelect(),
+            'cargos' => CargoEclesiastico::paraSelect(),
             'membros' => Membro::opcoesDeSelect($conjuges),
         ];
     }
@@ -392,6 +394,7 @@ class MembroController extends Controller
             'status_tom' => $membro->status->tom(),
             'forma_entrada' => $membro->forma_entrada->value,
             'forma_entrada_rotulo' => $membro->forma_entrada->rotulo(),
+            'cargo' => $membro->cargo?->value,
             'sexo' => $membro->sexo->value,
             'estado_civil' => $membro->estado_civil?->value,
             'escolaridade' => $membro->escolaridade?->value,

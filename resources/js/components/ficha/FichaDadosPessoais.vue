@@ -40,6 +40,15 @@ const errors = computed(() => form.errors);
                 />
             </div>
             <div class="sm:col-span-2">
+                <CampoTexto
+                    v-model="form.cpf"
+                    label="CPF"
+                    placeholder="000.000.000-00"
+                    :error="errors.cpf"
+                />
+            </div>
+
+            <div class="sm:col-span-2">
                 <CampoSelect
                     v-model="form.sexo"
                     label="Sexo *"
@@ -47,7 +56,6 @@ const errors = computed(() => form.errors);
                     :error="errors.sexo"
                 />
             </div>
-
             <div class="sm:col-span-2">
                 <CampoSelect
                     v-model="form.estado_civil"
@@ -63,6 +71,7 @@ const errors = computed(() => form.errors);
                     :error="errors.data_nascimento"
                 />
             </div>
+
             <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.natural_de"
@@ -71,15 +80,14 @@ const errors = computed(() => form.errors);
                     :error="errors.natural_de"
                 />
             </div>
-
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.nome_pai"
                     label="Nome do pai"
                     :error="errors.nome_pai"
                 />
             </div>
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.nome_mae"
                     label="Nome da mãe"
@@ -87,18 +95,34 @@ const errors = computed(() => form.errors);
                 />
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-6">
                 <CampoTexto
                     v-model="form.endereco"
                     label="Endereço"
                     :error="errors.endereco"
                 />
             </div>
+
             <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.bairro"
                     label="Bairro"
                     :error="errors.bairro"
+                />
+            </div>
+            <div class="sm:col-span-2">
+                <CampoTexto
+                    v-model="form.cidade"
+                    label="Cidade"
+                    :error="errors.cidade"
+                />
+            </div>
+            <div class="sm:col-span-2">
+                <CampoTexto
+                    v-model="form.estado"
+                    label="UF"
+                    maxlength="2"
+                    :error="errors.estado"
                 />
             </div>
 

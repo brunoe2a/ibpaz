@@ -32,6 +32,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $membro_id
  * @property StatusCandidato $status
  * @property string $nome
+ * @property string|null $cpf
  * @property Sexo $sexo
  * @property EstadoCivil|null $estado_civil
  * @property CarbonInterface|null $data_nascimento
@@ -40,6 +41,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $nome_mae
  * @property string|null $endereco
  * @property string|null $bairro
+ * @property string|null $cidade
+ * @property string|null $estado
  * @property string|null $cep
  * @property string|null $telefone_residencial
  * @property string|null $celular
@@ -66,8 +69,8 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 #[Fillable([
     'congregacao_id', 'turma_batismo_id', 'status',
-    'nome', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
-    'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cep',
+    'nome', 'cpf', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
+    'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cidade', 'estado', 'cep',
     'telefone_residencial', 'celular', 'email',
     'ocupacao_principal', 'empresa', 'telefone_empresa', 'endereco_empresa',
     'escolaridade', 'curso_formacao', 'talentos',

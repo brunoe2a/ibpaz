@@ -18,8 +18,8 @@ trait CamposDaFicha
 {
     /** @var list<string> */
     public const CAMPOS_PESSOAIS = [
-        'nome', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
-        'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cep',
+        'nome', 'cpf', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
+        'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cidade', 'estado', 'cep',
         'telefone_residencial', 'celular', 'email',
     ];
 
