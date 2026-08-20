@@ -180,6 +180,7 @@ class MembroRequest extends FormRequest
         return [
             'cpf.digits' => 'O CPF deve ter 11 dígitos.',
             'cpf.unique' => 'Já existe uma ficha com este CPF.',
+            'estado.size' => 'A UF deve ter 2 letras.',
             'cep.digits' => 'O CEP deve ter 8 dígitos.',
             'telefone_residencial.digits_between' => 'O telefone deve ter 10 ou 11 dígitos (com DDD).',
             'celular.digits_between' => 'O celular deve ter 10 ou 11 dígitos (com DDD).',

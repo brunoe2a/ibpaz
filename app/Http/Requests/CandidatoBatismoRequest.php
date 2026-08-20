@@ -128,7 +128,10 @@ class CandidatoBatismoRequest extends FormRequest
             'congregacao_id' => 'congregação',
             'turma_batismo_id' => 'turma',
             'nome' => 'nome',
+            'cpf' => 'CPF',
             'sexo' => 'sexo',
+            'cidade' => 'cidade',
+            'estado' => 'estado',
             'cep' => 'CEP',
             'deseja_ser_membro' => 'desejo de se tornar membro',
         ];
@@ -140,6 +143,8 @@ class CandidatoBatismoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'cpf.digits' => 'O CPF deve ter 11 dígitos.',
+            'estado.size' => 'A UF deve ter 2 letras.',
             'cep.digits' => 'O CEP deve ter 8 dígitos.',
             'celular.digits_between' => 'O celular deve ter 10 ou 11 dígitos (com DDD).',
             'telefone_residencial.digits_between' => 'O telefone deve ter 10 ou 11 dígitos (com DDD).',

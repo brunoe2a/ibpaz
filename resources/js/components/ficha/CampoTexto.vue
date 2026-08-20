@@ -19,6 +19,8 @@ const props = withDefaults(
         error?: string;
         /** Máscara do `maska` — string única ou lista de formatos. */
         mascara?: string | string[];
+        /** Limite de caracteres do `<input>` nativo (ex.: UF = 2). */
+        maxlength?: string | number;
         dica?: string;
         autocomplete?: string;
         /** Campo somente leitura — usado quando o valor vem de um vínculo. */
@@ -52,6 +54,7 @@ const opcoesMascara = computed(() =>
             :type="type"
             :placeholder="placeholder"
             :autocomplete="autocomplete"
+            :maxlength="maxlength"
             :disabled="desabilitado"
             class="field-input mt-1 disabled:cursor-not-allowed disabled:opacity-60"
         />
@@ -62,6 +65,7 @@ const opcoesMascara = computed(() =>
             :type="type"
             :placeholder="placeholder"
             :autocomplete="autocomplete"
+            :maxlength="maxlength"
             :disabled="desabilitado"
             class="field-input mt-1 disabled:cursor-not-allowed disabled:opacity-60"
         />
