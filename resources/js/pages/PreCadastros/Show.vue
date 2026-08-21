@@ -1,10 +1,459 @@
 <script setup lang="ts">
-// Placeholder: a tela de verdade (detalhe da proposta, comparativo, aprovar
-// com ajustes, recusar) e implementada na Task 11. Este arquivo existe so
-// para o Inertia resolver o componente — `PreCadastroController::show()`
-// (Task 9) ja envia todas as props que esta pagina vai consumir.
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ArrowLeft } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import AlertError from '@/components/AlertError.vue';
+import CampoArea from '@/components/ficha/CampoArea.vue';
+import CampoSelect from '@/components/ficha/CampoSelect.vue';
+import Modal from '@/components/Modal.vue';
+import PageHero from '@/components/PageHero.vue';
+import StatusTag from '@/components/StatusTag.vue';
+import { useSwal } from '@/composables/useSwal';
+import {
+    formatarCep,
+    formatarCpf,
+    formatarData,
+    formatarTelefone,
+} from '@/lib/mascaras';
+import * as preCadastros from '@/routes/pre-cadastros';
+
+interface LinhaComparativo {
+    campo: string;
+    rotulo: string;
+    atual: string | null;
+    proposto: string | null;
+}
+
+const props = defineProps<{
+    proposta: Record<string, unknown> & {
+        id: number;
+        nome: string;
+        cpf: string | null;
+        status: string;
+        status_rotulo: string;
+        status_tom: string;
+        origem_rotulo: string;
+        origem_referencia: string | null;
+        congregacao_nome: string | null;
+        eh_atualizacao: boolean;
+        membro_id: number | null;
+        membro_nome: string | null;
+        tem_foto: boolean;
+        motivo_recusa: string | null;
+        revisado_por: string | null;
+        revisado_em: string | null;
+        criado_em: string | null;
+        filhos: Array<{ nome: string; data_nascimento: string | null }>;
+    };
+    comparativo: LinhaComparativo[];
+    opcoes: { sexos: Array<{ value: string; label: string }> };
+}>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'Pré-cadastros', href: '/pre-cadastros' },
+            { title: 'Detalhe', href: '/pre-cadastros' },
+        ],
+    },
+});
+
+const { confirmAction } = useSwal();
+
+const pendente = computed(() => props.proposta.status === 'pendente');
+const modalRecusa = ref(false);
+
+/**
+ * A planilha antiga não trazia sexo. Se a proposta chegou sem, o revisor pode
+ * completar aqui na hora de aprovar — mas não é obrigado: o campo é opcional
+ * na ficha desde a migration de 2026-08-20.
+ */
+const aprovacao = useForm({
+    sexo: (props.proposta.sexo as string | null) ?? '',
+});
+const recusa = useForm({ motivo_recusa: '' });
+
+/**
+ * `PreCadastroController::aprovar()` devolve o erro em `cpf` (conflito) ou
+ * `aprovacao` (qualquer outra falha do service) — nenhum dos dois é campo
+ * deste formulário, que só ajusta `sexo`. Em runtime o Inertia preenche
+ * `form.errors` com a bag inteira que veio do servidor, então o valor chega
+ * certo; o cast só contorna o TS, que restringe `errors` às chaves de
+ * `aprovacao` (ver `FormDataErrors` do pacote).
+ */
+const errosGerais = computed(() => {
+    const erros = aprovacao.errors as Record<string, string | undefined>;
+
+    return [erros.cpf, erros.aprovacao].filter(
+        (mensagem): mensagem is string => !!mensagem,
+    );
+});
+
+/**
+ * Campos da ficha física, na mesma lista e ordem que
+ * `PreCadastro::camposDaProposta()` manda para `paraTela()`. Serve para duas
+ * coisas: montar a "ficha inteira" quando a proposta é nova, e traduzir o
+ * `campo` / formatar `atual`/`proposto` que o comparativo já manda prontos
+ * (datas em `Y-m-d`, telefone e CEP só com dígitos, booleano como '1'/'0').
+ */
+const CAMPOS: Array<{
+    campo: string;
+    rotulo: string;
+    formato?: 'cpf' | 'telefone' | 'cep' | 'data' | 'booleano' | 'sexo';
+}> = [
+    { campo: 'nome', rotulo: 'Nome' },
+    { campo: 'cpf', rotulo: 'CPF', formato: 'cpf' },
+    { campo: 'sexo', rotulo: 'Sexo', formato: 'sexo' },
+    { campo: 'estado_civil', rotulo: 'Estado civil' },
+    { campo: 'data_nascimento', rotulo: 'Nascimento', formato: 'data' },
+    { campo: 'natural_de', rotulo: 'Natural de' },
+    { campo: 'nome_pai', rotulo: 'Nome do pai' },
+    { campo: 'nome_mae', rotulo: 'Nome da mãe' },
+    { campo: 'endereco', rotulo: 'Endereço' },
+    { campo: 'bairro', rotulo: 'Bairro' },
+    { campo: 'cidade', rotulo: 'Cidade' },
+    { campo: 'estado', rotulo: 'UF' },
+    { campo: 'cep', rotulo: 'CEP', formato: 'cep' },
+    {
+        campo: 'telefone_residencial',
+        rotulo: 'Telefone residencial',
+        formato: 'telefone',
+    },
+    { campo: 'celular', rotulo: 'Celular', formato: 'telefone' },
+    { campo: 'email', rotulo: 'E-mail' },
+    { campo: 'ocupacao_principal', rotulo: 'Ocupação principal' },
+    { campo: 'empresa', rotulo: 'Empresa' },
+    {
+        campo: 'telefone_empresa',
+        rotulo: 'Telefone da empresa',
+        formato: 'telefone',
+    },
+    { campo: 'endereco_empresa', rotulo: 'Endereço da empresa' },
+    { campo: 'escolaridade', rotulo: 'Escolaridade' },
+    { campo: 'curso_formacao', rotulo: 'Curso de formação' },
+    { campo: 'cargo', rotulo: 'Cargo' },
+    { campo: 'batismo_data', rotulo: 'Data do batismo', formato: 'data' },
+    { campo: 'batismo_igreja', rotulo: 'Igreja onde foi batizado' },
+    { campo: 'batismo_cidade', rotulo: 'Cidade do batismo' },
+    { campo: 'batismo_estado', rotulo: 'UF do batismo' },
+    { campo: 'igreja_anterior_nome', rotulo: 'Igreja anterior' },
+    { campo: 'igreja_anterior_cidade', rotulo: 'Cidade anterior' },
+    { campo: 'igreja_anterior_estado', rotulo: 'UF anterior' },
+    { campo: 'conjuge_nome', rotulo: 'Cônjuge' },
+    { campo: 'conjuge_escolaridade', rotulo: 'Escolaridade do cônjuge' },
+    { campo: 'conjuge_profissao', rotulo: 'Profissão do cônjuge' },
+    { campo: 'conjuge_religiao', rotulo: 'Religião do cônjuge' },
+    { campo: 'data_casamento', rotulo: 'Casamento', formato: 'data' },
+    { campo: 'pertence_pg', rotulo: 'Pertence a um PG', formato: 'booleano' },
+    { campo: 'pg_qual', rotulo: 'Qual PG' },
+    { campo: 'motivo_escolha_ibpaz', rotulo: 'Por que a IBPaz' },
+    { campo: 'talentos', rotulo: 'Talentos' },
+    { campo: 'preferencia_esporte', rotulo: 'Esporte preferido' },
+    { campo: 'preferencia_comida', rotulo: 'Comida preferida' },
+    { campo: 'preferencia_leitura', rotulo: 'Leitura preferida' },
+];
+
+// Derivados de CAMPOS: traduzem o `campo` do comparativo (que o backend só
+// manda como `str_replace('_', ' ', $campo)`) e escolhem a máscara certa —
+// tanto pra ficha nova quanto pra cada linha do comparativo.
+const rotuloPorCampo: Record<string, string> = {};
+const formatoPorCampo: Record<string, string | undefined> = {};
+
+for (const item of CAMPOS) {
+    rotuloPorCampo[item.campo] = item.rotulo;
+    formatoPorCampo[item.campo] = item.formato;
+}
+
+const sexoLabels = computed<Record<string, string>>(() => {
+    const mapa: Record<string, string> = {};
+
+    for (const opcao of props.opcoes.sexos) {
+        mapa[opcao.value] = opcao.label;
+    }
+
+    return mapa;
+});
+
+function formatar(valor: unknown, formato?: string): string {
+    const texto = valor === null || valor === undefined ? '' : String(valor);
+
+    if (texto === '') {
+        return '—';
+    }
+
+    switch (formato) {
+        case 'cpf':
+            return formatarCpf(texto);
+        case 'telefone':
+            return formatarTelefone(texto);
+        case 'cep':
+            return formatarCep(texto);
+        case 'data':
+            return formatarData(texto);
+        case 'booleano':
+            return texto === '1' ? 'Sim' : 'Não';
+        case 'sexo':
+            return sexoLabels.value[texto] ?? texto;
+        default:
+            return texto;
+    }
+}
+
+const preenchidos = computed(() =>
+    CAMPOS.filter(({ campo }) => {
+        const valor = props.proposta[campo];
+
+        return valor !== null && valor !== undefined && valor !== '';
+    }),
+);
+
+async function aprovar(): Promise<void> {
+    const confirmado = await confirmAction(
+        props.proposta.eh_atualizacao
+            ? 'Aplicar a atualização?'
+            : 'Aprovar e cadastrar?',
+        props.proposta.eh_atualizacao
+            ? `Os dados abaixo substituem os da ficha de ${props.proposta.membro_nome}.`
+            : 'A pessoa passa a constar como membro ativo.',
+        'Aprovar',
+    );
+
+    if (!confirmado) {
+        return;
+    }
+
+    aprovacao.post(preCadastros.aprovar.url(props.proposta.id));
+}
+
+function recusar(): void {
+    recusa.post(preCadastros.recusar.url(props.proposta.id), {
+        onSuccess: () => {
+            modalRecusa.value = false;
+        },
+    });
+}
 </script>
 
 <template>
-    <div />
+    <Head :title="`Pré-cadastro — ${proposta.nome}`" />
+
+    <div class="flex flex-col gap-6 p-4 sm:p-6">
+        <PageHero eyebrow="Pré-cadastro" :title="proposta.nome">
+            <template #actions>
+                <Link
+                    :href="preCadastros.index.url()"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                    <ArrowLeft class="size-4" />
+                    Voltar para a fila
+                </Link>
+            </template>
+        </PageHero>
+
+        <div class="adm-card p-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <StatusTag :tone="proposta.status_tom">{{
+                    proposta.status_rotulo
+                }}</StatusTag>
+                <span class="text-sm text-muted-foreground">
+                    {{ proposta.origem_rotulo }}
+                    <template v-if="proposta.origem_referencia">
+                        ({{ proposta.origem_referencia }})
+                    </template>
+                    · {{ proposta.congregacao_nome ?? 'Sem congregação' }} ·
+                    recebida em {{ proposta.criado_em }}
+                </span>
+            </div>
+
+            <p v-if="proposta.motivo_recusa" class="mt-3 text-sm">
+                <strong>Motivo da recusa:</strong> {{ proposta.motivo_recusa }}
+            </p>
+            <p
+                v-if="proposta.revisado_por"
+                class="mt-1 text-xs text-muted-foreground"
+            >
+                Revisado por {{ proposta.revisado_por }} em
+                {{ proposta.revisado_em }}
+            </p>
+        </div>
+
+        <!-- Atualização: só o que mudou, lado a lado. -->
+        <div v-if="proposta.eh_atualizacao" class="adm-card">
+            <div class="p-4">
+                <h2 class="adm-title">
+                    O que muda na ficha de {{ proposta.membro_nome }}
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Campos não listados continuam como estão — a proposta não
+                    apaga o que veio em branco.
+                </p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th>Campo</th>
+                            <th>Hoje</th>
+                            <th>Proposto</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-if="comparativo.length === 0">
+                            <td
+                                colspan="3"
+                                class="py-8 text-center text-muted-foreground"
+                            >
+                                Nada mudou — a pessoa reenviou os mesmos dados.
+                            </td>
+                        </tr>
+                        <tr v-for="linha in comparativo" :key="linha.campo">
+                            <td>
+                                {{
+                                    rotuloPorCampo[linha.campo] ?? linha.rotulo
+                                }}
+                            </td>
+                            <td class="text-muted-foreground line-through">
+                                {{
+                                    formatar(
+                                        linha.atual,
+                                        formatoPorCampo[linha.campo],
+                                    )
+                                }}
+                            </td>
+                            <td class="font-medium">
+                                {{
+                                    formatar(
+                                        linha.proposto,
+                                        formatoPorCampo[linha.campo],
+                                    )
+                                }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Ficha nova: tudo é novidade. -->
+        <div v-else class="adm-card p-4 sm:p-6">
+            <h2 class="adm-title mb-4">Ficha proposta</h2>
+
+            <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div v-for="item in preenchidos" :key="item.campo">
+                    <dt class="field-label">{{ item.rotulo }}</dt>
+                    <dd class="text-sm">
+                        {{ formatar(proposta[item.campo], item.formato) }}
+                    </dd>
+                </div>
+            </dl>
+
+            <div v-if="proposta.filhos.length > 0" class="mt-6">
+                <h3 class="field-label mb-2">Filhos</h3>
+                <ul class="flex flex-col gap-1.5">
+                    <li
+                        v-for="(filho, i) in proposta.filhos"
+                        :key="i"
+                        class="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-[13px]"
+                    >
+                        <span>{{ filho.nome }}</span>
+                        <span
+                            v-if="filho.data_nascimento"
+                            class="text-muted-foreground"
+                        >
+                            {{ formatarData(filho.data_nascimento) }}
+                        </span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Task 13: descomentar quando a rota da foto existir -->
+            <!--
+            <img
+                v-if="proposta.tem_foto"
+                :src="preCadastros.foto(proposta.id).url"
+                alt="Foto enviada no pré-cadastro"
+                class="mt-6 size-40 rounded-xl object-cover"
+            />
+            -->
+        </div>
+
+        <div v-if="pendente" class="adm-card p-4 sm:p-6">
+            <h2 class="adm-title">Decisão</h2>
+
+            <AlertError
+                v-if="errosGerais.length > 0"
+                class="mt-4"
+                title="Não foi possível aprovar"
+                :errors="errosGerais"
+            />
+
+            <div class="mt-4 max-w-sm">
+                <CampoSelect
+                    v-model="aprovacao.sexo"
+                    label="Sexo"
+                    :opcoes="opcoes.sexos"
+                    rotulo-vazio="Não informado"
+                    dica="As fichas importadas do sistema antigo não trazem este campo. Preencher é opcional — dá para completar depois, na ficha do membro."
+                    :error="aprovacao.errors.sexo"
+                />
+            </div>
+
+            <div class="mt-6 flex flex-wrap gap-3">
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                    :disabled="aprovacao.processing"
+                    @click="aprovar"
+                >
+                    {{
+                        proposta.eh_atualizacao
+                            ? 'Aplicar atualização'
+                            : 'Aprovar e cadastrar'
+                    }}
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="modalRecusa = true"
+                >
+                    Recusar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <Modal
+        :open="modalRecusa"
+        title="Recusar esta ficha"
+        eyebrow="Fica registrado"
+        @close="modalRecusa = false"
+    >
+        <CampoArea
+            v-model="recusa.motivo_recusa"
+            label="Motivo"
+            placeholder="Ex.: ficha duplicada, já cadastrada em 2019."
+            dica="O motivo fica registrado. Recusa sem explicação vira mistério daqui a seis meses."
+            :linhas="4"
+            :error="recusa.errors.motivo_recusa"
+        />
+
+        <template #footer>
+            <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="modalRecusa = false"
+            >
+                Cancelar
+            </button>
+            <button
+                type="button"
+                class="rounded-[10px] bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                :disabled="recusa.processing"
+                @click="recusar"
+            >
+                Recusar ficha
+            </button>
+        </template>
+    </Modal>
 </template>
