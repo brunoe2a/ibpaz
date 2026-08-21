@@ -185,14 +185,28 @@ class ImportacaoTest extends TestCase
 
     public function test_rodar_duas_vezes_atualiza_em_vez_de_duplicar(): void
     {
-        $caminho = $this->planilhaEnxuta();
+        $primeiro = $this->planilha([
+            ['Código', 'Nome', 'CPF', 'Celular'],
+            [5, 'LAÍZE SANTOS', '004.743.301-92', '(65) 99629-9503'],
+        ]);
 
-        $this->importar($caminho);
-        $segundo = $this->importar($caminho);
+        $this->importar($primeiro);
 
-        $this->assertSame(0, $segundo->criados);
-        $this->assertSame(1, $segundo->atualizados);
+        // Mesmo CPF, celular diferente na segunda planilha: so contar
+        // "atualizados = 1" tambem passaria se a segunda rodada nao
+        // escrevesse nada por cima da proposta pendente — o valor novo
+        // precisa mesmo chegar no banco.
+        $segundo = $this->planilha([
+            ['Código', 'Nome', 'CPF', 'Celular'],
+            [5, 'LAÍZE SANTOS', '004.743.301-92', '(65) 98888-7777'],
+        ]);
+
+        $resultado = $this->importar($segundo);
+
+        $this->assertSame(0, $resultado->criados);
+        $this->assertSame(1, $resultado->atualizados);
         $this->assertSame(1, PreCadastro::count());
+        $this->assertSame('65988887777', PreCadastro::firstWhere('cpf', '00474330192')?->celular);
     }
 
     public function test_pula_quem_ja_e_membro(): void
@@ -250,5 +264,44 @@ class ImportacaoTest extends TestCase
 
         $this->artisan('ibpaz:importar-fichas', ['arquivos' => ['/nao/existe.xls']])
             ->assertExitCode(1);
+    }
+
+    public function test_comando_nao_importa_nada_quando_um_dos_arquivos_nao_existe(): void
+    {
+        // Os caminhos sao conferidos todos antes de importar qualquer um —
+        // senao um arquivo digitado errado no meio da lista deixaria o(s)
+        // arquivo(s) anterior(es) gravado(s) sem que o operador soubesse.
+        Congregacao::factory()->sede()->create();
+
+        $this->artisan('ibpaz:importar-fichas', [
+            'arquivos' => [$this->planilhaEnxuta(), '/nao/existe.xls'],
+        ])->assertExitCode(1);
+
+        $this->assertSame(0, PreCadastro::count());
+    }
+
+    public function test_comando_usa_a_congregacao_da_option(): void
+    {
+        Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+
+        $this->artisan('ibpaz:importar-fichas', [
+            'arquivos' => [$this->planilhaEnxuta()],
+            '--congregacao' => $filial->id,
+        ])->assertExitCode(0);
+
+        $this->assertSame($filial->id, PreCadastro::first()?->congregacao_id);
+    }
+
+    public function test_comando_falha_com_congregacao_inexistente_e_nao_importa_nada(): void
+    {
+        Congregacao::factory()->sede()->create();
+
+        $this->artisan('ibpaz:importar-fichas', [
+            'arquivos' => [$this->planilhaEnxuta()],
+            '--congregacao' => 999999,
+        ])->assertExitCode(1);
+
+        $this->assertSame(0, PreCadastro::count());
     }
 }

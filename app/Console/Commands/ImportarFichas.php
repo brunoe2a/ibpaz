@@ -44,6 +44,21 @@ class ImportarFichas extends Command
 
         /** @var list<string> $arquivos */
         $arquivos = $this->argument('arquivos');
+
+        // Confere TODOS os caminhos antes de importar qualquer um. Cada linha
+        // e sua propria transacao (ver ImportadorDeFichas::processar()) — se a
+        // checagem morasse dentro do laco de importacao, um arquivo digitado
+        // errado no meio da lista deixaria os arquivos anteriores gravados
+        // sem que o relatorio saisse, e o operador perderia o rastro do que
+        // ja entrou na fila.
+        foreach ($arquivos as $arquivo) {
+            if (! is_file($arquivo)) {
+                $this->error("Arquivo nao encontrado: {$arquivo}");
+
+                return self::FAILURE;
+            }
+        }
+
         $simular = (bool) $this->option('dry-run');
         $total = new ResultadoDaImportacao;
 
@@ -53,18 +68,18 @@ class ImportarFichas extends Command
         }
 
         foreach ($arquivos as $arquivo) {
-            if (! is_file($arquivo)) {
-                $this->error("Arquivo nao encontrado: {$arquivo}");
-
-                return self::FAILURE;
-            }
-
             $this->line("  Lendo <options=bold>{$arquivo}</>...");
 
             try {
                 $total->somar($this->importador->importar($arquivo, $congregacao, $simular));
             } catch (PlanilhaIlegivel $erro) {
                 $this->error($erro->getMessage());
+
+                // O que ja foi importado nos arquivos anteriores a este fica
+                // gravado (cada linha e sua propria transacao) — reportar
+                // aqui e o que evita que o operador perca o rastro do que
+                // entrou na fila antes do arquivo ilegivel.
+                $this->relatorio($total, $congregacao);
 
                 return self::FAILURE;
             }

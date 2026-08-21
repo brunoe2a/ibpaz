@@ -36,10 +36,18 @@ class ImportadorDeFichas
      * `Excluir Cadastro`, `Foto`, `Familiares`, `Histórico`, `Inativar`), que
      * estao 100% vazias ou constantes nos dois arquivos.
      *
+     * Tambem fora do mapa, de proposito: `Nome`. Ele ja e resolvido antes do
+     * laco, em `$nome` (com fallback `'(sem nome)'`), porque o aviso de CPF
+     * ausente e o de "ja e membro" precisam do nome mesmo quando a linha e
+     * rejeitada — antes de `montar()` ser chamado. Se `Nome` tambem estivesse
+     * aqui, o laco pisaria em `$proposta['nome']` de novo com o retorno de
+     * `NormalizadorDeFicha::nome()`, que e nullable — e `pre_cadastros.nome`
+     * e NOT NULL, entao a segunda escrita quebraria o `INSERT` justamente no
+     * caso (nome ilegivel) em que o fallback existe para proteger.
+     *
      * @var array<string, array{campo: string, via: string}>
      */
     private const MAPA = [
-        'Nome' => ['campo' => 'nome', 'via' => 'nome'],
         'Data de nascimento' => ['campo' => 'data_nascimento', 'via' => 'data'],
         'Celular' => ['campo' => 'celular', 'via' => 'telefone'],
         'Fone Res.' => ['campo' => 'telefone_residencial', 'via' => 'telefone'],
@@ -179,7 +187,13 @@ class ImportadorDeFichas
             }
         }
 
-        // As duas planilhas so trazem endereco de Cuiaba e Varzea Grande.
+        // As duas planilhas so trazem endereco de Cuiaba e Varzea Grande — mas
+        // a condicao abaixo e "ha cidade", nao "a cidade e de MT":
+        // NormalizadorDeFicha::cidade() nunca devolve null para entrada nao
+        // vazia, entao qualquer cidade preenchida, de qualquer estado, ganha
+        // 'MT' aqui. Inofensivo para os dois arquivos atuais; uma terceira
+        // planilha com endereco de fora do Mato Grosso herdaria o mesmo
+        // estado errado em silencio — revisar esta suposicao se isso mudar.
         if (($proposta['cidade'] ?? null) !== null) {
             $proposta['estado'] = 'MT';
         }
