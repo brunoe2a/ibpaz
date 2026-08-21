@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,14 +22,27 @@ use Symfony\Component\HttpFoundation\Response;
  * mexer no chaveamento (que esta certo: por IP sozinho nao encareceria
  * testar uma lista de CPFs).
  *
- * Precisa envolver o `ThrottleRequests` — so assim o `catch` abaixo intercepta
- * a excecao que ele lanca ao bater o teto, e o `$next($request)` do caminho
- * feliz ja volta com os cabecalhos dele adicionados para eu remover. **Listar
- * esta classe antes de `throttle:*` no array de middleware da rota nao
- * basta**: o Kernel do Laravel tem uma lista de prioridade fixa que forca
+ * **So precisa de um caminho, nao de um `try/catch`.** Quando `ThrottleRequests`
+ * bate o teto, ele lanca `ThrottleRequestsException` — mas essa excecao nunca
+ * chega ate aqui como excecao. `Illuminate\Routing\Pipeline` envolve **cada
+ * pipe individualmente** num try/catch proprio (`Pipeline::carry()`), e quem
+ * throttle joga a excecao e capturada ali mesmo, na fatia do proprio
+ * `ThrottleRequests` — `Pipeline::handleException()` ja a renderiza numa
+ * `Response` normal (via o `ExceptionHandler` do container) antes de devolver
+ * o controle para quem chamou `$next()`. Ou seja: o 429 chega aqui do mesmo
+ * jeito que uma resposta de sucesso chega — como `Response` comum — e o mesmo
+ * `foreach` abaixo cobre os dois casos. (Uma versao anterior desta classe
+ * tinha um `catch (ThrottleRequestsException)` que nunca era alcancado —
+ * removido depois que a revisao de seguranca provou isso com um probe direto
+ * no pipeline.)
+ *
+ * Precisa envolver o `ThrottleRequests` mesmo assim, para que o `$next()`
+ * abaixo so retorne DEPOIS que o throttle (sucesso ou 429) ja processou e
+ * adicionou seus proprios cabecalhos — sao eles que este middleware remove.
+ * **Listar esta classe antes de `throttle:*` no array de middleware da rota
+ * nao basta**: o Kernel do Laravel tem uma lista de prioridade fixa que forca
  * `ThrottleRequests` a rodar cedo (mais "por fora") independente da ordem
- * escrita na rota — foi o que aconteceu aqui antes desta classe entrar
- * tambem na lista. A garantia de verdade e o
+ * escrita na rota. A garantia de verdade e o
  * `prependToPriorityList(before: ThrottleRequests::class, ...)` em
  * `bootstrap/app.php`.
  *
@@ -45,29 +57,12 @@ class EsconderCabecalhosDeLimite
 
     public function handle(Request $request, Closure $next): Response
     {
-        try {
-            $response = $next($request);
-        } catch (ThrottleRequestsException $excecao) {
-            throw new ThrottleRequestsException(
-                message: $excecao->getMessage(),
-                previous: $excecao,
-                headers: $this->semCabecalhosDeLimite($excecao->getHeaders()),
-            );
-        }
+        $response = $next($request);
 
         foreach (self::CABECALHOS as $cabecalho) {
             $response->headers->remove($cabecalho);
         }
 
         return $response;
-    }
-
-    /**
-     * @param  array<string, string>  $headers
-     * @return array<string, string>
-     */
-    private function semCabecalhosDeLimite(array $headers): array
-    {
-        return array_diff_key($headers, array_flip(self::CABECALHOS));
     }
 }

@@ -112,12 +112,15 @@ class PreCadastroPublicoTest extends TestCase
         unset($sessaoComDataErrada['cpf'], $sessaoInexistente['cpf']);
         $this->assertSame($sessaoComDataErrada, $sessaoInexistente);
 
-        $fichaComDataErrada = $propsComDataErrada['ficha'];
-        $fichaInexistente = $propsInexistente['ficha'];
-        unset($fichaComDataErrada['cpf'], $fichaInexistente['cpf']);
-
-        $this->assertSame($propsComDataErrada['identificado'], $propsInexistente['identificado']);
-        $this->assertSame($fichaComDataErrada, $fichaInexistente);
+        // A comparacao cobre o payload de props **inteiro** — nao so `ficha` e
+        // `identificado` — porque um oraculo pode nascer em qualquer prop
+        // compartilhada: um flash de sessao setado so quando o membro foi
+        // encontrado, um `congregacao_padrao` derivado do achado, etc. Nada
+        // disso aconteceria hoje, mas a Task 15 vai mexer justamente nas props
+        // desta tela, e um teste que so olha duas chaves para de proteger a
+        // propriedade no primeiro prop novo que vazar algo.
+        unset($propsComDataErrada['ficha']['cpf'], $propsInexistente['ficha']['cpf']);
+        $this->assertSame($propsComDataErrada, $propsInexistente);
     }
 
     public function test_data_errada_leva_a_ficha_em_branco(): void
