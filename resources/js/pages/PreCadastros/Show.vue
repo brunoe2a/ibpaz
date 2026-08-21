@@ -73,7 +73,9 @@ const pendente = computed(() => props.proposta.status === 'pendente');
 // (`garantirPodeRecusar()`) — e o jeito de a secretaria tirar a duplicata
 // do limbo depois de comparar as duas.
 const podeRecusar = computed(
-    () => props.proposta.status === 'pendente' || props.proposta.status === 'quarentena',
+    () =>
+        props.proposta.status === 'pendente' ||
+        props.proposta.status === 'quarentena',
 );
 const modalRecusa = ref(false);
 /** A foto e servida por download() (Task 13) — qualquer falha no meio do
@@ -467,9 +469,8 @@ function recusar(): void {
             pendente que causou esta quarentena — a secretaria precisa
             comparar as duas antes de decidir. -->
             <p v-else class="mt-4 text-sm text-muted-foreground">
-                Esta ficha ficou em quarentena porque o CPF já tem uma
-                proposta pendente. Compare as duas e recuse a que não deve
-                seguir.
+                Esta ficha ficou em quarentena porque o CPF já tem uma proposta
+                pendente. Compare as duas e recuse a que não deve seguir.
             </p>
 
             <div class="mt-6 flex flex-wrap gap-3">

@@ -15,7 +15,7 @@ import {
     Trash2,
     UserRound,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
@@ -35,11 +35,10 @@ import {
     UNIDADES_FEDERATIVAS,
 } from '@/lib/mascaras';
 import * as preCadastro from '@/routes/pre-cadastro';
+import type { FilhoDaFicha } from '@/types/ficha';
 import { MASCARA_CEP, MASCARA_TELEFONE } from '@/types/ficha';
 
 defineOptions({ layout: PublicoLayout });
-
-type FilhoDaFicha = { nome: string; data_nascimento: string | null };
 
 const props = defineProps<{
     identificado: boolean;
@@ -284,6 +283,16 @@ function removerFoto(): void {
     previewFoto.value = null;
 }
 
+/**
+ * Uma foto escolhida e depois enviada (sem passar por `removerFoto`) nunca
+ * revoga a própria URL — sem isto o blob vazaria pela vida inteira da aba.
+ */
+onBeforeUnmount(() => {
+    if (previewFoto.value) {
+        URL.revokeObjectURL(previewFoto.value);
+    }
+});
+
 /** Pula para a primeira etapa que contém um campo com erro vindo do servidor. */
 function irParaEtapaComErro(): void {
     const camposComErro = Object.keys(form.errors);
@@ -339,8 +348,8 @@ function enviar(): void {
     >
         <Info class="mt-0.5 size-4 shrink-0" />
         <span>
-            Já é membro e seus dados não apareceram? Confira se a data de
-            nascimento digitada na tela anterior está certa e
+            Já é membro e seus dados não apareceram? Confira se o CPF e a data
+            de nascimento digitados na tela anterior estão certos e
             <Link
                 :href="preCadastro.inicio.url()"
                 class="font-medium text-foreground underline"

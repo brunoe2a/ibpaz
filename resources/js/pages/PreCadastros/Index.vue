@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { AlertTriangle, CheckCircle2, Clock, Search, XCircle } from 'lucide-vue-next';
+import {
+    AlertTriangle,
+    CheckCircle2,
+    Clock,
+    Search,
+    XCircle,
+} from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import CheckboxField from '@/components/CheckboxField.vue';
 import PageHero from '@/components/PageHero.vue';
@@ -54,7 +60,12 @@ const props = defineProps<{
         status: Array<{ value: string; label: string }>;
         origens: Array<{ value: string; label: string }>;
     };
-    estatisticas: { pendentes: number; em_quarentena: number; aprovados: number; recusados: number };
+    estatisticas: {
+        pendentes: number;
+        em_quarentena: number;
+        aprovados: number;
+        recusados: number;
+    };
 }>();
 
 defineOptions({
