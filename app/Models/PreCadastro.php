@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Uma proposta de ficha esperando aprovacao.
@@ -55,7 +57,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PreCadastro extends Model
 {
     /** @use HasFactory<PreCadastroFactory> */
-    use CamposDaFicha, HasFactory;
+    use CamposDaFicha, HasFactory, LogsActivity;
 
     protected $table = 'pre_cadastros';
 
@@ -69,6 +71,13 @@ class PreCadastro extends Model
     protected static function booted(): void
     {
         static::saving(function (self $proposta): void {
+            // Sem isto, quem cria a proposta contando so com o default da
+            // coluna (`default('pendente')` na migration) nunca seta o
+            // atributo em memoria: a comparacao abaixo cairia no `else` e a
+            // proposta ficaria pendente no banco com `cpf_pendente` NULL —
+            // o mesmo furo que este hook existe para fechar.
+            $proposta->status ??= StatusPreCadastro::Pendente;
+
             $proposta->cpf_pendente = $proposta->status === StatusPreCadastro::Pendente
                 ? $proposta->cpf
                 : null;
@@ -89,6 +98,22 @@ class PreCadastro extends Model
             'consentimento_em' => 'datetime',
             'revisado_em' => 'datetime',
         ];
+    }
+
+    /**
+     * A tabela mais sensivel do recurso: CPF, endereco e foto capturados por
+     * um formulario publico sem autenticacao. Linha excluida e apagada de
+     * verdade (sem soft delete — proposta resolvida e historico, nao rascunho
+     * para restaurar), entao sem isto uma proposta expurgada nao deixaria
+     * rastro nenhum. Ver regra de LGPD/Activity Log no CLAUDE.md da raiz.
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges()
+            ->useLogName('pre-cadastro');
     }
 
     /**
