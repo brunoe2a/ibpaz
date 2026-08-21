@@ -122,22 +122,44 @@ class LeitorDeFichaAntigaTest extends TestCase
     public function test_cabecalho_com_acento_e_casado_para_o_nome_canonico(): void
     {
         // Regressao: iconv('UTF-8', 'ASCII//TRANSLIT', ...) troca o acento
-        // agudo por apostrofo nesta plataforma ("Código" -> "C'odigo"), o que
-        // nunca bate com a chave 'codigo' do mapa CANONICOS — a coluna cai
-        // para o rotulo cru e o origem_referencia da importacao quebra.
-        // Texto::semAcento() (Transliterator ICU) converte "Código" -> "Codigo"
-        // corretamente; este teste falha sob a versao com iconv.
+        // agudo por apostrofo nesta plataforma ("código" -> "c'odigo"), o que
+        // nunca bate com a chave 'codigo' do mapa CANONICOS.
+        //
+        // O cabecalho usa "código" em MINUSCULO de proposito: quando o
+        // casamento falha, colunas() cai para o rotulo cru trim((string)
+        // $celula) — e se o cabecalho fosse "Código" (com C maiusculo), o
+        // rotulo cru ja seria identico ao valor canonico "Código", e o teste
+        // passaria com as duas implementacoes sem discriminar nada. Com
+        // "código" minusculo, o rotulo cru ("código") e o valor canonico
+        // ("Código") sao strings diferentes: so bate se o casamento via
+        // CANONICOS de fato aconteceu.
         $caminho = $this->planilha([
-            ['Código', 'Nome', 'Endereço', 'Data de Nasc', 'CPF'],
+            ['código', 'Nome', 'Endereço', 'Data de Nasc', 'CPF'],
             [5, 'ANA', 'Rua I', '26/09/1984', '00474330192'],
         ]);
 
         $linhas = LeitorDeFichaAntiga::linhas($caminho);
 
+        $this->assertSame(['Código', 'Nome', 'Endereço', 'Data de nascimento', 'CPF'], array_keys($linhas[0]['dados']));
         $this->assertSame(5, $linhas[0]['dados']['Código']);
         $this->assertSame('ANA', $linhas[0]['dados']['Nome']);
         $this->assertSame('Rua I', $linhas[0]['dados']['Endereço']);
         $this->assertSame('26/09/1984', $linhas[0]['dados']['Data de nascimento']);
         $this->assertSame('00474330192', $linhas[0]['dados']['CPF']);
+    }
+
+    public function test_arquivo_corrompido_e_recusado(): void
+    {
+        // Arquivo com extensao .xls mas conteudo ilegivel: o parser do
+        // PhpSpreadsheet lanca excecao ao tentar abrir, e matriz() precisa
+        // converter isso em PlanilhaIlegivel — nao deixar a excecao interna
+        // do PhpSpreadsheet vazar para quem chama.
+        $caminho = tempnam(sys_get_temp_dir(), 'ficha').'.xls';
+        file_put_contents($caminho, 'isto nao e uma planilha, so texto qualquer');
+        $this->temporarios[] = $caminho;
+
+        $this->expectException(PlanilhaIlegivel::class);
+
+        LeitorDeFichaAntiga::linhas($caminho);
     }
 }

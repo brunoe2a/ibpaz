@@ -130,6 +130,14 @@ class LeitorDeFichaAntiga
 
             $encontradas = 0;
 
+            // str_contains, nao igualdade: casa "nome" tanto em "Nome" quanto
+            // em "Nome Completo". Risco aceito para os dois formatos
+            // conhecidos — uma terceira exportacao com coluna "Sobrenome"
+            // tambem casaria aqui, colunas() mapearia para o rotulo cru
+            // "Sobrenome" (sem entrada em CANONICOS), e o dados['Nome'] em
+            // linhas() nunca existiria: toda linha cairia no guard de "sem
+            // nome" e a planilha inteira sairia vazia, em silencio. Nao
+            // restringir so por causa disso — dois arquivos nao justificam.
             foreach (self::OBRIGATORIAS as $obrigatoria) {
                 foreach ($normalizadas as $nome) {
                     if ($nome !== '' && str_contains($nome, $obrigatoria)) {
