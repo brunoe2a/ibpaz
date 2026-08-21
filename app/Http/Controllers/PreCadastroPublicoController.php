@@ -4,14 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Enums\Escolaridade;
 use App\Enums\EstadoCivil;
+use App\Enums\OrigemPreCadastro;
 use App\Enums\Sexo;
+use App\Enums\StatusPreCadastro;
 use App\Http\Requests\IdentificacaoPublicaRequest;
+use App\Http\Requests\PreCadastroPublicoRequest;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\PreCadastro;
+use App\Services\FotoDePreCadastro;
 use App\Support\IdentidadePublica;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Response;
 
 /**
@@ -96,6 +101,93 @@ class PreCadastroPublicoController extends Controller
                 'escolaridades' => Escolaridade::paraSelect(),
             ],
         ]);
+    }
+
+    /** Chave de sessao do protocolo, lida uma vez pela tela de recibo. */
+    private const PROTOCOLO = 'pre_cadastro.protocolo';
+
+    public function enviar(PreCadastroPublicoRequest $request, FotoDePreCadastro $fotos): RedirectResponse
+    {
+        $identidade = IdentidadePublica::daSessao($request);
+
+        if ($identidade === null) {
+            return redirect()->route('pre-cadastro.inicio');
+        }
+
+        $dados = $request->validated();
+        /** @var list<array{nome: string, data_nascimento: string|null}> $filhos */
+        $filhos = $dados['filhos'] ?? [];
+        unset($dados['filhos'], $dados['foto'], $dados['consentimento']);
+
+        $proposta = DB::transaction(function () use ($request, $dados, $filhos, $identidade, $fotos): PreCadastro {
+            // `updateOrCreate` sobre a proposta pendente: reenviar corrige a
+            // propria ficha em vez de empilhar uma segunda na fila do mesmo
+            // CPF — o que o unique de `cpf_pendente` impediria de qualquer jeito.
+            $proposta = PreCadastro::query()->pendentes()->firstWhere('cpf', $identidade->cpf)
+                ?? new PreCadastro;
+
+            $proposta->fill($dados);
+
+            // O CPF **sempre** vem da sessao. O campo do formulario e so
+            // exibicao: aceitar o do request deixaria qualquer pessoa cadastrar
+            // ficha em nome de outra.
+            $proposta->cpf = $identidade->cpf;
+            $proposta->membro_id = $identidade->membroId;
+            $proposta->origem = OrigemPreCadastro::LinkPublico;
+            $proposta->status = StatusPreCadastro::Pendente;
+            $proposta->consentimento_em = now();
+            $proposta->consentimento_ip = $request->ip();
+
+            if ($request->hasFile('foto')) {
+                $novaFoto = $fotos->guardar($request->file('foto'));
+
+                if ($novaFoto !== null) {
+                    $fotos->apagar($proposta->foto);
+                    $proposta->foto = $novaFoto;
+                }
+            }
+
+            $proposta->save();
+
+            // A lista de filhos e substituida, nao somada: quem tirou um filho
+            // da lista esta corrigindo a ficha, nao pedindo para manter os dois.
+            $proposta->filhos()->delete();
+
+            foreach ($filhos as $filho) {
+                $proposta->filhos()->create($filho);
+            }
+
+            return $proposta;
+        });
+
+        // A identificacao morre aqui: a ficha nao continua editavel num
+        // computador compartilhado depois de enviada.
+        $request->session()->forget(IdentidadePublica::CHAVE);
+        $request->session()->put(self::PROTOCOLO, $this->protocolo($proposta));
+
+        return redirect()->route('pre-cadastro.recibo');
+    }
+
+    public function recibo(Request $request): Response|RedirectResponse
+    {
+        $protocolo = $request->session()->pull(self::PROTOCOLO);
+
+        if (! is_string($protocolo)) {
+            return redirect()->route('pre-cadastro.inicio');
+        }
+
+        return inertia('Publico/PreCadastro/Recibo', ['protocolo' => $protocolo]);
+    }
+
+    /**
+     * Numero para a pessoa citar ao procurar a secretaria.
+     *
+     * Nao e segredo nem chave de acesso — a ficha so abre por rota autenticada.
+     * E so um jeito de a secretaria achar a linha certa na fila.
+     */
+    private function protocolo(PreCadastro $proposta): string
+    {
+        return 'PC-'.now()->format('Y').'-'.str_pad((string) $proposta->getKey(), 6, '0', STR_PAD_LEFT);
     }
 
     /**

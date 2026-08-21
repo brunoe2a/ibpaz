@@ -32,4 +32,10 @@ Route::prefix('pre-cadastro')->name('pre-cadastro.')->group(function (): void {
         ->name('identificar');
 
     Route::get('ficha', [PreCadastroPublicoController::class, 'ficha'])->name('ficha');
+
+    Route::post('ficha', [PreCadastroPublicoController::class, 'enviar'])
+        ->middleware('throttle:pre-cadastro-envio')
+        ->name('enviar');
+
+    Route::get('recibo', [PreCadastroPublicoController::class, 'recibo'])->name('recibo');
 });
