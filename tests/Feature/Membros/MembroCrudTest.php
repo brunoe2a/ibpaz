@@ -202,7 +202,7 @@ class MembroCrudTest extends TestCase
             'congregacao_id' => $sede->id,
             'forma_entrada' => $membro->forma_entrada->value,
             'nome' => $membro->nome,
-            'sexo' => $membro->sexo->value,
+            'sexo' => $membro->sexo?->value,
             'filhos' => [['nome' => 'Único', 'data_nascimento' => null]],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
