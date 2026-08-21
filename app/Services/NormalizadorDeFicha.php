@@ -97,22 +97,23 @@ class NormalizadorDeFicha
             return null;
         }
 
-        try {
-            $convertida = CarbonImmutable::createFromFormat('d/m/Y', $texto);
-            if (! $convertida) {
-                return null;
-            }
-        } catch (Throwable) {
+        // createFromFormat('d/m/Y', ...) nao e strict (31/02/2000 vira 2000-03-02
+        // sem reclamar) e comparar a saida formatada contra o texto rejeita dia/mes
+        // sem zero a esquerda (1/1/1991 tambem seria descartado, sendo valido).
+        // Extrair as partes e validar com checkdate() resolve os dois problemas.
+        if (! preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $texto, $partes)) {
             return null;
         }
 
-        // createFromFormat nao e strict: 31/02/2000 vira 2000-03-02 sem reclamar.
-        // Re-formatar e comparar evita gravar data errada com cara de certa.
-        if ($convertida->format('d/m/Y') !== $texto) {
+        [, $dia, $mes, $ano] = array_map('intval', $partes);
+
+        if (! checkdate($mes, $dia, $ano)) {
             return null;
         }
 
-        return self::plausivel($convertida->startOfDay());
+        $convertida = CarbonImmutable::create($ano, $mes, $dia);
+
+        return $convertida === null ? null : self::plausivel($convertida->startOfDay());
     }
 
     /**

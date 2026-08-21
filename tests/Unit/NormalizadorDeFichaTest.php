@@ -78,6 +78,20 @@ class NormalizadorDeFichaTest extends TestCase
         $this->assertSame('2020-02-29', NormalizadorDeFicha::data('29/02/2020')?->toDateString());
     }
 
+    public function test_data_sem_zero_a_esquerda_e_aceita(): void
+    {
+        // Regressao: comparar a saida formatada (que sempre tem zero a esquerda)
+        // contra o texto original rejeitava datas legitimas como esta.
+        $this->assertSame('1991-01-01', NormalizadorDeFicha::data('1/1/1991')?->toDateString());
+        $this->assertSame('1984-09-26', NormalizadorDeFicha::data('26/9/1984')?->toDateString());
+    }
+
+    public function test_data_29_de_fevereiro_fora_de_ano_bissexto_vira_null(): void
+    {
+        // 2021 nao e bissexto — prova que quem decide e o checkdate(), nao so o regex.
+        $this->assertNull(NormalizadorDeFicha::data('29/02/2021'));
+    }
+
     public function test_telefone_mantem_dez_e_onze_digitos(): void
     {
         $this->assertSame('65981197693', NormalizadorDeFicha::telefone('(65) 98119-7693   '));
