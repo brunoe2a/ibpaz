@@ -298,10 +298,7 @@ function salvar(): void {
                     </div>
                 </SecaoFicha>
 
-                <FichaDadosPessoais
-                    :opcoes="opcoes"
-                    descricao="Só o nome é obrigatório — o restante pode ser completado depois."
-                />
+                <FichaDadosPessoais :opcoes="opcoes" :sexo-obrigatorio="false" />
 
                 <FichaDadosProfissionais :opcoes="opcoes" />
 

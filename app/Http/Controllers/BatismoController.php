@@ -9,6 +9,7 @@ use App\Enums\Sexo;
 use App\Enums\StatusCandidato;
 use App\Enums\StatusMembro;
 use App\Enums\StatusTurmaBatismo;
+use App\Exceptions\ConflitoDeCpf;
 use App\Http\Requests\CandidatoBatismoRequest;
 use App\Http\Requests\RegistrarBatismoRequest;
 use App\Models\CandidatoBatismo;
@@ -240,12 +241,19 @@ class BatismoController extends Controller
 
         $dados = $request->validated();
 
-        $membro = $this->registrarBatismo->registrar(
-            $candidato,
-            $dados['batismo_local'],
-            Carbon::parse($dados['batismo_data']),
-            $request->user(),
-        );
+        try {
+            $membro = $this->registrarBatismo->registrar(
+                $candidato,
+                $dados['batismo_local'],
+                Carbon::parse($dados['batismo_data']),
+                $request->user(),
+            );
+        } catch (ConflitoDeCpf $conflito) {
+            // O CPF do candidato já pertence a outra ficha de membro — estado
+            // legítimo (ver comentário da migration da Task 2), não um erro de
+            // sistema. Volta para a tela com a mensagem pronta em vez de 500.
+            return back()->withErrors(['cpf' => $conflito->getMessage()]);
+        }
 
         return back()->with('toast', [
             'type' => 'success',
