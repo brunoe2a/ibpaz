@@ -1,0 +1,356 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\OrigemPreCadastro;
+use App\Enums\Sexo;
+use App\Enums\StatusPreCadastro;
+use App\Exceptions\ConflitoDeCpf;
+use App\Exceptions\FalhaAoAprovarProposta;
+use App\Http\Requests\AprovarEmLoteRequest;
+use App\Http\Requests\AprovarPreCadastroRequest;
+use App\Http\Requests\RecusarPreCadastroRequest;
+use App\Models\Congregacao;
+use App\Models\PreCadastro;
+use App\Services\AprovarPreCadastro;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+class PreCadastroController extends Controller
+{
+    public function __construct(private readonly AprovarPreCadastro $aprovacao) {}
+
+    public function index(Request $request): Response
+    {
+        $filtros = [
+            'busca' => trim((string) $request->query('busca', '')),
+            'origem' => (string) $request->query('origem', ''),
+            'status' => (string) $request->query('status', StatusPreCadastro::Pendente->value),
+            'congregacao_id' => (string) $request->query('congregacao_id', ''),
+        ];
+
+        $propostas = $this->consulta($request, $filtros)
+            ->with(['congregacao:id,nome', 'membro:id,nome'])
+            ->latest('created_at')
+            ->paginate(50)
+            ->withQueryString()
+            ->through(fn (PreCadastro $proposta): array => [
+                'id' => $proposta->id,
+                'nome' => $proposta->nome,
+                'cpf' => $proposta->cpf,
+                'celular' => $proposta->celular,
+                'email' => $proposta->email,
+                'idade' => $proposta->data_nascimento?->age,
+                'congregacao_nome' => $proposta->congregacao?->nome,
+                'origem_rotulo' => $proposta->origem->rotulo(),
+                'origem_tom' => $proposta->origem->tom(),
+                'status' => $proposta->status->value,
+                'status_rotulo' => $proposta->status->rotulo(),
+                'status_tom' => $proposta->status->tom(),
+                'eh_atualizacao' => $proposta->ehAtualizacao(),
+                'membro_nome' => $proposta->membro?->nome,
+                'criado_em' => $proposta->created_at?->format('d/m/Y'),
+            ]);
+
+        return inertia('PreCadastros/Index', [
+            'propostas' => $propostas,
+            'filtros' => $filtros,
+            'congregacoes' => $this->congregacoesParaSelect($request),
+            'opcoes' => [
+                'status' => StatusPreCadastro::paraSelect(),
+                'origens' => OrigemPreCadastro::paraSelect(),
+            ],
+            'estatisticas' => [
+                'pendentes' => $this->consultaBase($request)->pendentes()->count(),
+                'aprovados' => $this->consultaBase($request)->where('status', StatusPreCadastro::Aprovado)->count(),
+                'recusados' => $this->consultaBase($request)->where('status', StatusPreCadastro::Recusado)->count(),
+            ],
+        ]);
+    }
+
+    public function show(Request $request, PreCadastro $preCadastro): Response
+    {
+        $this->garantirAcesso($request, $preCadastro);
+
+        $preCadastro->load(['congregacao:id,nome', 'membro', 'filhos', 'revisadoPor:id,name']);
+
+        // `pre_cadastros` guarda CPF, endereco e foto capturados por um
+        // formulario publico sem autenticacao — abrir a ficha completa fica
+        // registrado, no mesmo padrao de MembroController::show(). O log
+        // automatico do model (Task 4) foi propositalmente restrito aos
+        // campos de controle para nao duplicar o payload pessoal dentro do
+        // activity_log; este log manual fecha a outra metade da decisao —
+        // saber quem acessou.
+        activity('pre-cadastro')
+            ->performedOn($preCadastro)
+            ->causedBy($request->user())
+            ->log('Ficha completa visualizada');
+
+        return inertia('PreCadastros/Show', [
+            'proposta' => $this->paraTela($preCadastro),
+            'comparativo' => $this->comparativo($preCadastro),
+            'opcoes' => ['sexos' => Sexo::paraSelect()],
+        ]);
+    }
+
+    public function aprovar(AprovarPreCadastroRequest $request, PreCadastro $preCadastro): RedirectResponse
+    {
+        $this->garantirAcesso($request, $preCadastro);
+        $this->garantirPendente($preCadastro);
+
+        try {
+            $membro = $this->aprovacao->aprovar($preCadastro, $request->user(), $request->ajustes());
+        } catch (FalhaAoAprovarProposta $falha) {
+            // Uma unica captura da base `FalhaAoAprovarProposta`, nunca um
+            // catch por subtipo: foi exatamente uma enumeracao assim que
+            // deixou uma quarta excecao escapar durante a Task 8. So o
+            // conflito de CPF aponta para um campo do formulario (o revisor
+            // sabe o que corrigir); ficha-alvo indisponivel e falha ao mover
+            // a foto viram aviso geral — nao existe campo para apontar.
+            $campo = $falha instanceof ConflitoDeCpf ? 'cpf' : 'aprovacao';
+
+            return back()->withErrors([$campo => $falha->getMessage()]);
+        }
+
+        return redirect()
+            ->route('membros.show', $membro)
+            ->with('toast', ['type' => 'success', 'message' => 'Ficha aprovada e membro cadastrado.']);
+    }
+
+    public function recusar(RecusarPreCadastroRequest $request, PreCadastro $preCadastro): RedirectResponse
+    {
+        $this->garantirAcesso($request, $preCadastro);
+        $this->garantirPendente($preCadastro);
+
+        $this->aprovacao->recusar(
+            $preCadastro,
+            $request->user(),
+            (string) $request->validated('motivo_recusa'),
+        );
+
+        return redirect()
+            ->route('pre-cadastros.index')
+            ->with('toast', ['type' => 'success', 'message' => 'Ficha recusada.']);
+    }
+
+    public function lote(AprovarEmLoteRequest $request): RedirectResponse
+    {
+        /** @var list<int> $ids */
+        $ids = $request->validated('ids');
+
+        $propostas = $this->consultaBase($request)
+            ->pendentes()
+            ->whereKey($ids)
+            ->with('filhos')
+            ->get();
+
+        $resultado = $this->aprovacao->aprovarEmLote($propostas, $request->user());
+
+        // Conflito nunca some em silencio: aprovar 48 de 50 e dizer "50
+        // aprovados" e perder duas fichas sem avisar ninguem. O motivo por
+        // tras de cada uma (CPF colidido, ficha-alvo indisponivel, foto que
+        // nao copiou — as tres causas que `FalhaAoAprovarProposta` cobre)
+        // vai em `conflitos`, entao o toast fica generico de proposito.
+        if ($resultado->conflitos !== []) {
+            return back()
+                ->with('toast', [
+                    'type' => 'warning',
+                    'message' => "{$resultado->aprovados} ficha(s) aprovada(s). "
+                        .count($resultado->conflitos).' ficaram na fila sem aprovar.',
+                ])
+                ->with('conflitos', $resultado->conflitos);
+        }
+
+        return back()->with('toast', [
+            'type' => 'success',
+            'message' => "{$resultado->aprovados} ficha(s) aprovada(s).",
+        ]);
+    }
+
+    /**
+     * Recorte por congregacao, igual ao do modulo de Membros.
+     *
+     * @return Builder<PreCadastro>
+     */
+    private function consultaBase(Request $request): Builder
+    {
+        $usuario = $request->user();
+        $consulta = PreCadastro::query();
+
+        if ($usuario !== null && ! $usuario->veTodasCongregacoes()) {
+            $consulta->where('congregacao_id', $usuario->congregacao_id);
+        }
+
+        return $consulta;
+    }
+
+    /**
+     * @param  array<string, string>  $filtros
+     * @return Builder<PreCadastro>
+     */
+    private function consulta(Request $request, array $filtros): Builder
+    {
+        return $this->consultaBase($request)
+            ->when($filtros['status'] !== '', fn (Builder $q) => $q->where('status', $filtros['status']))
+            ->when($filtros['origem'] !== '', fn (Builder $q) => $q->where('origem', $filtros['origem']))
+            ->when(
+                $filtros['congregacao_id'] !== '' && $request->user()?->veTodasCongregacoes(),
+                fn (Builder $q) => $q->where('congregacao_id', (int) $filtros['congregacao_id']),
+            )
+            ->when($filtros['busca'] !== '', function (Builder $consulta) use ($filtros): void {
+                $termo = '%'.$filtros['busca'].'%';
+                // O CPF e guardado so com digitos; buscar por "004.743.301-92"
+                // sem limpar a mascara nunca acharia nada.
+                $digitos = preg_replace('/\D/', '', $filtros['busca']) ?? '';
+
+                $consulta->where(function (Builder $q) use ($termo, $digitos): void {
+                    $q->where('nome', 'like', $termo)->orWhere('email', 'like', $termo);
+
+                    if ($digitos !== '') {
+                        $q->orWhere('cpf', 'like', "%{$digitos}%")
+                            ->orWhere('celular', 'like', "%{$digitos}%");
+                    }
+                });
+            });
+    }
+
+    /**
+     * Só o que mudou.
+     *
+     * Mostrar os 40 campos lado a lado obrigaria o revisor a caçar a diferenca
+     * com o olho — que e exatamente o trabalho que a tela deveria poupar.
+     *
+     * @return list<array{campo: string, rotulo: string, atual: string|null, proposto: string|null}>
+     */
+    private function comparativo(PreCadastro $proposta): array
+    {
+        $membro = $proposta->membro;
+
+        if ($membro === null) {
+            return [];
+        }
+
+        $linhas = [];
+
+        foreach (PreCadastro::camposDaProposta() as $campo) {
+            $proposto = $proposta->{$campo};
+
+            if ($proposto === null) {
+                continue;
+            }
+
+            $atual = $membro->{$campo};
+
+            if ($this->comoTexto($atual) === $this->comoTexto($proposto)) {
+                continue;
+            }
+
+            $linhas[] = [
+                'campo' => $campo,
+                'rotulo' => str_replace('_', ' ', $campo),
+                'atual' => $this->comoTexto($atual),
+                'proposto' => $this->comoTexto($proposto),
+            ];
+        }
+
+        return $linhas;
+    }
+
+    private function comoTexto(mixed $valor): ?string
+    {
+        return match (true) {
+            $valor === null => null,
+            $valor instanceof \BackedEnum => (string) $valor->value,
+            $valor instanceof \DateTimeInterface => $valor->format('Y-m-d'),
+            is_bool($valor) => $valor ? '1' : '0',
+            default => (string) $valor,
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paraTela(PreCadastro $proposta): array
+    {
+        $ficha = [];
+
+        foreach (PreCadastro::camposDaProposta() as $campo) {
+            $ficha[$campo] = $this->comoTexto($proposta->{$campo});
+        }
+
+        return [
+            ...$ficha,
+            'id' => $proposta->id,
+            'status' => $proposta->status->value,
+            'status_rotulo' => $proposta->status->rotulo(),
+            'status_tom' => $proposta->status->tom(),
+            'origem_rotulo' => $proposta->origem->rotulo(),
+            'origem_referencia' => $proposta->origem_referencia,
+            'congregacao_nome' => $proposta->congregacao?->nome,
+            'eh_atualizacao' => $proposta->ehAtualizacao(),
+            'membro_id' => $proposta->membro_id,
+            'membro_nome' => $proposta->membro?->nome,
+            'tem_foto' => $proposta->foto !== null,
+            'motivo_recusa' => $proposta->motivo_recusa,
+            'revisado_por' => $proposta->revisadoPor?->name,
+            'revisado_em' => $proposta->revisado_em?->format('d/m/Y H:i'),
+            'criado_em' => $proposta->created_at?->format('d/m/Y H:i'),
+            'filhos' => $proposta->filhos->map(fn ($filho): array => [
+                'nome' => $filho->nome,
+                'data_nascimento' => $filho->data_nascimento?->format('Y-m-d'),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * Mesmo motivo do `array<int, ...>` em `Membro::opcoesDeSelect()`: o
+     * PHPStan nao consegue garantir que `Collection::map()->all()` devolve
+     * chaves sequenciais a partir de zero, entao `list<...>` nao fecha aqui.
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function congregacoesParaSelect(Request $request): array
+    {
+        return Congregacao::query()
+            ->when(
+                ! ($request->user()?->veTodasCongregacoes() ?? false),
+                fn (Builder $q) => $q->whereKey($request->user()?->congregacao_id),
+            )
+            ->orderBy('nome')
+            ->get(['id', 'nome'])
+            ->map(fn (Congregacao $c): array => ['value' => (string) $c->id, 'label' => $c->nome])
+            ->all();
+    }
+
+    /**
+     * Anti-IDOR: id na URL nao autoriza nada por si.
+     */
+    private function garantirAcesso(Request $request, PreCadastro $proposta): void
+    {
+        $usuario = $request->user();
+
+        if ($usuario === null) {
+            throw new NotFoundHttpException;
+        }
+
+        if (! $usuario->veTodasCongregacoes() && $proposta->congregacao_id !== $usuario->congregacao_id) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
+     * Proposta ja resolvida nao volta a ser decidida.
+     *
+     * Acontece de verdade: duas pessoas com a fila aberta, uma aprova, a outra
+     * clica em seguida na tela desatualizada.
+     */
+    private function garantirPendente(PreCadastro $proposta): void
+    {
+        if ($proposta->status !== StatusPreCadastro::Pendente) {
+            throw new NotFoundHttpException;
+        }
+    }
+}

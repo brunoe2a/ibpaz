@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\PreCadastroController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
@@ -146,6 +147,32 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         Route::delete('{membro}', [MembroController::class, 'destroy'])
             ->middleware('permission:membros.deletar')
             ->name('destroy');
+    });
+
+    // ------------------------------------------------------------ Pre-cadastro
+    Route::prefix('pre-cadastros')->name('pre-cadastros.')->group(function (): void {
+        Route::get('/', [PreCadastroController::class, 'index'])
+            ->middleware('permission:pre-cadastros.visualizar')
+            ->name('index');
+
+        Route::get('{preCadastro}', [PreCadastroController::class, 'show'])
+            ->middleware('permission:pre-cadastros.visualizar')
+            ->name('show');
+
+        // `lote/aprovar` antes de `{preCadastro}/aprovar`: invertido, o
+        // Laravel casaria "lote" como se fosse o parametro {preCadastro} e a
+        // rota de lote nunca seria alcancada.
+        Route::post('lote/aprovar', [PreCadastroController::class, 'lote'])
+            ->middleware('permission:pre-cadastros.editar')
+            ->name('lote');
+
+        Route::post('{preCadastro}/aprovar', [PreCadastroController::class, 'aprovar'])
+            ->middleware('permission:pre-cadastros.editar')
+            ->name('aprovar');
+
+        Route::post('{preCadastro}/recusar', [PreCadastroController::class, 'recusar'])
+            ->middleware('permission:pre-cadastros.editar')
+            ->name('recusar');
     });
 
     // ----------------------------------------------------------------- Batismo

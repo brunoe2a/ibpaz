@@ -1,0 +1,318 @@
+<?php
+
+namespace Tests\Feature\PreCadastros;
+
+use App\Enums\OrigemPreCadastro;
+use App\Enums\StatusPreCadastro;
+use App\Models\Congregacao;
+use App\Models\Membro;
+use App\Models\PreCadastro;
+use App\Support\Permissoes;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Mockery;
+use Spatie\Activitylog\Models\Activity;
+use Tests\Concerns\CriaUsuariosComPapel;
+use Tests\TestCase;
+
+class FilaHttpTest extends TestCase
+{
+    use CriaUsuariosComPapel, RefreshDatabase;
+
+    public function test_visitante_e_mandado_para_o_login(): void
+    {
+        $this->get(route('pre-cadastros.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_lider_de_departamento_recebe_403(): void
+    {
+        $lider = $this->usuarioComPapel(Permissoes::PAPEL_LIDER_DEPARTAMENTO);
+
+        $this->actingAs($lider)->get(route('pre-cadastros.index'))->assertForbidden();
+    }
+
+    public function test_secretaria_ve_a_fila(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->create(['nome' => 'Laíze Santos']);
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.index'))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->component('PreCadastros/Index')
+                ->has('propostas.data', 1)
+                ->where('propostas.data.0.nome', 'Laíze Santos')
+                ->has('estatisticas')
+                ->has('opcoes.status')
+                ->has('opcoes.origens')
+            );
+    }
+
+    public function test_filtro_por_origem(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->daImportacao('ficha-1.xls#5')->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->create();
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.index', ['origem' => OrigemPreCadastro::Importacao->value]))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina->has('propostas.data', 1));
+    }
+
+    public function test_busca_por_cpf_ignora_a_mascara(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.index', ['busca' => '004.743.301-92']))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina->has('propostas.data', 1));
+    }
+
+    public function test_detalhe_de_proposta_de_atualizacao_traz_o_comparativo(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        // `data_nascimento` e `email` sao preenchidos com valores aleatorios
+        // tanto por PreCadastroFactory quanto por MembroFactory — sem fixa-
+        // los aqui, os dois nascem diferentes por acaso e o comparativo
+        // ganha diffs que nao tem nada a ver com o que o teste quer provar.
+        $membro = Membro::factory()->for($sede)->create([
+            'cpf' => '00474330192',
+            'nome' => 'Laíze Santos',
+            'celular' => '65999999999',
+            'data_nascimento' => '1990-05-10',
+            'email' => 'laize@example.com',
+        ]);
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membro->id,
+            'cpf' => '00474330192',
+            'nome' => 'Laíze Santos',
+            'celular' => '65988887777',
+            'data_nascimento' => '1990-05-10',
+            'email' => 'laize@example.com',
+        ]);
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.show', $proposta))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->component('PreCadastros/Show')
+                ->where('proposta.eh_atualizacao', true)
+                // So o que mudou entra no comparativo — nome igual fica de fora.
+                ->has('comparativo', 1)
+                ->where('comparativo.0.campo', 'celular')
+                ->where('comparativo.0.atual', '65999999999')
+                ->where('comparativo.0.proposto', '65988887777')
+            );
+    }
+
+    /**
+     * Correcao 2 (Task 9): `pre_cadastros` guarda CPF, endereco e foto de um
+     * formulario publico sem autenticacao. `show()` tem que logar o acesso no
+     * mesmo padrao de `MembroController::show()`, com log name `pre-cadastro`
+     * — e nao `membro`, que e outro assunto.
+     */
+    public function test_show_registra_log_de_visualizacao(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $proposta = PreCadastro::factory()->create();
+
+        $this->actingAs($secretaria)->get(route('pre-cadastros.show', $proposta))->assertOk();
+
+        $atividade = Activity::query()
+            ->where('log_name', 'pre-cadastro')
+            ->where('subject_type', PreCadastro::class)
+            ->where('subject_id', $proposta->id)
+            ->where('description', 'Ficha completa visualizada')
+            ->first();
+
+        $this->assertNotNull($atividade, 'Esperava um registro de atividade para a visualizacao da ficha.');
+        $this->assertSame($secretaria->id, $atividade->causer_id);
+    }
+
+    public function test_aprovar_cria_o_membro_e_avisa(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.aprovar', $proposta))
+            ->assertRedirect()
+            ->assertSessionHas('toast.type', 'success');
+
+        $this->assertSame(1, Membro::count());
+    }
+
+    public function test_aprovar_com_cpf_conflitante_volta_com_erro_e_nao_cria(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        Membro::factory()->for($sede)->create(['cpf' => '00474330192']);
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.aprovar', $proposta))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['cpf']);
+
+        $this->assertSame(1, Membro::count());
+        $this->assertSame(StatusPreCadastro::Pendente, $proposta->fresh()?->status);
+    }
+
+    /**
+     * Correcao 1 (Task 9): o service lanca tres excecoes, nao so
+     * `ConflitoDeCpf` — o controller captura a base `FalhaAoAprovarProposta`
+     * e este e o segundo dos tres caminhos que precisam ir para o HTTP, nao
+     * so o de CPF.
+     */
+    public function test_aprovar_com_ficha_alvo_indisponivel_volta_com_erro_e_nao_atualiza(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $membro = Membro::factory()->for($sede)->create(['cpf' => '00474330192']);
+        $membro->delete();
+
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membro->id,
+            'cpf' => '00474330192',
+        ]);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.aprovar', $proposta))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['aprovacao']);
+
+        $this->assertSame(StatusPreCadastro::Pendente, $proposta->fresh()?->status);
+    }
+
+    /**
+     * Correcao 1 (Task 9): terceiro caminho — falha ao copiar a foto para o
+     * disco de destino. Mesma tecnica de mock de `AprovacaoTest` (Task 8):
+     * forca `put()` a devolver false no disco de destino.
+     */
+    public function test_aprovar_com_falha_ao_mover_foto_volta_com_erro_e_nao_cria(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+
+        config(['filesystems.default' => 'local']);
+
+        $disco = Mockery::mock(Filesystem::class);
+        $disco->shouldReceive('exists')->once()->with('privado/foto.jpg')->andReturnTrue();
+        $disco->shouldReceive('get')->once()->with('privado/foto.jpg')->andReturn('conteudo-da-foto');
+        $disco->shouldReceive('put')->once()->andReturnFalse();
+        $disco->shouldNotReceive('delete');
+
+        Storage::shouldReceive('disk')->with('local')->andReturn($disco);
+
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'cpf' => '00474330192',
+            'foto' => 'privado/foto.jpg',
+        ]);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.aprovar', $proposta))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['aprovacao']);
+
+        $this->assertSame(0, Membro::count());
+        $this->assertSame(StatusPreCadastro::Pendente, $proposta->fresh()?->status);
+    }
+
+    public function test_recusar_exige_motivo(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $proposta = PreCadastro::factory()->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.recusar', $proposta), [])
+            ->assertSessionHasErrors(['motivo_recusa']);
+    }
+
+    public function test_aprovar_proposta_ja_resolvida_devolve_404(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $proposta = PreCadastro::factory()
+            ->comStatus(StatusPreCadastro::Aprovado)
+            ->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.aprovar', $proposta))
+            ->assertNotFound();
+    }
+
+    public function test_lote_aprova_os_selecionados(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $a = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+        $b = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '06361063909']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.lote'), ['ids' => [$a->id, $b->id]])
+            ->assertRedirect();
+
+        $this->assertSame(2, Membro::count());
+    }
+
+    public function test_lote_exige_pelo_menos_um_id(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.lote'), ['ids' => []])
+            ->assertSessionHasErrors(['ids']);
+    }
+
+    public function test_usuario_preso_a_uma_congregacao_nao_ve_a_fila_das_outras(): void
+    {
+        // Mesmo recorte do modulo de Membros: quem esta preso a uma
+        // congregacao nunca ve as demais, nem passando id na querystring.
+        $sede = Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+        // `veTodasCongregacoes()` (User.php:109) devolve true quando
+        // `congregacao_id` e null OU o papel e administrador/pastor. Uma
+        // secretaria presa a sede cai no ramo restrito.
+        $secretaria = $this->usuarioComPapel(
+            Permissoes::PAPEL_SECRETARIA,
+            ['congregacao_id' => $sede->id],
+        );
+
+        PreCadastro::factory()->for($filial, 'congregacao')->create();
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.index'))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina->has('propostas.data', 0));
+    }
+
+    /**
+     * Complementa o teste acima: o recorte na listagem nao basta sozinho — o
+     * id vem na URL e "autoriza-se" a si mesmo se `garantirAcesso()` nao
+     * checar de novo em `show()`/`aprovar()`/`recusar()`.
+     */
+    public function test_usuario_preso_a_uma_congregacao_nao_abre_proposta_de_outra_pelo_id(): void
+    {
+        $sede = Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+        $secretaria = $this->usuarioComPapel(
+            Permissoes::PAPEL_SECRETARIA,
+            ['congregacao_id' => $sede->id],
+        );
+
+        $propostaDeFora = PreCadastro::factory()->for($filial, 'congregacao')->create();
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.show', $propostaDeFora))
+            ->assertNotFound();
+    }
+}
