@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 /**
  * A ficha enviada pelo link publico.
  *
- * Espelha o `MembroRequest`, com quatro diferencas deliberadas:
+ * Espelha o `MembroRequest`, com cinco diferencas deliberadas:
  *
  * - **nao aceita `cpf`** — ele vem da sessao, nunca do formulario (ver
  *   `PreCadastroPublicoController::enviar`);
@@ -24,7 +24,10 @@ use Illuminate\Validation\Rule;
  *   nunca autodeclarado; um visitante identificado como membro que reenvia a
  *   ficha nao apaga o proprio cargo por isto ficar de fora, porque
  *   `AprovarPreCadastro::campos()` nao sobrescreve com valor nulo;
- * - **exige `consentimento`** — base legal do tratamento (LGPD).
+ * - **exige `consentimento`** — base legal do tratamento (LGPD);
+ * - **exige `data_nascimento`** (nullable no `MembroRequest`) — uma proposta
+ *   sem essa data nunca poderia ser reconfirmada por `identificar()`
+ *   (Task 12), que casa CPF **e** data de nascimento.
  *
  * `sexo` e opcional, como na ficha de membro desde a migration de 2026-08-20.
  */
@@ -63,7 +66,11 @@ class PreCadastroPublicoRequest extends FormRequest
             'nome' => ['required', 'string', 'max:255'],
             'sexo' => ['nullable', Rule::enum(Sexo::class)],
             'estado_civil' => ['nullable', Rule::enum(EstadoCivil::class)],
-            'data_nascimento' => ['nullable', 'date', 'before_or_equal:today'],
+            // Obrigatoria (ao contrario do `MembroRequest`): uma proposta
+            // gravada sem data de nascimento nunca poderia ser reconfirmada
+            // por `identificar()` (Task 12), que compara essa data — a pessoa
+            // ficaria permanentemente incapaz de se autoidentificar de novo.
+            'data_nascimento' => ['required', 'date', 'before_or_equal:today'],
             'natural_de' => ['nullable', 'string', 'max:255'],
             'nome_pai' => ['nullable', 'string', 'max:255'],
             'nome_mae' => ['nullable', 'string', 'max:255'],
