@@ -182,18 +182,119 @@ SweetAlert2. Dependência que ninguém usa é superfície de ataque de graça. R
 
 ## Uploads
 
-Foto de membro e anexo de chamado, os dois únicos pontos de upload:
+Foto de membro e anexo de chamado, os dois pontos de upload **autenticados**:
 
 - validados por `image` + `mimes:jpg,jpeg,png,webp` + tamanho (2 MB e 4 MB);
 - gravados com **nome aleatório** — o nome original nunca toca o disco;
 - sob o prefixo `ibpaz/`, no S3 em produção;
 - servidos como arquivo estático, nunca executados; a pasta não é `public/`.
 
+Um terceiro ponto — a foto do formulário público de pré-cadastro — recebe tratamento mais
+rígido por não ter autenticação nenhuma na frente: ver
+[Superfície pública](#superfície-pública) para a re-encodificação obrigatória e o teto de
+pixels.
+
 ## CSRF e sessão
 
 Middleware CSRF do Laravel ativo em todo o grupo `web` (o Inertia manda o token em cada
 requisição). Sessão em banco, rotacionada no login e invalidada no logout e na desativação da
 conta.
+
+---
+
+## Superfície pública
+
+`routes/publico.php` é o único arquivo de rotas do sistema que roda **sem `auth`** — o link de
+pré-cadastro (`/pre-cadastro`), aberto em agosto de 2026 como a primeira superfície pública de um
+sistema que nasceu fechado. Continua dentro do grupo `web` (sessão, CSRF, os cabeçalhos de
+`CabecalhosDeSeguranca`); o que falta é só o portão de login.
+
+### A resposta da identificação é indistinguível
+
+`identificar()` recebe CPF e data de nascimento e sempre termina no mesmo redirect, com o mesmo
+status e a mesma sessão gravada — o que muda é só o conteúdo dessa sessão, que pertence ao
+próprio visitante. Um CPF que **não existe** no sistema e um CPF que existe mas com a **data de
+nascimento errada** produzem exatamente o mesmo caminho: ficha em branco, sem nenhuma pista de
+qual dos dois casos aconteceu. As duas consultas (`Membro`, `PreCadastro` pendente) rodam
+**sempre**, incondicionalmente — se o caminho "CPF inexistente" pulasse a consulta em `Membro`,
+a diferença de tempo entre hidratar uma linha larga e não achar nada denunciaria o caso, mesmo
+com o mesmo status HTTP. Sem essa indistinguibilidade, o formulário público vazaria se um CPF
+qualquer pertence a alguém da igreja — informação que ninguém deveria conseguir extrair testando
+CPFs ao acaso.
+
+### Limitadores e por que os cabeçalhos somem
+
+Dois tetos, em `FortifyServiceProvider::configureRateLimiting()`:
+
+| Rota | Limite |
+|---|---|
+| `pre-cadastro.identificar` | 5/hora **por CPF** + 10/hora **por IP** |
+| `pre-cadastro.enviar` | 3/hora **por IP** |
+
+O teto de `identificar` é chaveado por CPF de propósito — é o que encarece adivinhar a data de
+nascimento de uma pessoa específica; o teto por IP cobre quem varre uma lista de CPFs em vez de
+insistir num só. Mas o `ThrottleRequests` do Laravel publica o contador restante do limite mais
+apertado em `X-RateLimit-Remaining`/`-Limit`/`-Reset` em **toda** resposta, inclusive nas que não
+bateram o teto — e um visitante anônimo que envie um CPF uma única vez e leia um `remaining`
+menor que o teto aprenderia que **outra pessoa** usou aquele CPF recentemente. É um canal lateral
+entre visitantes anônimos, no único endpoint cujo propósito inteiro é não vazar nada sobre quem é
+membro. O middleware `EsconderCabecalhosDeLimite` remove os três cabeçalhos `X-RateLimit-*` da
+resposta de `identificar`, sem mexer no chaveamento (que está certo). `Retry-After` continua
+passando — é cabeçalho HTTP padrão, e o próprio cliente precisa dele para saber quando tentar de
+novo.
+
+### Foto: re-encodificação obrigatória e teto de pixels
+
+A foto do formulário público é a **única porta de upload sem autenticação** do sistema, tratada
+como hostil por definição. Três camadas: validação do Form Request (barreira barata, filtra o
+engano honesto), conferência do conteúdo real com `getimagesize()` (ignora o que o cliente
+declarou), e **re-encodificação obrigatória** — o arquivo é decodificado em pixels e um JPEG
+**novo** é escrito a partir deles, sempre em `App\Services\FotoDePreCadastro`. PHP disfarçado de
+JPEG, payload colado no fim, EXIF com script, chunk malformado: nada disso sobrevive a um
+decode/encode, porque o que vai para o disco foi gerado por este servidor, não recebido dele.
+
+Antes de decodificar, um teto de **25 megapixels** (`PIXELS_MAXIMOS`) rejeita a imagem pelas
+dimensões declaradas no cabeçalho — sem isso, `imagecreatefromstring()` aloca memória
+proporcional a largura × altura só para montar o buffer de decode, antes de qualquer redução
+entrar em ação. Com o `memory_limit` de 256 MB do container, uma foto de 48 megapixels (o modo
+de captura opcional de celulares recentes) chegaria perto do teto de memória — não é só
+superfície de ataque, é defeito funcional com câmera de hoje, porque o estouro é uma fatal
+**incapturável**: o visitante perde a ficha inteira que preencheu, sem mensagem nenhuma. O disco
+final é sempre o privado (fora de `public/`, sem link simbólico); a entrega para quem aprova é
+por rota autenticada e assinada, servida como anexo (não inline).
+
+### Consentimento (LGPD)
+
+Toda proposta enviada pelo link público grava `consentimento_em` (timestamp) e
+`consentimento_ip` — a base legal do tratamento fica registrada na própria linha, e o Form
+Request exige o campo (`accepted`) antes de aceitar qualquer outro dado da ficha.
+
+### Riscos residuais aceitos
+
+Decididos durante a revisão da feature, documentados aqui para não serem redescobertos como
+surpresa:
+
+- **O limitador por CPF é chaveado globalmente, não por sessão.** Duas consequências: a
+  primeira submissão de alguém pode ser recusada porque outra pessoa já esgotou as cinco
+  tentativas naquele CPF, e cinco requisições travam um membro específico fora do link público
+  por uma hora. A chavagem global é deliberada — é o que torna cara a adivinhação distribuída de
+  data de nascimento; o custo é esse falso positivo raro.
+- **Um chamador não confirmado ainda pode criar uma proposta pendente para um CPF sem
+  nenhuma.** Ele não consegue chegar a uma ficha de membro viva — a proposta fica pendente,
+  esperando aprovação humana, que vê o diff antes de qualquer coisa acontecer.
+- **Linhas em quarentena não são deduplicadas.** O único registro importado sem data de
+  nascimento (que por isso nunca consegue se autoidentificar) acumula uma linha de quarentena a
+  cada nova tentativa de envio.
+- **A congregação de uma linha em quarentena é escolhida por quem enviou**, não herdada da
+  proposta pendente que ela colidiu com. Uma secretaria com escopo de uma única congregação pode
+  ver só uma das duas linhas que o fluxo pede para ela comparar, se a outra estiver marcada para
+  uma congregação diferente.
+- **O teto de 25 megapixels rejeita o modo de captura opcional de 48 MP** de celulares recentes
+  — trade-off aceito contra o estouro de memória descrito acima, com limite de 256 MB.
+- **`config/activitylog.php` define `clean_after_days = 365`, mas nenhum `activitylog:clean` é
+  agendado em lugar nenhum do projeto** — o log de atividade cresce sem limite. Isto é
+  pré-existente e afeta todo model que loga (`Membro`, `CandidatoBatismo` etc.), não só esta
+  feature; registrado aqui como lacuna conhecida, não corrigido neste branch.
 
 ---
 

@@ -1,6 +1,6 @@
 # Módulos e regras de negócio
 
-Onze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
+Doze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
 congregação.
 
 ---
@@ -41,6 +41,50 @@ Regras:
    lidas das próprias tabelas pelo vínculo, sem cópia de dado.
 
 Saídas: ficha individual em PDF, listagem filtrada em Excel.
+
+---
+
+## Pré-cadastros
+
+Fila de **propostas de ficha** esperando aprovação — a única forma de dado entrar em
+`membros` sem uma secretaria digitando direto na tela de cadastro. Uma linha aqui é uma
+proposta, não uma ficha: enquanto ela não é aprovada, a ficha viva (se existir) nunca é tocada,
+o que é o que permite a tela de revisão mostrar valor atual e valor proposto lado a lado.
+
+**As duas origens:**
+
+1. **Importação** — o comando `php artisan ibpaz:importar-fichas` lê as planilhas do sistema
+   antigo e entra 740 propostas de uma vez, todas com `membro_id` nulo (ficha nova).
+2. **Link público** — o formulário público em `/pre-cadastro` (ver
+   [Segurança — Superfície pública](seguranca.md#superfície-pública)). Quem se identifica com
+   CPF e data de nascimento batendo com uma ficha existente propõe uma **atualização**
+   (`membro_id` preenchido); quem não bate propõe uma ficha nova.
+
+**Aprovar** (`AprovarPreCadastro::aprovar()`) roda numa única transação: cria o `Membro` (ou
+atualiza o que já existe), copia a foto do disco privado para `membros/`, sincroniza os filhos
+e marca a proposta como aprovada. Três coisas podem impedir a aprovação — CPF que já pertence a
+outro membro, ficha-alvo apagada entre o envio e a revisão, ou falha ao mover o arquivo da foto
+— e as três compartilham a base `App\Exceptions\FalhaAoAprovarProposta`, para que uma quarta
+causa futura entre no tratamento de graça. Campo nulo na proposta **não apaga** o que a ficha já
+tem: quem atualiza só o endereço pelo link público não está pedindo para apagar a profissão.
+
+**Recusar** só marca a proposta como resolvida (status, motivo, quem e quando) — nunca toca em
+`Membro`. Proposta pendente **e** proposta em quarentena podem ser recusadas; só a pendente pode
+ser aprovada.
+
+**Aprovação em lote** roda o mesmo `aprovar()` proposta a proposta: uma que colide não derruba
+as seguintes, entra na lista de conflitos que a tela mostra depois — nunca "aprovamos 50" quando
+só 48 entraram.
+
+**Quarentena.** Quando alguém envia a ficha pública sem confirmar a própria identidade (CPF sem
+a data de nascimento batendo) e esse CPF já tem uma proposta pendente, a ficha nova não pode
+sobrescrever a pendente — mas também não pode simplesmente desaparecer, porque isso apagaria em
+silêncio o envio de um visitante honesto que só errou a data. Ela entra como uma segunda linha,
+com status **Em quarentena**, fora da fila padrão (que abre filtrada em "Pendente") e fora do
+índice único que protege o CPF — por isso as `estatísticas` da fila contam quarentena à parte, e
+o filtro de status a lista quando escolhido. Só pode ser **recusada**: aprovar cunharia um
+segundo `Membro` para um CPF cuja proposta pendente segue aberta. A secretaria compara as duas e
+recusa a que não é a de verdade.
 
 ---
 

@@ -5,12 +5,13 @@
 Uma permissão por módulo e ação, no formato `{modulo}.{acao}`. O catálogo vive em
 `app/Support/Permissoes.php` — módulo novo entra ali e o seeder cria as quatro permissões.
 
-**Módulos (11):** `usuarios`, `congregacoes`, `membros`, `batismo`, `transferencias`,
-`departamentos`, `manutencao`, `cozinha`, `calendario`, `eventos`, `relatorios`.
+**Módulos (12):** `usuarios`, `congregacoes`, `membros`, `pre-cadastros`, `batismo`,
+`transferencias`, `departamentos`, `manutencao`, `cozinha`, `calendario`, `eventos`,
+`relatorios`.
 
 **Ações (4):** `visualizar`, `cadastrar`, `editar`, `deletar`.
 
-São 44 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
+São 48 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 
 ## Os papéis
 
@@ -18,8 +19,14 @@ São 44 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 |---|---|
 | **Administrador** | tudo |
 | **Pastor** | tudo, menos apagar usuários — quem some com conta é o administrador |
-| **Secretaria** | CRUD completo em membros, batismo, transferências, calendário e eventos; **leitura** no resto |
+| **Secretaria** | CRUD completo em membros, **pré-cadastros**, batismo, transferências, calendário e eventos; **leitura** no resto |
 | **Líder de departamento** | ler membros, ler e editar departamentos, ler relatórios |
+
+`pre-cadastros` entra no CRUD completo da secretaria porque aprovar ficha nova é,
+literalmente, o trabalho dela — o administrador aprova também, por herdar tudo. **O líder de
+departamento não recebe nem `pre-cadastros.visualizar`**: ao contrário dos outros módulos, onde
+ele tem ao menos leitura, a fila fica de fora por completo — é fila de dado pessoal ainda não
+confirmado, não uma listagem operacional do departamento.
 
 Papel é atribuído ao usuário; o **recorte de congregação** é separado disso e vem do campo
 `congregacao_id` do usuário. Usuário sem congregação vê a igreja inteira.
@@ -51,13 +58,34 @@ Middlewares que valem para o sistema todo:
 
 ## As rotas
 
-115 rotas nomeadas. `php artisan route:list --except-vendor` mostra a lista viva; o resumo por
+127 rotas nomeadas. `php artisan route:list --except-vendor` mostra a lista viva; o resumo por
 módulo:
 
 ### Membros
 `membros.index` · `membros.create` · `membros.store` · `membros.show` · `membros.edit` ·
 `membros.update` · `membros.destroy` · `membros.status` · `membros.ficha` (PDF) ·
 `membros.exportar` (Excel)
+
+### Pré-cadastros
+
+Seis rotas internas, todas atrás do grupo padrão (`auth`, `verified`, `usuario.ativo`,
+`throttle:escrita`) mais a permissão do módulo:
+
+| Rota | Middleware |
+|---|---|
+| `pre-cadastros.index` | `permission:pre-cadastros.visualizar` |
+| `pre-cadastros.foto` | `permission:pre-cadastros.visualizar` |
+| `pre-cadastros.show` | `permission:pre-cadastros.visualizar` |
+| `pre-cadastros.lote` | `permission:pre-cadastros.editar` |
+| `pre-cadastros.aprovar` | `permission:pre-cadastros.editar` |
+| `pre-cadastros.recusar` | `permission:pre-cadastros.editar` |
+
+`pre-cadastros.foto` fica registrada antes de `pre-cadastros.show` por leitura, não por
+necessidade — as duas URIs têm número de segmentos diferentes
+(`/pre-cadastros/{id}` vs. `/pre-cadastros/{id}/foto`), então o padrão do parâmetro de rota do
+Laravel (que exclui `/`) já as distingue em qualquer ordem. Já `pre-cadastros.lote` **precisa**
+vir antes de `pre-cadastros.aprovar`: invertida, o Laravel casaria `lote` como se fosse o
+`{preCadastro}` da rota de aprovar, e a rota de lote nunca seria alcançada.
 
 ### Batismo
 `batismo.index` · `batismo.create` · `batismo.store` · `batismo.edit` · `batismo.update` ·
@@ -105,6 +133,26 @@ módulo:
 
 ### Dashboard
 `dashboard` (aceita `?congregacao_id=` para quem vê todas)
+
+## Rotas públicas
+
+`routes/publico.php` é o **único arquivo de rotas do sistema que roda sem `auth`** — tudo nele é
+alcançável por qualquer pessoa na internet. Continua dentro do grupo `web` (sessão, CSRF,
+`CabecalhosDeSeguranca`), porque o arquivo é incluído por `web.php`; o que falta é só o portão de
+login. Cinco rotas, todas do link público de pré-cadastro:
+
+| Rota | Método | Limitador |
+|---|---|---|
+| `pre-cadastro.inicio` | GET | — |
+| `pre-cadastro.identificar` | POST | `pre-cadastro-identificacao`: 5/hora por CPF **e** 10/hora por IP |
+| `pre-cadastro.ficha` | GET | — |
+| `pre-cadastro.enviar` | POST | `pre-cadastro-envio`: 3/hora por IP |
+| `pre-cadastro.recibo` | GET | — |
+
+Os limitadores estão em `FortifyServiceProvider::configureRateLimiting()`. Detalhe de segurança
+— por que o teto de `identificar` é chaveado por CPF, por que os cabeçalhos `X-RateLimit-*` são
+escondidos nessa rota, e os riscos residuais aceitos — está em
+[Segurança — Superfície pública](seguranca.md#superfície-pública).
 
 ## No frontend
 
