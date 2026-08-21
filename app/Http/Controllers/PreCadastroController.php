@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CargoEclesiastico;
+use App\Enums\Escolaridade;
+use App\Enums\EstadoCivil;
 use App\Enums\OrigemPreCadastro;
 use App\Enums\Sexo;
 use App\Enums\StatusPreCadastro;
@@ -98,7 +101,19 @@ class PreCadastroController extends Controller
         return inertia('PreCadastros/Show', [
             'proposta' => $this->paraTela($preCadastro),
             'comparativo' => $this->comparativo($preCadastro),
-            'opcoes' => ['sexos' => Sexo::paraSelect()],
+            'opcoes' => [
+                'sexos' => Sexo::paraSelect(),
+                // Os quatro campos que a tela precisa traduzir de valor
+                // salvo para rótulo: `estado_civil`, `escolaridade` e
+                // `conjuge_escolaridade` (mesma lista de `escolaridades`) e
+                // `cargo`. É exatamente aqui que o revisor decide — mostrar
+                // o backing value (`diacono`, `1grau`) em vez do rótulo
+                // (`Diácono`, `1º Grau`) atrapalha a decisão, não só o
+                // visual.
+                'estados_civis' => EstadoCivil::paraSelect(),
+                'escolaridades' => Escolaridade::paraSelect(),
+                'cargos' => CargoEclesiastico::paraSelect(),
+            ],
         ]);
     }
 

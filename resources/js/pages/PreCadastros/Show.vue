@@ -46,7 +46,12 @@ const props = defineProps<{
         filhos: Array<{ nome: string; data_nascimento: string | null }>;
     };
     comparativo: LinhaComparativo[];
-    opcoes: { sexos: Array<{ value: string; label: string }> };
+    opcoes: {
+        sexos: Array<{ value: string; label: string }>;
+        estados_civis: Array<{ value: string; label: string }>;
+        escolaridades: Array<{ value: string; label: string }>;
+        cargos: Array<{ value: string; label: string }>;
+    };
 }>();
 
 defineOptions({
@@ -96,15 +101,26 @@ const errosGerais = computed(() => {
  * `campo` / formatar `atual`/`proposto` que o comparativo já manda prontos
  * (datas em `Y-m-d`, telefone e CEP só com dígitos, booleano como '1'/'0').
  */
+type FormatoDeCampo =
+    | 'cpf'
+    | 'telefone'
+    | 'cep'
+    | 'data'
+    | 'booleano'
+    | 'sexo'
+    | 'estado_civil'
+    | 'escolaridade'
+    | 'cargo';
+
 const CAMPOS: Array<{
     campo: string;
     rotulo: string;
-    formato?: 'cpf' | 'telefone' | 'cep' | 'data' | 'booleano' | 'sexo';
+    formato?: FormatoDeCampo;
 }> = [
     { campo: 'nome', rotulo: 'Nome' },
     { campo: 'cpf', rotulo: 'CPF', formato: 'cpf' },
     { campo: 'sexo', rotulo: 'Sexo', formato: 'sexo' },
-    { campo: 'estado_civil', rotulo: 'Estado civil' },
+    { campo: 'estado_civil', rotulo: 'Estado civil', formato: 'estado_civil' },
     { campo: 'data_nascimento', rotulo: 'Nascimento', formato: 'data' },
     { campo: 'natural_de', rotulo: 'Natural de' },
     { campo: 'nome_pai', rotulo: 'Nome do pai' },
@@ -129,9 +145,9 @@ const CAMPOS: Array<{
         formato: 'telefone',
     },
     { campo: 'endereco_empresa', rotulo: 'Endereço da empresa' },
-    { campo: 'escolaridade', rotulo: 'Escolaridade' },
+    { campo: 'escolaridade', rotulo: 'Escolaridade', formato: 'escolaridade' },
     { campo: 'curso_formacao', rotulo: 'Curso de formação' },
-    { campo: 'cargo', rotulo: 'Cargo' },
+    { campo: 'cargo', rotulo: 'Cargo', formato: 'cargo' },
     { campo: 'batismo_data', rotulo: 'Data do batismo', formato: 'data' },
     { campo: 'batismo_igreja', rotulo: 'Igreja onde foi batizado' },
     { campo: 'batismo_cidade', rotulo: 'Cidade do batismo' },
@@ -140,7 +156,12 @@ const CAMPOS: Array<{
     { campo: 'igreja_anterior_cidade', rotulo: 'Cidade anterior' },
     { campo: 'igreja_anterior_estado', rotulo: 'UF anterior' },
     { campo: 'conjuge_nome', rotulo: 'Cônjuge' },
-    { campo: 'conjuge_escolaridade', rotulo: 'Escolaridade do cônjuge' },
+    {
+        campo: 'conjuge_escolaridade',
+        rotulo: 'Escolaridade do cônjuge',
+        // Mesma lista de opções de `escolaridade` — é o mesmo enum.
+        formato: 'escolaridade',
+    },
     { campo: 'conjuge_profissao', rotulo: 'Profissão do cônjuge' },
     { campo: 'conjuge_religiao', rotulo: 'Religião do cônjuge' },
     { campo: 'data_casamento', rotulo: 'Casamento', formato: 'data' },
@@ -164,15 +185,32 @@ for (const item of CAMPOS) {
     formatoPorCampo[item.campo] = item.formato;
 }
 
-const sexoLabels = computed<Record<string, string>>(() => {
+function paraMapaDeRotulos(
+    opcoes: Array<{ value: string; label: string }>,
+): Record<string, string> {
     const mapa: Record<string, string> = {};
 
-    for (const opcao of props.opcoes.sexos) {
+    for (const opcao of opcoes) {
         mapa[opcao.value] = opcao.label;
     }
 
     return mapa;
-});
+}
+
+/**
+ * Um mapa `valor salvo -> rótulo` por enum, construído a partir das listas
+ * que `PreCadastroController::show()` manda em `opcoes`. É esta tela que
+ * decide se uma proposta vira ficha — mostrar o backing value do enum
+ * (`diacono`, `1grau`, `casado`) em vez do rótulo (`Diácono`, `1º Grau`,
+ * `Casado(a)`) atrapalha justamente a decisão que a tela existe para apoiar.
+ * `conjuge_escolaridade` usa o mesmo mapa de `escolaridade` — é o mesmo enum.
+ */
+const mapasDeOpcoes = computed<Record<string, Record<string, string>>>(() => ({
+    sexo: paraMapaDeRotulos(props.opcoes.sexos),
+    estado_civil: paraMapaDeRotulos(props.opcoes.estados_civis),
+    escolaridade: paraMapaDeRotulos(props.opcoes.escolaridades),
+    cargo: paraMapaDeRotulos(props.opcoes.cargos),
+}));
 
 function formatar(valor: unknown, formato?: string): string {
     const texto = valor === null || valor === undefined ? '' : String(valor);
@@ -193,7 +231,10 @@ function formatar(valor: unknown, formato?: string): string {
         case 'booleano':
             return texto === '1' ? 'Sim' : 'Não';
         case 'sexo':
-            return sexoLabels.value[texto] ?? texto;
+        case 'estado_civil':
+        case 'escolaridade':
+        case 'cargo':
+            return mapasDeOpcoes.value[formato]?.[texto] ?? texto;
         default:
             return texto;
     }
