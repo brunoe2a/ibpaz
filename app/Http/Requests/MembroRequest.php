@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 /**
  * Ficha de membro — cadastro e edicao.
  *
- * **Minimizacao LGPD:** so `nome`, `sexo` e `congregacao_id` sao obrigatorios.
+ * **Minimizacao LGPD:** so `nome` e `congregacao_id` sao obrigatorios.
  * A ficha e longa e pode ser completada aos poucos; ninguem e obrigado a
  * declarar religiao do conjuge ou filiacao para ser cadastrado.
  */
@@ -55,7 +55,7 @@ class MembroRequest extends FormRequest
                 Rule::unique('membros', 'cpf')->ignore($this->membroEmEdicao()?->getKey()),
             ],
             'cargo' => ['nullable', Rule::enum(CargoEclesiastico::class)],
-            'sexo' => ['required', Rule::enum(Sexo::class)],
+            'sexo' => ['nullable', Rule::enum(Sexo::class)],
             'estado_civil' => ['nullable', Rule::enum(EstadoCivil::class)],
             'data_nascimento' => ['nullable', 'date', 'before_or_equal:today'],
             'natural_de' => ['nullable', 'string', 'max:255'],

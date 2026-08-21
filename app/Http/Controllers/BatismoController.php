@@ -158,7 +158,7 @@ class BatismoController extends Controller
             'membro_id' => $membro->id,
             'congregacao_id' => $membro->congregacao_id,
             'status' => StatusCandidato::Inscrito->value,
-            'sexo' => $membro->sexo->value,
+            'sexo' => $membro->sexo?->value,
             'estado_civil' => $membro->estado_civil?->value,
             'escolaridade' => $membro->escolaridade?->value,
             'conjuge_escolaridade' => $membro->conjuge_escolaridade?->value,

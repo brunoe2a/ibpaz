@@ -32,7 +32,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property CarbonInterface|null $data_recebimento
  * @property string $nome
  * @property string|null $cpf
- * @property Sexo $sexo
+ * @property Sexo|null $sexo
  * @property EstadoCivil|null $estado_civil
  * @property CarbonInterface|null $data_nascimento
  * @property string|null $natural_de

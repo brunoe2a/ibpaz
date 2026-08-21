@@ -192,7 +192,7 @@ function salvar(): void {
         <PageHero
             :title="editando ? 'Editar ficha de ' : 'Nova ficha de '"
             title-accent="membro"
-            description="A ficha reproduz o formulário impresso da IBPaz. Só nome, sexo e congregação são obrigatórios — o resto pode ser completado com o tempo."
+            description="A ficha reproduz o formulário impresso da IBPaz. Só nome e congregação são obrigatórios — o resto pode ser completado com o tempo."
         >
             <template #actions>
                 <Link
@@ -298,7 +298,10 @@ function salvar(): void {
                     </div>
                 </SecaoFicha>
 
-                <FichaDadosPessoais :opcoes="opcoes" />
+                <FichaDadosPessoais
+                    :opcoes="opcoes"
+                    descricao="Só o nome é obrigatório — o restante pode ser completado depois."
+                />
 
                 <FichaDadosProfissionais :opcoes="opcoes" />
 

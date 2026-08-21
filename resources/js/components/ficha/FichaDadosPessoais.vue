@@ -14,8 +14,16 @@ import { MASCARA_CEP, MASCARA_TELEFONE } from '@/types/ficha';
  *
  * A ficha vem do contexto (ver `useFichaCompartilhada`), não por prop: os
  * blocos escrevem no formulário da página, e isso precisa estar declarado.
+ *
+ * `descricao` é opcional porque as duas fichas divergem sobre `sexo`: na
+ * ficha de membro o campo é opcional (dado que a importação não traz), na
+ * ficha de batismo continua obrigatório (a pessoa está presente). O padrão
+ * mantém a frase correta para o batismo; `Membros/Form.vue` passa a sua.
  */
-defineProps<{ opcoes: OpcoesDaFicha }>();
+const props = withDefaults(
+    defineProps<{ opcoes: OpcoesDaFicha; descricao?: string }>(),
+    { descricao: 'Só nome e sexo são obrigatórios — o restante pode ser completado depois.' },
+);
 
 const form = usarFicha<BlocoDadosPessoais>();
 
@@ -27,7 +35,7 @@ const errors = computed(() => form.errors);
     <SecaoFicha
         id="dados-pessoais"
         titulo="Dados pessoais"
-        descricao="Só nome e sexo são obrigatórios — o restante pode ser completado depois."
+        :descricao="props.descricao"
         :icone="UserRound"
     >
         <div class="grid gap-4 sm:grid-cols-6">
