@@ -69,11 +69,18 @@ class FilaHttpTest extends TestCase
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
         $sede = Congregacao::factory()->sede()->create();
         PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+        // Uma segunda proposta com CPF diferente: sem ela, `has('propostas.data', 1)`
+        // passaria mesmo que o filtro `busca` fosse ignorado por completo — o
+        // teste provaria "nao quebra nada", nao "discrimina".
+        PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '06361063909']);
 
         $this->actingAs($secretaria)
             ->get(route('pre-cadastros.index', ['busca' => '004.743.301-92']))
             ->assertOk()
-            ->assertInertia(fn ($pagina) => $pagina->has('propostas.data', 1));
+            ->assertInertia(fn ($pagina) => $pagina
+                ->has('propostas.data', 1)
+                ->where('propostas.data.0.cpf', '00474330192')
+            );
     }
 
     public function test_detalhe_de_proposta_de_atualizacao_traz_o_comparativo(): void
@@ -313,6 +320,87 @@ class FilaHttpTest extends TestCase
 
         $this->actingAs($secretaria)
             ->get(route('pre-cadastros.show', $propostaDeFora))
-            ->assertNotFound();
+            ->assertForbidden();
+    }
+
+    /**
+     * Correcao da revisao (Task 9): `garantirAcesso()` responde 403, igual
+     * a `MembroController::garantirAcesso()` para a mesma checagem numa
+     * ficha mais sensivel — nao faz sentido a dupla responder 404 aqui e
+     * 403 la para a mesma pergunta de acesso.
+     */
+    public function test_lote_nao_aprova_proposta_de_outra_congregacao_mesmo_enviando_o_id(): void
+    {
+        $sede = Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+        $secretaria = $this->usuarioComPapel(
+            Permissoes::PAPEL_SECRETARIA,
+            ['congregacao_id' => $sede->id],
+        );
+
+        $propostaDeFora = PreCadastro::factory()->for($filial, 'congregacao')->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.lote'), ['ids' => [$propostaDeFora->id]])
+            ->assertRedirect();
+
+        // `lote()` filtra pelo recorte de congregacao antes de chegar no
+        // service — um id de fora nunca vira Membro, mesmo passando pela
+        // validacao do FormRequest (que so garante que o id existe na
+        // tabela, sem saber de quem e a congregacao).
+        $this->assertSame(0, Membro::count());
+    }
+
+    /**
+     * Correcao da revisao (Task 9): sem isto, ids que o recorte filtra
+     * (outra congregacao, ou ja resolvidos entre o clique e o envio) somem
+     * do total sem aviso — o mesmo "48 de 50 silenciosos" que o comentario
+     * de `lote()` promete evitar para conflitos de aprovacao, mas nao
+     * cobria para ids que nem chegam a ser tentados.
+     */
+    public function test_lote_avisa_quando_algum_id_fica_fora_do_recorte(): void
+    {
+        $sede = Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+        $secretaria = $this->usuarioComPapel(
+            Permissoes::PAPEL_SECRETARIA,
+            ['congregacao_id' => $sede->id],
+        );
+
+        $daCasa = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+        $deFora = PreCadastro::factory()->for($filial, 'congregacao')->create(['cpf' => '06361063909']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.lote'), ['ids' => [$daCasa->id, $deFora->id]])
+            ->assertRedirect()
+            ->assertSessionHas('toast.type', 'warning');
+
+        $this->assertSame(1, Membro::count());
+
+        $mensagem = (string) session('toast.message');
+        $this->assertStringContainsString('1 ficha(s) aprovada(s).', $mensagem);
+        $this->assertStringContainsString('1 ficha(s) fora do alcance', $mensagem);
+    }
+
+    /**
+     * Correcao da revisao (Task 9): sem escapar `%`/`_`, um `_` na busca
+     * vira curinga de "qualquer caractere" no LIKE — "Ana_Paula" acharia
+     * "AnaXPaula" tambem. Nao e injecao (os bindings continuam
+     * parametrizados), mas destroi a precisao da busca.
+     */
+    public function test_busca_escapa_curingas_do_like(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->create(['nome' => 'Ana_Paula']);
+        PreCadastro::factory()->for($sede, 'congregacao')->create(['nome' => 'AnaXPaula']);
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.index', ['busca' => 'Ana_Paula']))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->has('propostas.data', 1)
+                ->where('propostas.data.0.nome', 'Ana_Paula')
+            );
     }
 }

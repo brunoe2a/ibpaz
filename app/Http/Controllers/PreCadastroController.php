@@ -40,6 +40,12 @@ class PreCadastroController extends Controller
             ->through(fn (PreCadastro $proposta): array => [
                 'id' => $proposta->id,
                 'nome' => $proposta->nome,
+                // Ao contrario de `MembroController::index()` (que omite o
+                // CPF da listagem por padrao de exposicao de dado), aqui o
+                // CPF completo e o motivo da tela existir: e o que a
+                // secretaria compara pra achar duplicata antes de aprovar.
+                // A rota ja e permission-gated (`pre-cadastros.visualizar`)
+                // e recortada por congregacao, como o resto do modulo.
                 'cpf' => $proposta->cpf,
                 'celular' => $proposta->celular,
                 'email' => $proposta->email,
@@ -147,19 +153,32 @@ class PreCadastroController extends Controller
             ->with('filhos')
             ->get();
 
+        // `AprovarEmLoteRequest` so garante que os ids existem em
+        // `pre_cadastros` (validacao global) — nao que estejam na
+        // congregacao do usuario nem que ainda estejam pendentes. Quem cai
+        // fora aqui nunca chega ao service, entao nunca vira "conflito": sem
+        // contar a diferenca, "48 de 50" soa como se so 48 tivessem sido
+        // selecionados, escondendo os dois que o recorte barrou.
+        $foraDoRecorte = count($ids) - $propostas->count();
+
         $resultado = $this->aprovacao->aprovarEmLote($propostas, $request->user());
 
-        // Conflito nunca some em silencio: aprovar 48 de 50 e dizer "50
-        // aprovados" e perder duas fichas sem avisar ninguem. O motivo por
-        // tras de cada uma (CPF colidido, ficha-alvo indisponivel, foto que
-        // nao copiou — as tres causas que `FalhaAoAprovarProposta` cobre)
-        // vai em `conflitos`, entao o toast fica generico de proposito.
-        if ($resultado->conflitos !== []) {
+        // Nada some em silencio: aprovar 48 de 50 e dizer "50 aprovados" e
+        // perder fichas sem avisar ninguem. O motivo por tras de cada
+        // conflito (CPF colidido, ficha-alvo indisponivel, foto que nao
+        // copiou — as tres causas que `FalhaAoAprovarProposta` cobre) vai em
+        // `conflitos`; ids fora do recorte nao tem uma proposta pra apontar,
+        // entao só entram na contagem do aviso.
+        $avisos = array_filter([
+            $resultado->conflitos !== [] ? count($resultado->conflitos).' ficaram na fila sem aprovar.' : null,
+            $foraDoRecorte > 0 ? "{$foraDoRecorte} ficha(s) fora do alcance (outra congregação ou já resolvida)." : null,
+        ]);
+
+        if ($avisos !== []) {
             return back()
                 ->with('toast', [
                     'type' => 'warning',
-                    'message' => "{$resultado->aprovados} ficha(s) aprovada(s). "
-                        .count($resultado->conflitos).' ficaram na fila sem aprovar.',
+                    'message' => "{$resultado->aprovados} ficha(s) aprovada(s). ".implode(' ', $avisos),
                 ])
                 ->with('conflitos', $resultado->conflitos);
         }
@@ -201,13 +220,21 @@ class PreCadastroController extends Controller
                 fn (Builder $q) => $q->where('congregacao_id', (int) $filtros['congregacao_id']),
             )
             ->when($filtros['busca'] !== '', function (Builder $consulta) use ($filtros): void {
-                $termo = '%'.$filtros['busca'].'%';
+                // Escapa `%`/`_` digitados na busca antes de virarem curinga
+                // de LIKE — sem isto um `_` bate com qualquer caractere numa
+                // posicao, e "Ana_Paula" tambem acharia "AnaXPaula". O
+                // caractere de escape e `!`, nao `\`: MySQL assume `\` como
+                // escape padrao do LIKE, mas o SQLite (usado nos testes) nao
+                // — sem uma clausula `ESCAPE` explicita e igual nos dois
+                // bancos, a busca fica quebrada num deles.
+                $termo = '%'.$this->escaparCuringasLike($filtros['busca']).'%';
                 // O CPF e guardado so com digitos; buscar por "004.743.301-92"
                 // sem limpar a mascara nunca acharia nada.
                 $digitos = preg_replace('/\D/', '', $filtros['busca']) ?? '';
 
                 $consulta->where(function (Builder $q) use ($termo, $digitos): void {
-                    $q->where('nome', 'like', $termo)->orWhere('email', 'like', $termo);
+                    $q->whereRaw('nome LIKE ? ESCAPE \'!\'', [$termo])
+                        ->orWhereRaw('email LIKE ? ESCAPE \'!\'', [$termo]);
 
                     if ($digitos !== '') {
                         $q->orWhere('cpf', 'like', "%{$digitos}%")
@@ -215,6 +242,23 @@ class PreCadastroController extends Controller
                     }
                 });
             });
+    }
+
+    /**
+     * Escapa `%`, `_` e o proprio `!` com `!` — o caractere de escape que a
+     * clausula `LIKE ... ESCAPE '!'` em `consulta()` declara.
+     *
+     * A ordem importa: escapar o `!` primeiro evita que um `!` literal na
+     * busca, seguido por um `%`/`_` que acabou de ser escapado, seja lido
+     * como uma sequencia de escape por acidente (`!!%` tem que ler "! literal"
+     * + "% literal", nunca "escape do escape").
+     */
+    private function escaparCuringasLike(string $valor): string
+    {
+        $valor = str_replace('!', '!!', $valor);
+        $valor = str_replace('%', '!%', $valor);
+
+        return str_replace('_', '!_', $valor);
     }
 
     /**
@@ -327,18 +371,22 @@ class PreCadastroController extends Controller
 
     /**
      * Anti-IDOR: id na URL nao autoriza nada por si.
+     *
+     * 403, nao 404 — mesma resposta de `MembroController::garantirAcesso()`
+     * (`:449-452`) para a checagem identica numa ficha mais sensivel. Duas
+     * respostas diferentes pra a mesma pergunta, entre dois modulos, e ilegivel
+     * pra quem vier depois. `$request->user()` nunca e null aqui: a rota fica
+     * atras do middleware `auth`, o mesmo motivo de `MembroController` nao
+     * checar.
      */
     private function garantirAcesso(Request $request, PreCadastro $proposta): void
     {
         $usuario = $request->user();
 
-        if ($usuario === null) {
-            throw new NotFoundHttpException;
-        }
-
-        if (! $usuario->veTodasCongregacoes() && $proposta->congregacao_id !== $usuario->congregacao_id) {
-            throw new NotFoundHttpException;
-        }
+        abort_if(
+            ! $usuario->veTodasCongregacoes() && $proposta->congregacao_id !== $usuario->congregacao_id,
+            403,
+        );
     }
 
     /**
