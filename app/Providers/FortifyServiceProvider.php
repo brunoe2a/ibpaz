@@ -114,5 +114,27 @@ class FortifyServiceProvider extends ServiceProvider
             );
         });
         /* @end-chisel-passkeys */
+
+        // Link publico de pre-cadastro. Dois tetos ao mesmo tempo: por CPF e
+        // por IP.
+        //
+        // O teto por CPF e o que encarece a enumeracao — descobrir se alguem e
+        // membro exige acertar a data de nascimento, e cinco palpites por hora
+        // tornam a busca inviavel. O teto por IP cobre quem varre uma lista de
+        // CPFs em vez de insistir num so.
+        RateLimiter::for('pre-cadastro-identificacao', function (Request $request) {
+            $cpf = preg_replace('/\D/', '', (string) $request->input('cpf')) ?: 'sem-cpf';
+
+            return [
+                Limit::perHour(5)->by('cpf:'.$cpf),
+                Limit::perHour(10)->by('ip:'.$request->ip()),
+            ];
+        });
+
+        // Envio da ficha: mais apertado ainda, porque cada envio pode carregar
+        // uma foto e ocupar disco.
+        RateLimiter::for('pre-cadastro-envio', function (Request $request) {
+            return Limit::perHour(3)->by($request->ip());
+        });
     }
 }
