@@ -157,6 +157,19 @@ class NormalizadorDeFicha
         return self::CIDADES[$chave] ?? self::nome($texto);
     }
 
+    public static function email(mixed $valor): ?string
+    {
+        $texto = self::texto($valor);
+
+        if ($texto === null) {
+            return null;
+        }
+
+        $minusculo = mb_strtolower($texto);
+
+        return filter_var($minusculo, FILTER_VALIDATE_EMAIL) === false ? null : $minusculo;
+    }
+
     public static function uf(mixed $valor): ?string
     {
         $texto = self::texto($valor);

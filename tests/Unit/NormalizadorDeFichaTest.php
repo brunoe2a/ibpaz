@@ -141,4 +141,16 @@ class NormalizadorDeFichaTest extends TestCase
         $this->assertNull(NormalizadorDeFicha::uf('Mato Grosso'));
         $this->assertNull(NormalizadorDeFicha::uf(''));
     }
+
+    public function test_email_e_aparado_e_minusculo(): void
+    {
+        $this->assertSame('marici.raquel@gmail.com', NormalizadorDeFicha::email('  Marici.Raquel@Gmail.com '));
+    }
+
+    public function test_email_invalido_vira_null(): void
+    {
+        $this->assertNull(NormalizadorDeFicha::email('nao-e-email'));
+        $this->assertNull(NormalizadorDeFicha::email(''));
+        $this->assertNull(NormalizadorDeFicha::email(null));
+    }
 }
