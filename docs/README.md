@@ -125,7 +125,7 @@ composer types:check     # PHPStan nível 7 (larastan)
 npm run lint:check       # ESLint
 npm run format:check     # Prettier
 npm run types:check      # vue-tsc
-php artisan test         # 237 testes
+php artisan test         # 415 testes
 ```
 
 A suíte roda em **SQLite na memória**. Isso não é detalhe de conveniência: já pegou quatro bugs

@@ -7,7 +7,8 @@ import {
     Search,
     XCircle,
 } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import AlertError from '@/components/AlertError.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
@@ -125,6 +126,35 @@ function abrirProposta(id: number): void {
 
 const loteForm = useForm<{ ids: number[] }>({ ids: [] });
 
+type ConflitoDoLote = { id: number; nome: string; motivo: string };
+
+// `PreCadastroController::lote()` reporta os conflitos em `flash.conflitos`
+// (`{id, nome, motivo}` por proposta que ficou na fila) — sem isto a
+// secretaria via so a contagem no toast, e as 740 fichas da importacao
+// tornam esbarrar em CPF duplicado algo rotineiro, nao excepcional.
+const conflitosDoLote = ref<ConflitoDoLote[]>([]);
+const mensagensDeConflito = computed(() =>
+    conflitosDoLote.value.map(
+        (conflito) => `${conflito.nome} — ${conflito.motivo}`,
+    ),
+);
+
+let pararDeOuvirFlash: (() => void) | undefined;
+
+onMounted(() => {
+    pararDeOuvirFlash = router.on('flash', (evento) => {
+        const flash = (evento as CustomEvent).detail?.flash;
+        const conflitos = flash?.conflitos as ConflitoDoLote[] | undefined;
+
+        // Um flash sem `conflitos` (aprovacao 100% limpa) tem que limpar a
+        // lista antiga — senao um lote seguinte, sem nenhum conflito,
+        // deixaria o aviso do lote anterior preso na tela.
+        conflitosDoLote.value = conflitos ?? [];
+    });
+});
+
+onUnmounted(() => pararDeOuvirFlash?.());
+
 async function aprovarSelecionadas(): Promise<void> {
     const quantas = selecionados.value.length;
 
@@ -138,6 +168,7 @@ async function aprovarSelecionadas(): Promise<void> {
         return;
     }
 
+    conflitosDoLote.value = [];
     loteForm.ids = [...selecionados.value];
     loteForm.post(preCadastros.lote.url(), {
         preserveScroll: true,
@@ -158,6 +189,19 @@ async function aprovarSelecionadas(): Promise<void> {
             eyebrow="Secretaria"
             title="Pré-cadastros"
             description="Fichas aguardando aprovação — vindas da importação do sistema antigo e do link público."
+        />
+
+        <!--
+            Finding 2 da revisao final: o toast de `aprovarSelecionadas()` so
+            diz "N ficha(s) aprovada(s)" + a contagem de quantas ficaram na
+            fila — a regra da spec e que os conflitos sejam "reportados,
+            nunca silenciados", e uma contagem sozinha nao e o relatorio que
+            o backend ja monta em `flash.conflitos`.
+        -->
+        <AlertError
+            v-if="mensagensDeConflito.length > 0"
+            title="Ficaram na fila sem aprovar"
+            :errors="mensagensDeConflito"
         />
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

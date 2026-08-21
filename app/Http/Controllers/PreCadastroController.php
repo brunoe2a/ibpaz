@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -181,12 +182,33 @@ class PreCadastroController extends Controller
             // a foto viram aviso geral — nao existe campo para apontar.
             $campo = $falha instanceof ConflitoDeCpf ? 'cpf' : 'aprovacao';
 
+            if ($falha instanceof ConflitoDeCpf) {
+                // A promessa da spec (linhas 150 e 362-364) e "vincular em vez
+                // de duplicar" — `PreCadastros/Show.vue` usa isto pra
+                // renderizar um link pra ficha existente ao lado do erro, em
+                // vez de so nomear o conflito e deixar a secretaria caçar o
+                // `#id` na listagem de membros.
+                Inertia::flash('conflitoCpf', [
+                    'membro_id' => $falha->membroExistenteId,
+                    'membro_nome' => $falha->membroExistenteNome,
+                ]);
+            }
+
             return back()->withErrors([$campo => $falha->getMessage()]);
         }
 
-        return redirect()
-            ->route('membros.show', $membro)
-            ->with('toast', ['type' => 'success', 'message' => 'Ficha aprovada e membro cadastrado.']);
+        // `Inertia::flash()`, nao `->with()`: o `RedirectResponse::with()` do
+        // Laravel flasha pra sessao sob a chave literal, mas o Inertia so
+        // publica em `page.flash` (o que `router.on('flash', ...)` escuta no
+        // cliente) o que passou por `Inertia::flash()`/`SessionKey::FLASH_DATA`
+        // — as duas coisas nunca se misturam. Achado da revisao final: os
+        // `->with('toast', ...)` deste controller (e o `->with('conflitos', ...)`
+        // do `lote()`, achado do Finding 2) nunca chegavam no navegador — a
+        // prova e um teste que aprova uma proposta e confere `flash.toast` na
+        // resposta seguinte, nao so a sessao.
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ficha aprovada e membro cadastrado.']);
+
+        return redirect()->route('membros.show', $membro);
     }
 
     public function recusar(RecusarPreCadastroRequest $request, PreCadastro $preCadastro): RedirectResponse
@@ -200,9 +222,10 @@ class PreCadastroController extends Controller
             (string) $request->validated('motivo_recusa'),
         );
 
-        return redirect()
-            ->route('pre-cadastros.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Ficha recusada.']);
+        // Ver o comentario em `aprovar()`: `Inertia::flash()`, nao `->with()`.
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ficha recusada.']);
+
+        return redirect()->route('pre-cadastros.index');
     }
 
     public function lote(AprovarEmLoteRequest $request): RedirectResponse
@@ -238,18 +261,29 @@ class PreCadastroController extends Controller
         ]);
 
         if ($avisos !== []) {
-            return back()
-                ->with('toast', [
+            // `Inertia::flash()`, nao `->with()` — ver o comentario em
+            // `aprovar()`. Era exatamente por isto que a tela so mostrava a
+            // contagem no toast (achado Important da revisao final,
+            // "conflitos nunca renderizados"): o array inteiro de conflitos
+            // chegava a flashar pra sessao, mas nunca saia de la rumo ao
+            // `page.flash` que `PreCadastros/Index.vue` passou a ler.
+            Inertia::flash([
+                'toast' => [
                     'type' => 'warning',
                     'message' => "{$resultado->aprovados} ficha(s) aprovada(s). ".implode(' ', $avisos),
-                ])
-                ->with('conflitos', $resultado->conflitos);
+                ],
+                'conflitos' => $resultado->conflitos,
+            ]);
+
+            return back();
         }
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => "{$resultado->aprovados} ficha(s) aprovada(s).",
         ]);
+
+        return back();
     }
 
     /**

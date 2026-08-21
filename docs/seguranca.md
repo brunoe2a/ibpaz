@@ -14,7 +14,7 @@ manual de autorização rota a rota e testes de regressão para o que foi encont
 | Achados de severidade **alta** | 2 — corrigidos |
 | Achados de severidade **média** | 3 — corrigidos |
 | Achados de severidade **baixa** / observações | 4 — corrigidos ou aceitos com justificativa |
-| Testes de regressão criados | 20 (`tests/Feature/Seguranca/`) |
+| Testes de regressão criados | 41 (`tests/Feature/Seguranca/`) |
 
 Nenhum achado em aberto.
 
@@ -127,8 +127,10 @@ estatística da igreja; não apagar deixaria a igreja em falta com o titular.
 - o pedido do titular fica registrado no Activity Log;
 - tudo numa transação, com confirmação obrigatória (`--force` para automação).
 
-**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (7 casos) — inclusive a
-fronteira entre "o que identifica" e "o que a igreja conta".
+**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (10 casos) — inclusive a
+fronteira entre "o que identifica" e "o que a igreja conta", e a varredura de `pre_cadastros`
+ligados ao titular por `membro_id` e por CPF (achado da revisão final: a proposta original nunca
+era limpa quando o membro pedia exclusão).
 
 ---
 
@@ -261,7 +263,9 @@ de captura opcional de celulares recentes) chegaria perto do teto de memória �
 superfície de ataque, é defeito funcional com câmera de hoje, porque o estouro é uma fatal
 **incapturável**: o visitante perde a ficha inteira que preencheu, sem mensagem nenhuma. O disco
 final é sempre o privado (fora de `public/`, sem link simbólico); a entrega para quem aprova é
-por rota autenticada e assinada, servida como anexo (não inline).
+por rota autenticada (`auth` + `permission:pre-cadastros.visualizar`, ver `routes/ibpaz.php`),
+servida como anexo (não inline) — **não assinada**: quem já tem a permissão do módulo não
+precisa de um segundo segredo por URL, e a permissão é o controle real.
 
 ### Consentimento (LGPD)
 
@@ -307,7 +311,8 @@ surpresa:
 | Identificação, contato, endereço | ficha de membro e de candidato | legítimo interesse da associação religiosa |
 | Filiação, estado civil, cônjuge, filhos | ficha | idem |
 | **Convicção religiosa** (dado sensível, art. 5º, II) | batismo, igreja anterior, participação | tratamento pela entidade religiosa dos seus membros — art. 11, II, "a" |
-| Dados de **menores** (filhos) | `membro_filhos`, `candidato_batismo_filhos` | melhor interesse da criança, com o responsável informando |
+| Dados de **menores** (filhos) | `membro_filhos`, `candidato_batismo_filhos`, `pre_cadastro_filhos` | melhor interesse da criança, com o responsável informando |
+| Identificação, contato, endereço, foto, CPF | `pre_cadastros` — propostas vindas da importação do sistema antigo e do link público de auto-cadastro | legítimo interesse da associação religiosa; consentimento registrado (`consentimento_em`/`consentimento_ip`) para as vindas do link público |
 | Financeiro | inscrições e caixa de evento | execução do serviço |
 
 ### Princípios aplicados
@@ -320,9 +325,16 @@ surpresa:
   congregação limita quem enxerga quem.
 - **Rastreabilidade** — Activity Log registra criação, alteração, exclusão e **também a abertura
   da ficha completa**. Quem consultou, e quando, é informação recuperável.
-- **Direito de exclusão** — `ibpaz:anonimizar-membro` (A-05).
-- **Retenção** — soft delete preserva histórico; a anonimização é o caminho para apagar de
-  verdade o que identifica.
+- **Direito de exclusão** — `ibpaz:anonimizar-membro` (A-05); o mesmo comando também varre e
+  anonimiza qualquer `pre_cadastros` ligado ao titular (por `membro_id` e por CPF, para pegar
+  também uma duplicata em quarentena que nunca chegou a ser vinculada).
+- **Retenção** — soft delete preserva histórico da ficha de membro; a anonimização é o caminho
+  para apagar de verdade o que identifica. `pre_cadastros` **não tem soft delete nem purga
+  automática** (não há scheduler nenhum em `routes/console.php`): uma proposta aprovada, recusada
+  ou em quarentena fica na tabela indefinidamente até alguém pedir a exclusão — o pedido do
+  titular (`ibpaz:anonimizar-membro`) é hoje o único caminho que a esvazia, e ele *escurece* o
+  payload pessoal (nome, CPF, endereço, foto) em vez de apagar a linha, porque o status e quem
+  revisou continuam tendo valor de auditoria.
 - **Backup** — dump diário fora da VPS, retenção de 30 dias
   ([deploy.md](deploy.md#backup)).
 
@@ -343,7 +355,7 @@ Isso é processo, não código — mas sem isso a conformidade fica incompleta.
 composer types:check                 # PHPStan nível 7
 composer lint:check                  # Pint
 npm run lint:check                   # ESLint
-php artisan test                     # 237 testes, 20 deles de segurança
+php artisan test                     # 415 testes, 41 deles de segurança
 composer audit                       # CVEs nas dependências PHP
 npm audit                            # CVEs nas dependências JS
 php artisan route:list --except-vendor   # conferir permissão rota a rota

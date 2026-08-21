@@ -4,9 +4,14 @@ namespace Tests\Feature\Seguranca;
 
 use App\Enums\FormaEntrada;
 use App\Enums\StatusMembro;
+use App\Enums\StatusPreCadastro;
 use App\Models\Congregacao;
 use App\Models\Membro;
+use App\Models\PreCadastro;
+use App\Models\User;
+use App\Services\FotoDePreCadastro;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -26,6 +31,9 @@ class AnonimizarMembroTest extends TestCase
         $membro = Membro::factory()->create([
             'congregacao_id' => $sede->id,
             'nome' => 'Rebeca Andrade',
+            'cpf' => '52998224725',
+            'cidade' => 'Cuiabá',
+            'estado' => 'MT',
             'email' => 'rebeca@exemplo.test',
             'celular' => '65999998888',
             'endereco' => 'Rua das Palmeiras, 120',
@@ -47,6 +55,13 @@ class AnonimizarMembroTest extends TestCase
 
         $this->assertNotNull($membro);
         $this->assertSame("Membro anonimizado #{$membro->id}", $membro->nome);
+        // O CPF e o identificador mais forte da ficha — e exatamente o que
+        // faltava sair aqui antes desta correcao (achado critico da revisao
+        // final): o comando apagava nome, contato e familia, mas deixava o
+        // CPF intacto na linha anonimizada.
+        $this->assertNull($membro->cpf);
+        $this->assertNull($membro->cidade);
+        $this->assertNull($membro->estado);
         $this->assertNull($membro->email);
         $this->assertNull($membro->celular);
         $this->assertNull($membro->endereco);
@@ -129,6 +144,102 @@ class AnonimizarMembroTest extends TestCase
         $this->assertDatabaseMissing('membro_historico_status', [
             'motivo' => 'Afastou-se apos o divorcio.',
         ]);
+    }
+
+    /**
+     * Achado da revisao final: `pre_cadastros` guarda o mesmo payload
+     * pessoal da ficha e nunca tinha caminho de apagamento — a aprovacao
+     * copia os dados para `Membro`, mas a proposta original sobrevivia
+     * intacta ao pedido de exclusao do titular.
+     */
+    public function test_pre_cadastro_ligado_ao_membro_e_anonimizado_junto(): void
+    {
+        Storage::fake('local');
+
+        $revisor = User::factory()->create();
+        $membro = Membro::factory()->create(['cpf' => '52998224725']);
+
+        $caminhoFoto = FotoDePreCadastro::PASTA.'/foto-proposta.jpg';
+        Storage::disk('local')->put($caminhoFoto, 'conteudo-fake');
+
+        $proposta = PreCadastro::factory()->create([
+            'membro_id' => $membro->id,
+            'status' => StatusPreCadastro::Aprovado,
+            'nome' => 'Rebeca Andrade',
+            'cpf' => '52998224725',
+            'endereco' => 'Rua das Palmeiras, 120',
+            'foto' => $caminhoFoto,
+            'revisado_por' => $revisor->id,
+            'revisado_em' => now(),
+            'motivo_recusa' => null,
+        ]);
+
+        $proposta->filhos()->create(['nome' => 'Ana Andrade', 'data_nascimento' => now()->subYears(8)]);
+
+        $this->artisan('ibpaz:anonimizar-membro', ['membro' => $membro->id, '--force' => true])
+            ->assertSuccessful();
+
+        $proposta = $proposta->fresh();
+
+        $this->assertNotNull($proposta);
+        $this->assertSame("Pré-cadastro anonimizado #{$proposta->id}", $proposta->nome);
+        $this->assertNull($proposta->cpf);
+        $this->assertNull($proposta->endereco);
+        $this->assertNull($proposta->foto);
+        $this->assertSame(0, $proposta->filhos()->count());
+        Storage::disk('local')->assertMissing($caminhoFoto);
+
+        // A decisao (quem revisou, quando, o status) tem valor de auditoria
+        // e continua la — so o payload pessoal sai.
+        $this->assertSame(StatusPreCadastro::Aprovado, $proposta->status);
+        $this->assertSame($revisor->id, $proposta->revisado_por);
+        $this->assertNotNull($proposta->revisado_em);
+    }
+
+    /**
+     * Uma duplicata em quarentena nunca chega a ganhar `membro_id` — mas
+     * carrega o mesmo CPF do titular que pediu a exclusao. Sem casar por
+     * CPF tambem, essa linha sobreviveria com o CPF intacto.
+     */
+    public function test_pre_cadastro_orfao_com_mesmo_cpf_tambem_e_anonimizado(): void
+    {
+        $membro = Membro::factory()->create(['cpf' => '52998224725']);
+
+        $duplicataEmQuarentena = PreCadastro::factory()->create([
+            'membro_id' => null,
+            'status' => StatusPreCadastro::Quarentena,
+            'nome' => 'Rebeca A. Silva',
+            'cpf' => '52998224725',
+            'motivo_recusa' => null,
+        ]);
+
+        $this->artisan('ibpaz:anonimizar-membro', ['membro' => $membro->id, '--force' => true])
+            ->assertSuccessful();
+
+        $duplicataEmQuarentena = $duplicataEmQuarentena->fresh();
+
+        $this->assertNotNull($duplicataEmQuarentena);
+        $this->assertNull($duplicataEmQuarentena->cpf);
+        $this->assertSame(
+            "Pré-cadastro anonimizado #{$duplicataEmQuarentena->id}",
+            $duplicataEmQuarentena->nome,
+        );
+    }
+
+    public function test_pre_cadastro_de_outra_pessoa_nao_e_afetado(): void
+    {
+        $membro = Membro::factory()->create(['cpf' => '52998224725']);
+
+        $deOutraPessoa = PreCadastro::factory()->create([
+            'membro_id' => null,
+            'cpf' => '11144477735',
+            'nome' => 'Outra Pessoa',
+        ]);
+
+        $this->artisan('ibpaz:anonimizar-membro', ['membro' => $membro->id, '--force' => true])
+            ->assertSuccessful();
+
+        $this->assertSame('Outra Pessoa', $deOutraPessoa->fresh()?->nome);
     }
 
     public function test_membro_inexistente_falha_sem_quebrar(): void

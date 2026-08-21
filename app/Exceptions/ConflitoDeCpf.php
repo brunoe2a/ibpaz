@@ -5,9 +5,19 @@ namespace App\Exceptions;
 /**
  * Duas fichas disputando o mesmo CPF.
  *
- * Acontece em dois lugares: ao transformar candidato ao batismo em membro, e
- * ao aprovar um pre-cadastro. Nos dois casos a saida e a mesma — parar e
- * oferecer o vinculo com a ficha que ja existe, nunca criar a segunda.
+ * Acontece em dois lugares, e os dois **capturam** a excecao — nenhum deixa
+ * o erro cru de banco (`QueryException` no indice unico) subir pra tela:
+ *
+ * - `BatismoController::registrar()` volta com a mensagem no campo `cpf`;
+ * - `PreCadastroController::aprovar()` (via a base `FalhaAoAprovarProposta`
+ *   que `AprovarPreCadastro` compartilha entre `criar()` e `atualizar()`)
+ *   faz o mesmo, e alem disso oferece o vinculo direto com a ficha que ja
+ *   existe (`membroExistenteId`/`membroExistenteNome` abaixo) — a promessa
+ *   da spec de "vincular em vez de duplicar" pra esse fluxo.
+ *
+ * O batismo fica so na mensagem: candidato duplicado por CPF e mais raro
+ * (a turma inteira ja passou por uma inscricao com CPF), e o revisor esta a
+ * um clique da listagem de membros pra confirmar a mesma pessoa.
  */
 class ConflitoDeCpf extends FalhaAoAprovarProposta
 {

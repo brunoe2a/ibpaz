@@ -11,6 +11,7 @@ use App\Support\Permissoes;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Support\SessionKey;
 use Mockery;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\CriaUsuariosComPapel;
@@ -154,7 +155,13 @@ class FilaHttpTest extends TestCase
         $this->actingAs($secretaria)
             ->post(route('pre-cadastros.aprovar', $proposta))
             ->assertRedirect()
-            ->assertSessionHas('toast.type', 'success');
+            // `assertSessionHas('toast...')` conferia so o que o Laravel
+            // guardou na sessao — nunca o que o Inertia de fato publica em
+            // `page.flash` (o que `router.on('flash', ...)` le no cliente).
+            // Achado da revisao final: o controller usava `->with('toast',
+            // ...)`, que nunca alcanca `page.flash`; a asserção antiga
+            // passava mesmo sem o toast aparecer pra ninguem.
+            ->assertInertiaFlash('toast.type', 'success');
 
         $this->assertSame(1, Membro::count());
     }
@@ -163,13 +170,24 @@ class FilaHttpTest extends TestCase
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
         $sede = Congregacao::factory()->sede()->create();
-        Membro::factory()->for($sede)->create(['cpf' => '00474330192']);
+        $membroExistente = Membro::factory()->for($sede)->create([
+            'nome' => 'Joana Alves',
+            'cpf' => '00474330192',
+        ]);
         $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
 
         $this->actingAs($secretaria)
             ->post(route('pre-cadastros.aprovar', $proposta))
             ->assertRedirect()
-            ->assertSessionHasErrors(['cpf']);
+            ->assertSessionHasErrors(['cpf'])
+            // Finding 5 da revisao final: a spec promete "vincular em vez de
+            // duplicar" quando a aprovacao esbarra num CPF ja cadastrado —
+            // `Show.vue` usa este flash pra renderizar o link ao lado do
+            // erro, em vez de so nomear o conflito.
+            ->assertInertiaFlash('conflitoCpf', [
+                'membro_id' => $membroExistente->id,
+                'membro_nome' => 'Joana Alves',
+            ]);
 
         $this->assertSame(1, Membro::count());
         $this->assertSame(StatusPreCadastro::Pendente, $proposta->fresh()?->status);
@@ -325,7 +343,7 @@ class FilaHttpTest extends TestCase
         $this->actingAs($secretaria)
             ->post(route('pre-cadastros.recusar', $proposta), ['motivo_recusa' => 'CPF já tem proposta pendente.'])
             ->assertRedirect()
-            ->assertSessionHas('toast.type', 'success');
+            ->assertInertiaFlash('toast.type', 'success');
 
         $proposta->refresh();
         $this->assertSame(StatusPreCadastro::Recusado, $proposta->status);
@@ -473,13 +491,46 @@ class FilaHttpTest extends TestCase
         $this->actingAs($secretaria)
             ->post(route('pre-cadastros.lote'), ['ids' => [$daCasa->id, $deFora->id]])
             ->assertRedirect()
-            ->assertSessionHas('toast.type', 'warning');
+            ->assertInertiaFlash('toast.type', 'warning');
 
         $this->assertSame(1, Membro::count());
 
-        $mensagem = (string) session('toast.message');
+        $mensagem = (string) session(SessionKey::FLASH_DATA.'.toast.message');
         $this->assertStringContainsString('1 ficha(s) aprovada(s).', $mensagem);
         $this->assertStringContainsString('1 ficha(s) fora do alcance', $mensagem);
+    }
+
+    /**
+     * Finding 2 da revisao final: `lote()` monta `$resultado->conflitos` com
+     * `{id, nome, motivo}` para cada proposta que esbarrou num conflito, mas
+     * nada em `resources/js` lia `flash.conflitos` — a secretaria via so a
+     * contagem no toast. `PreCadastros/Index.vue` passou a renderizar a
+     * lista; este teste prova que o dado chega no flash com a forma certa.
+     */
+    public function test_lote_reporta_os_conflitos_no_flash(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        Membro::factory()->for($sede)->create(['nome' => 'Joana Alves', 'cpf' => '00474330192']);
+
+        $semConflito = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '06361063909']);
+        $comConflito = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'nome' => 'Joana A. Souza',
+            'cpf' => '00474330192',
+        ]);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.lote'), ['ids' => [$semConflito->id, $comConflito->id]])
+            ->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'warning')
+            ->assertInertiaFlash('conflitos.0.id', $comConflito->id)
+            ->assertInertiaFlash('conflitos.0.nome', 'Joana A. Souza');
+
+        // 1 membro pre-existente (Joana Alves) + 1 aprovado do lote
+        // (`$semConflito`) — `$comConflito` esbarrou no CPF e nunca virou
+        // `Membro`.
+        $this->assertSame(2, Membro::count());
+        $this->assertSame(StatusPreCadastro::Pendente, $comConflito->fresh()?->status);
     }
 
     /**

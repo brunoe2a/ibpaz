@@ -27,7 +27,6 @@ class AprovarPreCadastroRequest extends FormRequest
     {
         return [
             'sexo' => ['nullable', Rule::enum(Sexo::class)],
-            'congregacao_id' => ['nullable', 'integer', 'exists:congregacoes,id'],
         ];
     }
 
@@ -42,12 +41,19 @@ class AprovarPreCadastroRequest extends FormRequest
      * entrar no `fill()`/construtor do `Membro` — o service tem que ser
      * seguro para qualquer chamador, nao so para este controller.
      *
+     * `congregacao_id` nao esta na lista: mudar a congregacao de uma ficha
+     * existente e assunto do modulo de transferencias, nao de um ajuste na
+     * hora de aprovar (mesma decisao documentada em
+     * `AprovarPreCadastro::campos()`), e `Show.vue` nunca manda esse campo —
+     * so existia aqui como validacao de um ajuste que nenhum formulario
+     * envia.
+     *
      * @return array<string, mixed>
      */
     public function ajustes(): array
     {
         return array_filter(
-            $this->safe()->only(['sexo', 'congregacao_id']),
+            $this->safe()->only(['sexo']),
             static fn (mixed $valor): bool => $valor !== null && $valor !== '',
         );
     }

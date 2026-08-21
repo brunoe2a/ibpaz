@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, ImageOff } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
@@ -15,6 +15,7 @@ import {
     formatarData,
     formatarTelefone,
 } from '@/lib/mascaras';
+import * as membrosRoutes from '@/routes/membros';
 import * as preCadastros from '@/routes/pre-cadastros';
 
 interface LinhaComparativo {
@@ -108,6 +109,30 @@ const errosGerais = computed(() => {
         (mensagem): mensagem is string => !!mensagem,
     );
 });
+
+/**
+ * Finding 5 da revisao final: a spec (linhas 150 e 362-364) promete que a
+ * tela "oferece vincular em vez de duplicar" quando a aprovacao esbarra num
+ * CPF ja cadastrado. `PreCadastroController::aprovar()` flasha os dados da
+ * ficha existente (`membroExistenteId`/`membroExistenteNome` de
+ * `ConflitoDeCpf`) junto do erro — isto le e guarda pra renderizar o link.
+ */
+const conflitoCpf = ref<{ membro_id: number; membro_nome: string } | null>(
+    null,
+);
+
+let pararDeOuvirFlash: (() => void) | undefined;
+
+onMounted(() => {
+    pararDeOuvirFlash = router.on('flash', (evento) => {
+        const flash = (evento as CustomEvent).detail?.flash;
+
+        conflitoCpf.value =
+            (flash?.conflitoCpf as typeof conflitoCpf.value) ?? null;
+    });
+});
+
+onUnmounted(() => pararDeOuvirFlash?.());
 
 /**
  * Campos da ficha física, na mesma lista e ordem que
@@ -278,6 +303,10 @@ async function aprovar(): Promise<void> {
         return;
     }
 
+    // Sem isto, um segundo clique que resolve o conflito (ex.: revisor
+    // corrigiu o CPF e reenviou) deixaria o link da tentativa anterior
+    // preso na tela ate um novo flash chegar.
+    conflitoCpf.value = null;
     aprovacao.post(preCadastros.aprovar.url(props.proposta.id));
 }
 
@@ -451,6 +480,22 @@ function recusar(): void {
                     title="Não foi possível aprovar"
                     :errors="errosGerais"
                 />
+
+                <!--
+                    Finding 5 da revisao final: "oferece vincular em vez de
+                    duplicar" (spec, linhas 150 e 362-364) — em vez de so
+                    nomear o conflito no texto do erro acima, um link direto
+                    pra ficha existente poupa a secretaria de caçar o `#id`
+                    na listagem de membros.
+                -->
+                <p v-if="conflitoCpf" class="mt-3 text-sm">
+                    <Link
+                        :href="membrosRoutes.show.url(conflitoCpf.membro_id)"
+                        class="font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                        Ver ficha de {{ conflitoCpf.membro_nome }}
+                    </Link>
+                </p>
 
                 <div class="mt-4 max-w-sm">
                     <CampoSelect
