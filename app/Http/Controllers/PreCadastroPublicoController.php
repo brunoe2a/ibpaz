@@ -39,6 +39,17 @@ class PreCadastroPublicoController extends Controller
         /** @var string $nascimento */
         $nascimento = $request->validated('data_nascimento');
 
+        // As duas consultas rodam **sempre**, incondicionalmente, para os tres
+        // desfechos possiveis — nunca so quando o CPF "parece" existir. E a
+        // defesa contra timing: se o caminho "CPF inexistente" pulasse a busca
+        // em `Membro`, uma medicao de latencia distinguiria os dois casos mesmo
+        // com o mesmo status e o mesmo redirect.
+        //
+        // `withTrashed()` inclui membro com soft delete (ex.: saida por
+        // transferencia) porque a pessoa continua sabendo o proprio CPF e data
+        // de nascimento independente do status atual — recusar a identificacao
+        // so por causa do soft delete seria uma segunda forma de vazar "voce
+        // nao e (mais) membro" para quem so queria reenviar a ficha.
         $membro = Membro::withTrashed()->firstWhere('cpf', $cpf);
         $proposta = PreCadastro::query()->pendentes()->firstWhere('cpf', $cpf);
 
@@ -102,6 +113,11 @@ class PreCadastroPublicoController extends Controller
         $vazia['cpf'] = $identidade->cpf;
         $vazia['data_nascimento'] = $identidade->dataNascimento;
         $vazia['filhos'] = [];
+        // Mesma chave presente nos dois formatos de `ficha` (vazia e
+        // preenchida) — sem isto o shape do prop mudava conforme
+        // `identificado`, o que o frontend da Task 15 herdaria como
+        // instabilidade (a chave simplesmente nao existiria no caso vazio).
+        $vazia['congregacao_id'] = null;
 
         if (! $identidade->conferida()) {
             return $vazia;

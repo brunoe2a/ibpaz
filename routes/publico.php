@@ -23,8 +23,12 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('pre-cadastro')->name('pre-cadastro.')->group(function (): void {
     Route::get('/', [PreCadastroPublicoController::class, 'inicio'])->name('inicio');
 
+    // A ordem escrita aqui e so estetica — quem garante que
+    // `sem-cabecalhos-limite` envolve o `throttle:*` e a prioridade fixada em
+    // `bootstrap/app.php` (`prependToPriorityList`). Ver o comentario de
+    // `EsconderCabecalhosDeLimite` para o motivo.
     Route::post('identificar', [PreCadastroPublicoController::class, 'identificar'])
-        ->middleware('throttle:pre-cadastro-identificacao')
+        ->middleware(['sem-cabecalhos-limite', 'throttle:pre-cadastro-identificacao'])
         ->name('identificar');
 
     Route::get('ficha', [PreCadastroPublicoController::class, 'ficha'])->name('ficha');
