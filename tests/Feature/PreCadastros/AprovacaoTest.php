@@ -7,13 +7,16 @@ use App\Enums\FormaEntrada;
 use App\Enums\StatusMembro;
 use App\Enums\StatusPreCadastro;
 use App\Exceptions\ConflitoDeCpf;
+use App\Exceptions\FichaAlvoIndisponivel;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\MembroHistoricoStatus;
 use App\Models\PreCadastro;
 use App\Services\AprovarPreCadastro;
+use App\Services\GerenciarStatusDoMembro;
 use App\Support\Permissoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\Concerns\CriaUsuariosComPapel;
 use Tests\TestCase;
 
@@ -91,7 +94,39 @@ class AprovacaoTest extends TestCase
 
         $membro = $this->servico()->aprovar($proposta, $admin);
 
-        $this->assertSame(1, MembroHistoricoStatus::where('membro_id', $membro->id)->count());
+        $historico = MembroHistoricoStatus::where('membro_id', $membro->id)->get();
+
+        $this->assertCount(1, $historico);
+        // Quem aprovou e quem assina a entrada no historico — nao pode ficar
+        // NULL so porque `criar()` esqueceu de repassar o revisor adiante.
+        $this->assertSame($admin->id, $historico->first()?->registrado_por);
+    }
+
+    public function test_falha_depois_de_gravar_o_membro_nao_deixa_ficha_orfa(): void
+    {
+        // `garantirCpfLivre()` dispara antes de qualquer escrita no caminho de
+        // criacao, entao um conflito de CPF nunca chega a testar o rollback do
+        // `DB::transaction()` — so a ordem do codigo. Este teste forca uma
+        // falha DEPOIS do `$membro->save()` (dentro de `registrarEntrada`,
+        // chamado logo em seguida) para provar que e a transacao — e nao so a
+        // guarda — quem impede um Membro orfao, sem historico, de sobreviver.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $proposta = PreCadastro::factory()->create(['cpf' => '00474330192']);
+
+        $this->mock(GerenciarStatusDoMembro::class, function ($mock): void {
+            $mock->shouldReceive('registrarEntrada')
+                ->andThrow(new RuntimeException('falha simulada apos gravar o membro'));
+        });
+
+        try {
+            $this->servico()->aprovar($proposta, $admin);
+            $this->fail('esperava RuntimeException simulada');
+        } catch (RuntimeException $e) {
+            $this->assertSame('falha simulada apos gravar o membro', $e->getMessage());
+        }
+
+        $this->assertSame(0, Membro::count());
+        $this->assertSame(StatusPreCadastro::Pendente, $proposta->fresh()?->status);
     }
 
     public function test_aprovar_copia_os_filhos(): void
@@ -132,6 +167,28 @@ class AprovacaoTest extends TestCase
         $this->assertSame(1, Membro::count());
     }
 
+    public function test_atualizar_preserva_campo_que_a_proposta_deixou_em_branco(): void
+    {
+        // Quem atualiza o endereco pelo link publico e deixa a profissao em
+        // branco nao esta pedindo para apagar a profissao.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sede = Congregacao::factory()->sede()->create();
+        $membro = Membro::factory()->for($sede)->create([
+            'cpf' => '00474330192',
+            'ocupacao_principal' => 'Professora',
+        ]);
+
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membro->id,
+            'cpf' => '00474330192',
+            'ocupacao_principal' => null,
+        ]);
+
+        $aprovado = $this->servico()->aprovar($proposta, $admin);
+
+        $this->assertSame('Professora', $aprovado->ocupacao_principal);
+    }
+
     public function test_aprovar_com_ajustes_do_revisor(): void
     {
         // O revisor completa o que a planilha nao trazia — sexo, por exemplo.
@@ -141,6 +198,42 @@ class AprovacaoTest extends TestCase
         $membro = $this->servico()->aprovar($proposta, $admin, ['sexo' => 'F']);
 
         $this->assertSame('F', $membro->sexo?->value);
+    }
+
+    public function test_ajustes_do_revisor_sobrescrevem_valor_nao_nulo_da_proposta(): void
+    {
+        // Sem um valor nao-nulo na proposta para competir, um merge na ordem
+        // errada (ajustes primeiro) passaria despercebido — o revisor precisa
+        // vencer mesmo quando a proposta ja trouxe algo preenchido.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $proposta = PreCadastro::factory()->create(['cpf' => '00474330192', 'sexo' => 'F']);
+
+        $membro = $this->servico()->aprovar($proposta, $admin, ['sexo' => 'M']);
+
+        $this->assertSame('M', $membro->sexo?->value);
+    }
+
+    public function test_ajustes_do_revisor_nao_alteram_status_da_ficha(): void
+    {
+        // `status` e `#[Fillable]` em Membro, mas nao esta em
+        // `camposDaProposta()` — um ajuste carregando `status` nao pode
+        // dessincronizar `membros.status` do historico que o
+        // GerenciarStatusDoMembro existe para proteger.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sede = Congregacao::factory()->sede()->create();
+        $membro = Membro::factory()->for($sede)->create([
+            'cpf' => '00474330192',
+            'status' => StatusMembro::Ativo,
+        ]);
+
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membro->id,
+            'cpf' => '00474330192',
+        ]);
+
+        $aprovado = $this->servico()->aprovar($proposta, $admin, ['status' => StatusMembro::Inativo]);
+
+        $this->assertSame(StatusMembro::Ativo, $aprovado->status);
     }
 
     public function test_aprovar_com_cpf_ja_usado_por_outro_membro_e_recusado(): void
@@ -171,6 +264,56 @@ class AprovacaoTest extends TestCase
 
         $this->assertSame(1, Membro::count());
         $this->assertSame(StatusPreCadastro::Pendente, $proposta->fresh()?->status);
+    }
+
+    public function test_aprovar_atualizacao_com_ficha_apagada_lanca_excecao(): void
+    {
+        // A ficha-alvo pode ter sido apagada (soft delete) entre o envio da
+        // proposta e o clique em aprovar. `Membro::query()->findOrFail()` com
+        // o escopo padrao devolveria um `ModelNotFoundException` cru — a
+        // linha ainda ocupa o indice unico de CPF (soft delete), entao "sumiu"
+        // sem aviso seria pior do que o proprio conflito de CPF que a guarda
+        // ao lado ja trata.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sede = Congregacao::factory()->sede()->create();
+        $membro = Membro::factory()->for($sede)->create(['cpf' => '00474330192']);
+        $membro->delete();
+
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membro->id,
+            'cpf' => '00474330192',
+        ]);
+
+        $this->expectException(FichaAlvoIndisponivel::class);
+
+        $this->servico()->aprovar($proposta, $admin);
+    }
+
+    public function test_lote_reporta_ficha_apagada_sem_perder_as_demais_propostas(): void
+    {
+        // O mesmo hazard do "48 de 50 silenciosos" que a checagem de CPF evita
+        // — so que aqui a causa e uma ficha-alvo apagada, nao um CPF colidido.
+        // Sem o catch alargado em `aprovarEmLote()`, o `FichaAlvoIndisponivel`
+        // escaparia do laco e derrubaria a proposta boa que vem depois dela.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sede = Congregacao::factory()->sede()->create();
+
+        $membroApagado = Membro::factory()->for($sede)->create(['cpf' => '00413032108']);
+        $membroApagado->delete();
+
+        $propostaComFichaApagada = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membroApagado->id,
+            'cpf' => '00413032108',
+            'nome' => 'Ficha Apagada',
+        ]);
+        $propostaBoa = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+
+        $resultado = $this->servico()->aprovarEmLote([$propostaComFichaApagada, $propostaBoa], $admin);
+
+        $this->assertSame(1, $resultado->aprovados);
+        $this->assertCount(1, $resultado->conflitos);
+        $this->assertSame('Ficha Apagada', $resultado->conflitos[0]['nome']);
+        $this->assertSame(StatusPreCadastro::Pendente, $propostaComFichaApagada->fresh()?->status);
     }
 
     public function test_recusar_guarda_o_motivo_e_libera_o_cpf(): void

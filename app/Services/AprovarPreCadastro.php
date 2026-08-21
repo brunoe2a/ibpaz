@@ -6,6 +6,7 @@ use App\Enums\FormaEntrada;
 use App\Enums\StatusMembro;
 use App\Enums\StatusPreCadastro;
 use App\Exceptions\ConflitoDeCpf;
+use App\Exceptions\FichaAlvoIndisponivel;
 use App\Models\Membro;
 use App\Models\PreCadastro;
 use App\Models\User;
@@ -40,12 +41,13 @@ class AprovarPreCadastro
      * @param  array<string, mixed>  $ajustes  Correcoes do revisor na hora de aprovar
      *
      * @throws ConflitoDeCpf
+     * @throws FichaAlvoIndisponivel
      */
     public function aprovar(PreCadastro $proposta, User $revisor, array $ajustes = []): Membro
     {
         return DB::transaction(function () use ($proposta, $revisor, $ajustes): Membro {
             $membro = $proposta->membro_id === null
-                ? $this->criar($proposta, $ajustes)
+                ? $this->criar($proposta, $ajustes, $revisor)
                 : $this->atualizar($proposta, $ajustes);
 
             $foto = $this->arquivos->mover($proposta->foto, self::DISCO_PRIVADO, 'membros');
@@ -95,8 +97,12 @@ class AprovarPreCadastro
             try {
                 $this->aprovar($proposta, $revisor);
                 $resultado->aprovados++;
-            } catch (ConflitoDeCpf $conflito) {
-                $resultado->conflito($proposta->getKey(), $proposta->nome, $conflito->getMessage());
+            } catch (ConflitoDeCpf|FichaAlvoIndisponivel $erro) {
+                // As duas sao falhas de dado esperaveis (CPF que colidiu, ficha
+                // que sumiu entre o envio e o clique) — nenhuma pode derrubar o
+                // lote inteiro. Qualquer outra excecao continua subindo: um bug
+                // de verdade nao deve virar "conflito" silencioso no relatorio.
+                $resultado->conflito($proposta->getKey(), $proposta->nome, $erro->getMessage());
             }
         }
 
@@ -108,7 +114,7 @@ class AprovarPreCadastro
      *
      * @throws ConflitoDeCpf
      */
-    private function criar(PreCadastro $proposta, array $ajustes): Membro
+    private function criar(PreCadastro $proposta, array $ajustes, User $revisor): Membro
     {
         $this->garantirCpfLivre($proposta, membroExcluido: null);
 
@@ -118,7 +124,7 @@ class AprovarPreCadastro
         $membro->forma_entrada = FormaEntrada::CadastroInicial;
         $membro->save();
 
-        $this->status->registrarEntrada($membro);
+        $this->status->registrarEntrada($membro, $revisor);
 
         return $membro;
     }
@@ -127,16 +133,29 @@ class AprovarPreCadastro
      * @param  array<string, mixed>  $ajustes
      *
      * @throws ConflitoDeCpf
+     * @throws FichaAlvoIndisponivel
      */
     private function atualizar(PreCadastro $proposta, array $ajustes): Membro
     {
-        /** @var Membro $membro */
-        $membro = Membro::query()->findOrFail($proposta->membro_id);
+        // `withTrashed()`: a ficha pode ter sido apagada (soft delete) entre o
+        // envio da proposta e a aprovacao. `findOrFail` com o escopo padrao
+        // devolveria `ModelNotFoundException` cru — e, no lote, isso escapa do
+        // `catch` de baixo e derruba todas as propostas depois dela.
+        $membro = Membro::withTrashed()->find($proposta->membro_id);
+
+        if ($membro === null || $membro->trashed()) {
+            throw new FichaAlvoIndisponivel($proposta->getKey(), (int) $proposta->membro_id);
+        }
 
         $this->garantirCpfLivre($proposta, membroExcluido: $membro->getKey());
 
         // O activity log do Spatie ja registra o diff campo a campo — nao
         // precisa de historico proprio para a atualizacao.
+        //
+        // `congregacao_id` fica de fora de proposito (ao contrario de
+        // `criar()`, que o define explicitamente): mudar a congregacao de uma
+        // ficha existente e assunto do modulo de transferencias, nao de uma
+        // proposta de atualizacao de dados.
         $membro->fill($this->campos($proposta, $ajustes));
         $membro->save();
 
@@ -149,6 +168,15 @@ class AprovarPreCadastro
      * Campo nulo na proposta nao apaga o que a ficha ja tem: quem atualiza o
      * endereco pelo link publico e deixa a profissao em branco nao esta pedindo
      * para apagar a profissao.
+     *
+     * `$ajustes` e filtrado pela mesma lista de `camposDaProposta()` antes de
+     * entrar no `fill()`/construtor do `Membro`. Sem isso, um `$ajustes` vindo
+     * de uma request HTTP (Task 9) poderia carregar `status`, `forma_entrada`
+     * ou `congregacao_id` — todos `#[Fillable]` em `Membro` — e reescrever a
+     * ficha por fora do `GerenciarStatusDoMembro` (dessincronizando
+     * `membros.status` do historico) ou por fora do modulo de transferencias.
+     * A defesa mora aqui, no service, e nao so no controller: o service tem
+     * que ser seguro para qualquer chamador, nao so para o Task 9 de hoje.
      *
      * @param  array<string, mixed>  $ajustes
      * @return array<string, mixed>
@@ -165,7 +193,9 @@ class AprovarPreCadastro
             }
         }
 
-        return [...$campos, ...$ajustes];
+        $ajustesPermitidos = array_intersect_key($ajustes, array_flip(PreCadastro::camposDaProposta()));
+
+        return [...$campos, ...$ajustesPermitidos];
     }
 
     /**

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\FalhaAoMoverArquivo;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -67,8 +69,13 @@ class ArquivoDoSistema
      * muda de casa — em producao isso e local -> S3, entao a copia e por
      * conteudo, nao por `rename`.
      *
-     * Devolve o caminho novo, ou null se a origem nao existir. O original so e
-     * apagado depois da copia dar certo.
+     * Devolve o caminho novo, ou null se nao havia nada valido para mover —
+     * sem origem, origem inexistente ou conteudo vazio. Uma falha na
+     * **escrita** do destino, ao contrario, nao devolve null: um arquivo
+     * vazio de 0 bytes substituindo uma foto de verdade seria indistinguivel
+     * de "nao havia nada para mover", entao lanca `FalhaAoMoverArquivo`.
+     *
+     * @throws FalhaAoMoverArquivo
      */
     public function mover(?string $origem, string $discoOrigem, string $pastaDestino): ?string
     {
@@ -84,17 +91,25 @@ class ArquivoDoSistema
 
         $conteudo = $disco->get($origem);
 
-        if ($conteudo === null) {
+        // `''` e o retorno do driver local para um arquivo de 0 bytes — sem
+        // esta checagem ele sobrevive ao `=== null` de cima, e a foto de
+        // verdade acaba trocada por um arquivo vazio no passo seguinte.
+        if ($conteudo === null || $conteudo === '') {
             return null;
         }
 
         $destino = $this->prefixo($pastaDestino).'/'.Str::random(40).'.'.pathinfo($origem, PATHINFO_EXTENSION);
 
         if (! Storage::disk($this->disco())->put($destino, $conteudo)) {
-            return null;
+            throw new FalhaAoMoverArquivo($origem, $destino);
         }
 
-        $disco->delete($origem);
+        // A origem so pode sumir se a transacao que envolve esta chamada for
+        // mesmo confirmada. Apagar na hora e arriscar: se algo depois daqui
+        // (sincronizar filhos, salvar a proposta) lancar e a transacao
+        // reverter, a proposta volta a pendente apontando para um caminho que
+        // ja nao existe mais. Fora de uma transacao, o callback roda na hora.
+        DB::afterCommit(fn () => $disco->delete($origem));
 
         return $destino;
     }
