@@ -19,7 +19,9 @@ use App\Services\AprovarPreCadastro;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class PreCadastroController extends Controller
@@ -114,6 +116,30 @@ class PreCadastroController extends Controller
                 'escolaridades' => Escolaridade::paraSelect(),
                 'cargos' => CargoEclesiastico::paraSelect(),
             ],
+        ]);
+    }
+
+    /**
+     * A foto do pre-cadastro, so para quem pode ver a fila.
+     *
+     * O arquivo mora no disco privado, fora de `public/` e sem link simbolico
+     * — nao existe URL que o alcance sem passar por aqui. Vai como **anexo**,
+     * nao inline: mesmo re-encodificado, arquivo vindo de fora nao e
+     * interpretado pelo navegador dentro da origem do sistema.
+     */
+    public function foto(Request $request, PreCadastro $preCadastro): StreamedResponse
+    {
+        $this->garantirAcesso($request, $preCadastro);
+
+        $disco = Storage::disk(AprovarPreCadastro::DISCO_PRIVADO);
+
+        if ($preCadastro->foto === null || ! $disco->exists($preCadastro->foto)) {
+            throw new NotFoundHttpException;
+        }
+
+        return $disco->download($preCadastro->foto, 'foto.jpg', [
+            'Content-Type' => 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

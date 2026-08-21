@@ -408,15 +408,12 @@ function recusar(): void {
                 </ul>
             </div>
 
-            <!-- Task 13: descomentar quando a rota da foto existir -->
-            <!--
             <img
                 v-if="proposta.tem_foto"
                 :src="preCadastros.foto(proposta.id).url"
                 alt="Foto enviada no pré-cadastro"
                 class="mt-6 size-40 rounded-xl object-cover"
             />
-            -->
         </div>
 
         <div v-if="pendente" class="adm-card p-4 sm:p-6">

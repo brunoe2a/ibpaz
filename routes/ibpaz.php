@@ -155,6 +155,14 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->middleware('permission:pre-cadastros.visualizar')
             ->name('index');
 
+        // `{preCadastro}/foto` antes de `{preCadastro}` (o show): mesmo motivo
+        // de `lote/aprovar` vir antes de `{preCadastro}/aprovar` logo abaixo —
+        // invertido, o Laravel casaria "foto" como se fosse continuacao do
+        // parametro {preCadastro} e esta rota nunca seria alcancada.
+        Route::get('{preCadastro}/foto', [PreCadastroController::class, 'foto'])
+            ->middleware('permission:pre-cadastros.visualizar')
+            ->name('foto');
+
         Route::get('{preCadastro}', [PreCadastroController::class, 'show'])
             ->middleware('permission:pre-cadastros.visualizar')
             ->name('show');
