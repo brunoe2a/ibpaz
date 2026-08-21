@@ -18,6 +18,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /**
@@ -85,6 +86,13 @@ class PreCadastroPublicoController extends Controller
         if ($identidade === null) {
             return redirect()->route('pre-cadastro.inicio');
         }
+
+        // A identificação expira em 30 minutos de propósito, por causa de
+        // computador compartilhado (recepção, secretaria) — sem isto, a
+        // ficha preenchida (CPF, endereço, família) continuaria acessível no
+        // histórico do navegador para quem apertasse "Voltar" na mesma
+        // máquina depois. Só esta tela: é a única com dado sensível.
+        Inertia::encryptHistory();
 
         return inertia('Publico/PreCadastro/Ficha', [
             'identificado' => $identidade->conferida(),

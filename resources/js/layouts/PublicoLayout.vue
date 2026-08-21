@@ -1,0 +1,46 @@
+<script setup lang="ts">
+/**
+ * Moldura das telas públicas do pré-cadastro (identificação, ficha, recibo).
+ *
+ * Não lê nada de `auth`, não monta sidebar nem menu de usuário — quem abre
+ * este link nunca fez login e não vai fazer. Os tokens (cor, radius,
+ * tipografia) e os componentes (`AppLogo`, `AppearanceTabs`) são os mesmos
+ * do resto do Adminator 2026; só a moldura é diferente do `AuthSplitLayout`,
+ * porque a ficha tem campo demais para o painel de duas colunas do login.
+ *
+ * Sem `titulo`/`descricao` como prop: a "Ficha" precisa mostrar uma
+ * descrição que muda com a etapa do formulário (reativa), e uma prop estática
+ * de layout não acompanharia isso. Por isso cada página monta o próprio
+ * cabeçalho dentro do slot, e este layout cuida só da moldura (cabeçalho com
+ * logo/tema, área de conteúdo e rodapé).
+ */
+import AppearanceTabs from '@/components/AppearanceTabs.vue';
+import AppLogo from '@/components/AppLogo.vue';
+</script>
+
+<template>
+    <div class="flex min-h-svh flex-col bg-background">
+        <header class="border-b border-border">
+            <div
+                class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6"
+            >
+                <div class="flex items-center gap-2.5">
+                    <AppLogo />
+                </div>
+                <AppearanceTabs />
+            </div>
+        </header>
+
+        <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+            <slot />
+        </main>
+
+        <footer
+            class="mx-auto w-full max-w-3xl px-4 pb-10 text-xs text-muted-foreground sm:px-6"
+        >
+            Seus dados são usados apenas para o cadastro de membros da Igreja
+            Batista da Paz e ficam sob responsabilidade da secretaria. Em caso
+            de dúvida, procure a secretaria da igreja.
+        </footer>
+    </div>
+</template>
