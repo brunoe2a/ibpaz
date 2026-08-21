@@ -48,6 +48,31 @@ export function somenteDigitos(valor?: string | null): string {
     return valor ? String(valor).replace(/\D/g, '') : '';
 }
 
+/**
+ * CPF mascarado, formatando parcialmente enquanto a pessoa digita.
+ *
+ * O corte em 11 dígitos é o que impede o campo de aceitar um "CPF" de 15
+ * números — validar isso só no backend deixaria a pessoa descobrir o erro
+ * depois de preencher a ficha inteira.
+ */
+export function formatarCpf(valor?: string | null): string {
+    const digitos = somenteDigitos(valor).slice(0, 11);
+
+    if (digitos.length <= 3) {
+        return digitos;
+    }
+
+    if (digitos.length <= 6) {
+        return `${digitos.slice(0, 3)}.${digitos.slice(3)}`;
+    }
+
+    if (digitos.length <= 9) {
+        return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`;
+    }
+
+    return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`;
+}
+
 /** `12/03/2026` a partir de `2026-03-12`. */
 export function formatarData(valor?: string | null): string {
     if (!valor) {
