@@ -16,6 +16,7 @@ use App\Http\Requests\RecusarPreCadastroRequest;
 use App\Models\Congregacao;
 use App\Models\PreCadastro;
 use App\Services\AprovarPreCadastro;
+use App\Services\FotoDePreCadastro;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -133,7 +134,19 @@ class PreCadastroController extends Controller
 
         $disco = Storage::disk(AprovarPreCadastro::DISCO_PRIVADO);
 
-        if ($preCadastro->foto === null || ! $disco->exists($preCadastro->foto)) {
+        // `foto` e mass-assignable e nao ha nada hoje que force o valor a
+        // vir de `FotoDePreCadastro::guardar()` — a coluna guarda so um
+        // caminho de texto. O adapter local do Flysystem ja bloqueia `..`,
+        // entao nao ha travessia de diretorio possivel agora, mas se algum
+        // escritor futuro deixar o cliente influenciar essa coluna, esta
+        // rota nao pode virar uma leitura livre do disco privado inteiro
+        // (inclusive `membros/*.jpg`, promovido na aprovacao). Confinar ao
+        // prefixo que este servico realmente usa fecha essa porta de
+        // antemao, mesmo sem um caminho de exploracao hoje.
+        $dentroDaPasta = $preCadastro->foto !== null
+            && str_starts_with($preCadastro->foto, FotoDePreCadastro::PASTA.'/');
+
+        if (! $dentroDaPasta || ! $disco->exists($preCadastro->foto)) {
             throw new NotFoundHttpException;
         }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, ImageOff } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
@@ -67,6 +67,10 @@ const { confirmAction } = useSwal();
 
 const pendente = computed(() => props.proposta.status === 'pendente');
 const modalRecusa = ref(false);
+/** A foto e servida por download() (Task 13) — qualquer falha no meio do
+ * caminho (arquivo removido, sessao expirada) chega aqui como erro de
+ * carregamento da tag <img>, nunca como uma tela quebrada em silencio. */
+const fotoComErro = ref(false);
 
 /**
  * A planilha antiga não trazia sexo. Se a proposta chegou sem, o revisor pode
@@ -409,11 +413,21 @@ function recusar(): void {
             </div>
 
             <img
-                v-if="proposta.tem_foto"
+                v-if="proposta.tem_foto && !fotoComErro"
                 :src="preCadastros.foto(proposta.id).url"
                 alt="Foto enviada no pré-cadastro"
                 class="mt-6 size-40 rounded-xl object-cover"
+                @error="fotoComErro = true"
             />
+            <div
+                v-else-if="proposta.tem_foto"
+                class="mt-6 flex size-40 flex-col items-center justify-center gap-1.5 rounded-xl bg-secondary text-muted-foreground"
+            >
+                <ImageOff class="size-6" />
+                <span class="text-center text-[11px] leading-tight"
+                    >Não foi possível carregar a foto</span
+                >
+            </div>
         </div>
 
         <div v-if="pendente" class="adm-card p-4 sm:p-6">

@@ -42,6 +42,28 @@ class FotoTest extends TestCase
         return new UploadedFile($caminho, 'foto.jpg', 'image/jpeg', test: true);
     }
 
+    /**
+     * JPEG minimo — so os marcadores que `getimagesize()` precisa para ler
+     * largura/altura do cabecalho SOF0, sem dado de pixel nenhum atras.
+     * Suficiente para provar o teto de pixels: `getimagesize()` nao
+     * decodifica a imagem para ler as dimensoes, e nem `guardar()` deveria
+     * chegar a tentar.
+     */
+    private function jpegComDimensoesEnormes(): UploadedFile
+    {
+        $largura = 65500;
+        $altura = 65500;
+
+        $corpo = "\x08".pack('n', $altura).pack('n', $largura)
+            ."\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01";
+        $sof0 = "\xFF\xC0".pack('n', 2 + strlen($corpo)).$corpo;
+
+        $caminho = tempnam(sys_get_temp_dir(), 'gigante').'.jpg';
+        file_put_contents($caminho, "\xFF\xD8".$sof0."\xFF\xD9");
+
+        return new UploadedFile($caminho, 'gigante.jpg', 'image/jpeg', test: true);
+    }
+
     public function test_aceita_jpeg_de_verdade(): void
     {
         $caminho = $this->servico()->guardar($this->jpegComExif());
@@ -49,6 +71,28 @@ class FotoTest extends TestCase
         $this->assertNotNull($caminho);
         Storage::disk('local')->assertExists($caminho);
         $this->assertStringEndsWith('.jpg', $caminho);
+
+        // `jpegComExif()` tem 120x120 — abaixo do LADO_MAXIMO, entao este e
+        // o unico teste que decodifica de verdade a saida do ramo "sem
+        // redimensionar" de reduzir(). Sem isto, um arquivo truncado ou
+        // corrompido por um aliasing entre $imagem e $reduzida passaria
+        // batido: os dois asserts acima so confirmam existencia e sufixo do
+        // nome, nunca que os bytes gravados sao uma imagem valida.
+        $temporario = tempnam(sys_get_temp_dir(), 'saida');
+        file_put_contents($temporario, Storage::disk('local')->get($caminho));
+
+        $this->assertNotFalse(getimagesize($temporario));
+    }
+
+    public function test_recusa_dimensoes_gigantescas(): void
+    {
+        // Bomba de descompressao: poucos bytes no arquivo, mas o cabecalho
+        // declara 65500x65500 (~4,3 bilhoes de pixels) — decodificar isso
+        // estouraria o memory_limit do PHP-FPM bem antes de reduzir() ter
+        // chance de agir. guardar() precisa recusar so de olhar as
+        // dimensoes do getimagesize(), sem chegar a chamar
+        // imagecreatefromstring().
+        $this->assertNull($this->servico()->guardar($this->jpegComDimensoesEnormes()));
     }
 
     public function test_o_conteudo_plantado_nao_sobrevive_ao_reencode(): void
@@ -132,6 +176,35 @@ class FotoTest extends TestCase
         $proposta = PreCadastro::factory()->create(['foto' => 'ibpaz/pre-cadastros/x.jpg']);
 
         $this->actingAs($lider)->get(route('pre-cadastros.foto', $proposta))->assertForbidden();
+    }
+
+    /**
+     * `test_lider_de_departamento_nao_ve_a_foto` acima nao prova
+     * `garantirAcesso()`: o papel de lider nao tem `pre-cadastros.visualizar`
+     * nenhuma, entao o 403 sai do middleware da rota, antes do controller. O
+     * Proof 3 do relatorio da Task 13 mostrou isso na pratica — tirar o
+     * middleware daquele teste vira 404, nao 500/403, porque
+     * `garantirAcesso()` deixa passar. Isolamento de tenant no `CLAUDE.md` da
+     * raiz pede teste proprio para toda leitura de dado nova: uma secretaria
+     * (que TEM a permissao) presa a uma congregacao tentando ver a foto de
+     * uma proposta de outra e o caso que de fato exercita a checagem.
+     */
+    public function test_secretaria_presa_a_uma_congregacao_nao_ve_a_foto_de_outra(): void
+    {
+        $sede = Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+        $secretaria = $this->usuarioComPapel(
+            Permissoes::PAPEL_SECRETARIA,
+            ['congregacao_id' => $sede->id],
+        );
+
+        $propostaDeFora = PreCadastro::factory()
+            ->for($filial, 'congregacao')
+            ->create(['foto' => 'ibpaz/pre-cadastros/x.jpg']);
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.foto', $propostaDeFora))
+            ->assertForbidden();
     }
 
     public function test_secretaria_baixa_a_foto_como_anexo(): void

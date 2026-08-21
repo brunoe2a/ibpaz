@@ -155,10 +155,15 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->middleware('permission:pre-cadastros.visualizar')
             ->name('index');
 
-        // `{preCadastro}/foto` antes de `{preCadastro}` (o show): mesmo motivo
-        // de `lote/aprovar` vir antes de `{preCadastro}/aprovar` logo abaixo —
-        // invertido, o Laravel casaria "foto" como se fosse continuacao do
-        // parametro {preCadastro} e esta rota nunca seria alcancada.
+        // `{preCadastro}/foto` perto de `{preCadastro}` (o show) e por
+        // leitura, nao por precisar vir antes. Diferente do par
+        // `lote/aprovar`/`{preCadastro}/aprovar` logo abaixo — as duas URIs
+        // de dois segmentos, onde a ordem de fato decide qual delas casa
+        // "lote" —, aqui o show e uma URI de UM segmento
+        // (`/pre-cadastros/{preCadastro}`) e esta e de DOIS
+        // (`/pre-cadastros/{preCadastro}/foto`): o padrao padrao do
+        // parametro de rota do Laravel exclui `/`, entao o show nunca
+        // casaria com `5/foto`, em qualquer ordem de registro.
         Route::get('{preCadastro}/foto', [PreCadastroController::class, 'foto'])
             ->middleware('permission:pre-cadastros.visualizar')
             ->name('foto');
