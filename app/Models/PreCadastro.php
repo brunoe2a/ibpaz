@@ -101,16 +101,28 @@ class PreCadastro extends Model
     }
 
     /**
-     * A tabela mais sensivel do recurso: CPF, endereco e foto capturados por
-     * um formulario publico sem autenticacao. Linha excluida e apagada de
-     * verdade (sem soft delete — proposta resolvida e historico, nao rascunho
-     * para restaurar), entao sem isto uma proposta expurgada nao deixaria
-     * rastro nenhum. Ver regra de LGPD/Activity Log no CLAUDE.md da raiz.
+     * So os campos de CONTROLE vao pro log — nunca o payload da ficha.
+     *
+     * `pre_cadastros` nao tem soft delete (decisao explicita: proposta
+     * resolvida e historico, nao rascunho para restaurar), e as linhas do
+     * activity_log **sobrevivem** ao delete da linha original. `logFillable()`
+     * gravaria CPF, endereco, telefone e email dentro de
+     * `activity_log.attribute_changes` — a pessoa perderia o dado da tabela e
+     * ele reapareceria intacto no log, que hoje nao tem limpeza automatica
+     * agendada em lugar nenhum do projeto. O objetivo aqui e so nao perder o
+     * rastro da **decisao**
+     * (quem aprovou/recusou, quando, por que) quando a proposta some — nao
+     * duplicar o documento da pessoa numa segunda tabela.
+     *
+     * Nao trocar de volta para `logFillable()` "por consistencia" com
+     * `Membro`/`CandidatoBatismo`: os dois tem `SoftDeletes`, entao a
+     * historia de apagamento deles ja e parcial e o log nao contradiz
+     * nenhuma garantia. Aqui contradiz.
      */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logFillable()
+            ->logOnly(['status', 'membro_id', 'origem', 'revisado_por', 'revisado_em', 'motivo_recusa'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
             ->useLogName('pre-cadastro');

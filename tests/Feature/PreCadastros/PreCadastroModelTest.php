@@ -8,6 +8,7 @@ use App\Models\Congregacao;
 use App\Models\PreCadastro;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class PreCadastroModelTest extends TestCase
@@ -83,5 +84,34 @@ class PreCadastroModelTest extends TestCase
         ]);
 
         $this->assertSame(1, PreCadastro::query()->pendentes()->count());
+    }
+
+    /**
+     * R4-4: `logOnly()` deve gravar a decisao (o campo de controle `status`)
+     * sem nunca gravar o payload da ficha (`cpf`) — nem nos valores novos,
+     * nem nos antigos, porque `attribute_changes` sobrevive ao delete da
+     * linha e nao tem limpeza automatica agendada.
+     */
+    public function test_mudanca_de_status_grava_activity_log_sem_expor_o_cpf(): void
+    {
+        $proposta = PreCadastro::factory()->create(['cpf' => '00474330192']);
+
+        $proposta->status = StatusPreCadastro::Aprovado;
+        $proposta->save();
+
+        $atividades = Activity::query()
+            ->where('subject_type', PreCadastro::class)
+            ->where('subject_id', $proposta->id)
+            ->get();
+
+        $this->assertNotEmpty($atividades, 'Esperava pelo menos uma atividade registrada.');
+
+        foreach ($atividades as $atividade) {
+            $this->assertArrayNotHasKey('cpf', $atividade->attribute_changes['attributes'] ?? []);
+            $this->assertArrayNotHasKey('cpf', $atividade->attribute_changes['old'] ?? []);
+        }
+
+        $atividadeDeAprovacao = $atividades->last();
+        $this->assertArrayHasKey('status', $atividadeDeAprovacao->attribute_changes['attributes'] ?? []);
     }
 }
