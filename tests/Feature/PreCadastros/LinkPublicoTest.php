@@ -44,6 +44,20 @@ class LinkPublicoTest extends TestCase
         ]);
     }
 
+    /** Identidade nao confirmada (sem vinculo) para um CPF arbitrario. */
+    private function identificadoComCpf(string $cpf): void
+    {
+        $this->withSession([
+            IdentidadePublica::CHAVE => [
+                'cpf' => $cpf,
+                'data_nascimento' => '1980-05-05',
+                'membro_id' => null,
+                'pre_cadastro_id' => null,
+                'expira_em' => now()->addMinutes(30)->getTimestamp(),
+            ],
+        ]);
+    }
+
     /**
      * Um `Membro` real com o CPF de teste, para os cenarios que precisam de
      * identidade **confirmada** — reenviar so reaproveita a propria proposta
@@ -175,16 +189,29 @@ class LinkPublicoTest extends TestCase
      * `conferida()` em `enviar()`, esse mesmo desenho permitia que quem
      * soubesse o CPF de outra pessoa (informacao rotineiramente disponivel
      * no Brasil) identificasse com qualquer data de nascimento e assumisse —
-     * sobrescrevendo campos, apagando filhos, apagando a foto — a proposta
-     * pendente de quem esse CPF pertence de verdade.
+     * sobrescrevendo campos, apagando o vinculo com `Membro`, apagando
+     * filhos, apagando a foto — a proposta pendente de quem esse CPF
+     * pertence de verdade.
+     *
+     * A ficha (`membro_id`, um filho, uma foto) da vitima cobre os tres
+     * outros estragos que o C1 original causava — so o `nome` seria
+     * insuficiente, porque o payload do invasor manda o mesmo
+     * `congregacao_id` da vitima de qualquer jeito (uma asserção nesse campo
+     * passaria mesmo sem a correção).
      */
     public function test_identidade_nao_confirmada_nao_sobrescreve_proposta_pendente_de_outra_pessoa(): void
     {
+        $membro = $this->membroConfirmado();
+
         $vitima = PreCadastro::factory()->create([
             'cpf' => self::CPF,
             'nome' => 'Vítima',
             'congregacao_id' => $this->sede->id,
+            'membro_id' => $membro->id,
+            'foto' => 'ibpaz/pre-cadastros/vitima.jpg',
         ]);
+        $vitima->filhos()->create(['nome' => 'Filho da Vítima', 'data_nascimento' => '2015-01-01']);
+        Storage::disk('local')->put($vitima->foto, 'conteudo-da-foto-da-vitima');
 
         // `identificado()` sem argumento grava membro_id e pre_cadastro_id
         // nulos na sessao — identidade nao confirmada, exatamente o que uma
@@ -194,10 +221,96 @@ class LinkPublicoTest extends TestCase
         $this->post(route('pre-cadastro.enviar'), $this->ficha(['nome' => 'Invasor']))
             ->assertRedirect(route('pre-cadastro.recibo'));
 
-        $this->assertSame(1, PreCadastro::count());
+        // A proposta da vitima continua intocada nos quatro pontos que o
+        // sequestro original alcancava.
         $vitima->refresh();
         $this->assertSame('Vítima', $vitima->nome);
-        $this->assertSame($this->sede->id, $vitima->congregacao_id);
+        $this->assertSame($membro->id, $vitima->membro_id);
+        $this->assertSame(1, $vitima->filhos()->count());
+        Storage::disk('local')->assertExists($vitima->foto);
+
+        // A ficha do invasor nao sumiu em silencio: foi gravada em
+        // quarentena, fora da fila normal, visivel para a secretaria decidir.
+        $quarentena = PreCadastro::where('status', StatusPreCadastro::Quarentena)->first();
+        $this->assertNotNull($quarentena);
+        $this->assertSame('Invasor', $quarentena->nome);
+        $this->assertNull($quarentena->membro_id);
+        $this->assertSame(self::CPF, $quarentena->cpf);
+
+        $this->assertSame(2, PreCadastro::count());
+    }
+
+    /**
+     * O equivalente, no envio, do teste que sustenta `identificar()`
+     * (`PreCadastroPublicoTest::test_data_errada_e_cpf_inexistente_sao_indistinguiveis`):
+     * identidade nao confirmada colidindo com uma proposta pendente alheia e
+     * identidade nao confirmada sobre um CPF completamente livre precisam
+     * produzir a mesma resposta em todo canal observavel. Sem isto, dois
+     * canais ficam abertos: **tempo** (a colisao pulando a gravacao inteira
+     * seria mensuravel por quem testa CPFs) e **sequencia do protocolo** (a
+     * colisao nao gravando nada faria o autoincrement nao avancar, revelando
+     * "este CPF ja tem proposta" a quem submeter um CPF descartavel logo
+     * depois e comparar os dois numeros).
+     */
+    public function test_colisao_nao_confirmada_e_cpf_livre_sao_indistinguiveis(): void
+    {
+        PreCadastro::factory()->create([
+            'cpf' => self::CPF,
+            'congregacao_id' => $this->sede->id,
+        ]);
+
+        $cpfLivre = '06361063909';
+
+        $antesDaColisao = PreCadastro::count();
+        $this->identificadoComCpf(self::CPF);
+        $comColisao = $this->post(route('pre-cadastro.enviar'), $this->ficha());
+        $sessaoComColisao = session()->all();
+        $propsComColisao = $this->get(route('pre-cadastro.recibo'))->inertiaProps();
+
+        $this->flushSession();
+
+        $antesDoLivre = PreCadastro::count();
+        $this->identificadoComCpf($cpfLivre);
+        $semColisao = $this->post(route('pre-cadastro.enviar'), $this->ficha());
+        $sessaoSemColisao = session()->all();
+        $propsSemColisao = $this->get(route('pre-cadastro.recibo'))->inertiaProps();
+
+        // O ponto que a comparacao de sessao/props abaixo **nao** capta: os
+        // dois envios precisam gravar uma linha nova cada um. Um early-return
+        // que devolve o recibo de `$existente` sem escrever produz a mesma
+        // sessao e as mesmas props (o unico prop da tela e o protocolo, que
+        // ja fica de fora da comparacao) — so a contagem de linhas denuncia
+        // que a colisao descartou a ficha em vez de gravar. Ver a prova de
+        // sensibilidade no relatorio: revertida para o early-return da rodada
+        // anterior, so estas duas asserções (nao as de sessao/props) ficam
+        // vermelhas.
+        $this->assertSame(1, PreCadastro::count() - $antesDoLivre, 'O CPF livre precisa gravar uma linha nova.');
+        $this->assertSame(
+            1,
+            $antesDoLivre - $antesDaColisao,
+            'A colisao nao confirmada precisa gravar uma linha nova (quarentena), nao descartar a ficha.',
+        );
+
+        $this->assertSame($comColisao->getStatusCode(), $semColisao->getStatusCode());
+        $this->assertSame(
+            $comColisao->headers->get('Location'),
+            $semColisao->headers->get('Location'),
+        );
+
+        // `_token` e ruido do `flushSession()` entre os dois envios (gira o
+        // CSRF por seguranca, sem relacao com o comportamento sob teste). O
+        // protocolo e o unico dado que os dois casos tem, de proposito,
+        // diferente — cada envio grava a propria linha, com o proprio id.
+        // `session()->put('pre_cadastro.protocolo', ...)` usa `Arr::set()`
+        // por baixo, entao a chave fica aninhada (`['pre_cadastro']['protocolo']`),
+        // nao numa chave plana com ponto no nome. Tirando os dois, sessao e
+        // props precisam ser identicas byte a byte.
+        unset($sessaoComColisao['_token'], $sessaoSemColisao['_token']);
+        unset($sessaoComColisao['pre_cadastro']['protocolo'], $sessaoSemColisao['pre_cadastro']['protocolo']);
+        $this->assertSame($sessaoComColisao, $sessaoSemColisao);
+
+        unset($propsComColisao['protocolo'], $propsSemColisao['protocolo']);
+        $this->assertSame($propsComColisao, $propsSemColisao);
     }
 
     public function test_consentimento_e_obrigatorio(): void
@@ -330,10 +443,65 @@ class LinkPublicoTest extends TestCase
     }
 
     /**
+     * I1 da revisao de seguranca: mover a exclusao da foto antiga para
+     * `DB::afterCommit()` protege contra reverter com o arquivo ja apagado
+     * do disco — mas nada garantia que o arquivo *de fato* sumisse depois de
+     * um reenvio bem-sucedido de verdade. Sem este teste, um `afterCommit`
+     * que nunca disparasse (callback esquecido, condicao invertida) deixaria
+     * a suite inteira verde enquanto arquivos orfaos se acumulassem no disco
+     * privado.
+     */
+    public function test_reenvio_com_foto_nova_apaga_a_foto_antiga_do_disco(): void
+    {
+        $membro = $this->membroConfirmado();
+        $this->identificado($membro->id);
+
+        $imagem1 = imagecreatetruecolor(60, 60);
+        $origem1 = tempnam(sys_get_temp_dir(), 'foto1').'.jpg';
+        imagejpeg($imagem1, $origem1);
+        imagedestroy($imagem1);
+
+        $this->post(route('pre-cadastro.enviar'), $this->ficha([
+            'foto' => new UploadedFile($origem1, 'primeira.jpg', 'image/jpeg', test: true),
+        ]))->assertRedirect(route('pre-cadastro.recibo'));
+
+        $fotoAntiga = PreCadastro::first()?->foto;
+        $this->assertNotNull($fotoAntiga);
+        Storage::disk('local')->assertExists($fotoAntiga);
+
+        $this->identificado($membro->id);
+
+        $imagem2 = imagecreatetruecolor(60, 60);
+        $origem2 = tempnam(sys_get_temp_dir(), 'foto2').'.jpg';
+        imagejpeg($imagem2, $origem2);
+        imagedestroy($imagem2);
+
+        $this->post(route('pre-cadastro.enviar'), $this->ficha([
+            'foto' => new UploadedFile($origem2, 'segunda.jpg', 'image/jpeg', test: true),
+        ]))->assertRedirect(route('pre-cadastro.recibo'));
+
+        $fotoNova = PreCadastro::first()?->foto;
+        $this->assertNotNull($fotoNova);
+        $this->assertNotSame($fotoAntiga, $fotoNova);
+
+        Storage::disk('local')->assertExists($fotoNova);
+        Storage::disk('local')->assertMissing($fotoAntiga);
+    }
+
+    /**
      * I2 da revisao de seguranca: o ramo `guardar() === null` nunca era
      * exercitado — "upload que falha nao apaga a foto existente" era
      * verdade so por acidente de leitura de codigo, sem teste nenhum
      * defendendo isso do proximo edit.
+     *
+     * As asserções de redirect/sem-erro em cada `post()` sao a diferença
+     * entre este teste provar alguma coisa e passar sem nunca entrar no
+     * ramo que ele existe para fixar: se `jpegComDimensoesEnormes()` algum
+     * dia fosse recusado pelas regras `image`/`mimes` do FormRequest (em vez
+     * de passar na validação e so ser recusado depois, dentro de
+     * `guardar()`), o segundo envio falharia a validação e nunca chegaria
+     * perto do branch — e sem pinar o sucesso aqui, o teste continuaria
+     * verde por acidente.
      */
     public function test_falha_no_upload_nao_apaga_a_foto_existente(): void
     {
@@ -347,7 +515,7 @@ class LinkPublicoTest extends TestCase
 
         $this->post(route('pre-cadastro.enviar'), $this->ficha([
             'foto' => new UploadedFile($origem, 'minha.jpg', 'image/jpeg', test: true),
-        ]));
+        ]))->assertRedirect(route('pre-cadastro.recibo'));
 
         $fotoOriginal = PreCadastro::first()?->foto;
         $this->assertNotNull($fotoOriginal);
@@ -356,7 +524,9 @@ class LinkPublicoTest extends TestCase
 
         $this->post(route('pre-cadastro.enviar'), $this->ficha([
             'foto' => $this->jpegComDimensoesEnormes(),
-        ]));
+        ]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('pre-cadastro.recibo'));
 
         $proposta = PreCadastro::first();
 
@@ -414,6 +584,45 @@ class LinkPublicoTest extends TestCase
 
         $this->assertSame(1, PreCadastro::count());
         $this->assertNotNull(PreCadastro::pendentes()->firstWhere('cpf', self::CPF));
+    }
+
+    /**
+     * Item menor da revisao de seguranca: quando a identidade e confirmada
+     * (o CPF e comprovadamente da mesma pessoa que esta enviando), perder a
+     * corrida de M4 nao pode descartar a ficha que ela preencheu so porque a
+     * outra aba venceu — reaplica os dados dela sobre a proposta vencedora,
+     * em vez de so mostrar o recibo com o conteudo de quem chegou primeiro.
+     */
+    public function test_disputa_de_envio_simultaneo_com_identidade_confirmada_reaplica_os_dados(): void
+    {
+        $membro = $this->membroConfirmado();
+        $this->identificado($membro->id);
+
+        $jaCriouConcorrente = false;
+
+        DB::listen(function (QueryExecuted $evento) use (&$jaCriouConcorrente): void {
+            if ($jaCriouConcorrente || ! in_array(self::CPF, $evento->bindings, true)) {
+                return;
+            }
+
+            $jaCriouConcorrente = true;
+
+            // A "outra aba" que ganhou a corrida — nome deliberadamente
+            // diferente do que esta submissao vai mandar, para o teste
+            // conseguir distinguir "so mostrou o recibo de quem ganhou" de
+            // "reaplicou os meus dados por cima".
+            PreCadastro::factory()->create([
+                'cpf' => self::CPF,
+                'nome' => 'Nome Da Outra Aba',
+                'congregacao_id' => $this->sede->id,
+            ]);
+        });
+
+        $this->post(route('pre-cadastro.enviar'), $this->ficha(['nome' => 'Nome Desta Submissao']))
+            ->assertRedirect(route('pre-cadastro.recibo'));
+
+        $this->assertSame(1, PreCadastro::count());
+        $this->assertSame('Nome Desta Submissao', PreCadastro::first()?->nome);
     }
 
     public function test_rate_limit_do_envio(): void

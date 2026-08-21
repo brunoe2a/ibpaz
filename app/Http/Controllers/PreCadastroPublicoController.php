@@ -120,99 +120,148 @@ class PreCadastroPublicoController extends Controller
         $filhos = $dados['filhos'] ?? [];
         unset($dados['filhos'], $dados['foto'], $dados['consentimento']);
 
+        // Processada uma unica vez, fora de qualquer transacao: decodificar e
+        // reencodificar (Task 13) e caro, e o custo precisa ser o mesmo em
+        // toda submissao com foto — inclusive a que cai em quarentena
+        // abaixo. Repetir isso por tentativa, ou so em alguns ramos,
+        // reabriria exatamente o canal de tempo que este metodo existe para
+        // fechar. `null` quando nao ha foto nova ou o upload falhou.
+        $novaFoto = $request->hasFile('foto') ? $fotos->guardar($request->file('foto')) : null;
+
         // Fora de qualquer transacao de proposito: e o que deixa o `catch`
         // mais abaixo diferenciar "ninguem tinha proposta pendente quando eu
         // olhei" (a corrida genuina de duas abas) do resto — ver o comentario
         // la.
         $existente = PreCadastro::query()->pendentes()->firstWhere('cpf', $identidade->cpf);
 
-        if ($existente !== null && ! $identidade->conferida()) {
-            // Identidade **nao confirmada** colidindo com proposta pendente
-            // de outra pessoa: quem so digitou um CPF (sem acertar a data de
-            // nascimento) nunca pode assumir a ficha de quem esse CPF
-            // pertence de verdade. Isto nao e um erro a devolver — "este CPF
-            // ja tem proposta" e exatamente o oraculo que `identificar()`
-            // (Task 12) existe para nao vazar — entao a resposta e o mesmo
-            // recibo de sempre, sem gravar nada.
-            return $this->receberRecibo($request, $existente);
-        }
+        // Identidade **nao confirmada** colidindo com proposta pendente de
+        // outra pessoa: quem so digitou um CPF (sem acertar a data de
+        // nascimento) nunca pode assumir a ficha de quem esse CPF pertence
+        // de verdade. Isto NAO significa descartar a ficha em silencio (isso
+        // apagaria para sempre o envio de um visitante honesto que so errou
+        // a propria data, e da a quem esta testando CPFs um oraculo de
+        // tempo E de sequencia de protocolo) — grava numa proposta separada,
+        // em quarentena, visivel na fila para a secretaria decidir. Ver o
+        // enum `StatusPreCadastro::Quarentena`.
+        $colisaoNaoConfirmada = $existente !== null && ! $identidade->conferida();
 
         try {
-            $proposta = DB::transaction(function () use ($request, $dados, $filhos, $identidade, $fotos, $existente): PreCadastro {
+            $proposta = DB::transaction(function () use ($request, $dados, $filhos, $identidade, $fotos, $existente, $novaFoto, $colisaoNaoConfirmada): PreCadastro {
                 // So reaproveita a proposta pendente encontrada acima quando a
                 // identidade e confirmada: reenviar corrige a propria ficha em
                 // vez de empilhar uma segunda na fila do mesmo CPF, sem nunca
                 // sobrescrever a proposta de outra pessoa.
-                $proposta = $identidade->conferida() ? ($existente ?? new PreCadastro) : new PreCadastro;
+                $proposta = ($identidade->conferida() && $existente !== null) ? $existente : new PreCadastro;
+                $status = $colisaoNaoConfirmada ? StatusPreCadastro::Quarentena : StatusPreCadastro::Pendente;
 
-                $proposta->fill($dados);
-
-                // O CPF **sempre** vem da sessao. O campo do formulario e so
-                // exibicao: aceitar o do request deixaria qualquer pessoa cadastrar
-                // ficha em nome de outra.
-                $proposta->cpf = $identidade->cpf;
-
-                // `?? $proposta->membro_id` — nunca sobrescreve com null: a
-                // unica forma de a identidade confirmada trazer `membroId`
-                // nulo e reaproveitar uma proposta que ja nasceu sem vinculo
-                // com `Membro`, nunca uma que ja apontava para um real.
-                $proposta->membro_id = $identidade->membroId ?? $proposta->membro_id;
-                $proposta->origem = OrigemPreCadastro::LinkPublico;
-                $proposta->status = StatusPreCadastro::Pendente;
-                $proposta->consentimento_em = now();
-                $proposta->consentimento_ip = $request->ip();
-
-                if ($request->hasFile('foto')) {
-                    $novaFoto = $fotos->guardar($request->file('foto'));
-
-                    if ($novaFoto !== null) {
-                        $fotoAnterior = $proposta->foto;
-                        $proposta->foto = $novaFoto;
-
-                        if ($fotoAnterior !== null) {
-                            // So depois do commit: apagar aqui dentro deixaria
-                            // um ponteiro para um arquivo que sumiu se algo
-                            // depois lancar e a transacao reverter `foto` de
-                            // volta (mesmo raciocinio de
-                            // `AprovarPreCadastro::aprovar()`).
-                            DB::afterCommit(fn () => $fotos->apagar($fotoAnterior));
-                        }
-                    }
-                }
-
-                $proposta->save();
-
-                // A lista de filhos e substituida, nao somada: quem tirou um filho
-                // da lista esta corrigindo a ficha, nao pedindo para manter os dois.
-                $proposta->filhos()->delete();
-
-                foreach ($filhos as $filho) {
-                    $proposta->filhos()->create($filho);
-                }
-
-                return $proposta;
+                return $this->gravarProposta($proposta, $request, $dados, $filhos, $identidade, $fotos, $novaFoto, $status);
             });
         } catch (QueryException $erro) {
             if (! $this->ehColisaoDeCpfPendente($erro)) {
+                $fotos->apagar($novaFoto);
+
                 throw $erro;
             }
 
             // Duas abas ou duplo clique: as duas leram "sem proposta
             // pendente" antes de qualquer uma escrever, e as duas tentaram
             // gravar. Quem perde a corrida esbarra aqui no unique de
-            // `cpf_pendente` — a ficha da pessoa nao se perdeu, so nao foi
-            // ela quem "ganhou" a linha. Mostra o recibo de quem ganhou, em
-            // vez de um 500 depois de um formulario longo.
+            // `cpf_pendente`.
             $vencedora = PreCadastro::query()->pendentes()->firstWhere('cpf', $identidade->cpf);
 
             if ($vencedora === null) {
+                $fotos->apagar($novaFoto);
+
                 throw $erro;
             }
+
+            if ($identidade->conferida()) {
+                // O CPF e comprovadamente da mesma pessoa que esta enviando
+                // — a ficha dela nao pode ser descartada so porque a outra
+                // aba venceu a corrida. Reaplica os dados dela sobre a
+                // proposta vencedora, numa transacao nova (a anterior ja
+                // reverteu por inteiro).
+                $proposta = DB::transaction(fn (): PreCadastro => $this->gravarProposta(
+                    $vencedora, $request, $dados, $filhos, $identidade, $fotos, $novaFoto, StatusPreCadastro::Pendente,
+                ));
+
+                return $this->receberRecibo($request, $proposta);
+            }
+
+            // Identidade nao confirmada perdendo a corrida contra uma
+            // proposta que ja existia: mesmo raciocinio da colisao nao
+            // confirmada de cima — nunca sobrescreve a proposta alheia. Ao
+            // contrario daquele caso, aqui nao ha nada a preservar em
+            // quarentena: a proposta vencedora ja e a mesma linha que a
+            // checagem de colisao teria achado, entao so falta descartar a
+            // foto que foi processada de graca e mostrar o recibo dela.
+            $fotos->apagar($novaFoto);
 
             return $this->receberRecibo($request, $vencedora);
         }
 
         return $this->receberRecibo($request, $proposta);
+    }
+
+    /**
+     * Aplica os dados validados (mais CPF, vinculo e controle) numa proposta
+     * e grava — usada tanto no caminho normal quanto no retry de M4 contra a
+     * proposta vencedora, para as duas gravarem exatamente da mesma forma.
+     *
+     * @param  array<string, mixed>  $dados
+     * @param  list<array{nome: string, data_nascimento: string|null}>  $filhos
+     */
+    private function gravarProposta(
+        PreCadastro $proposta,
+        Request $request,
+        array $dados,
+        array $filhos,
+        IdentidadePublica $identidade,
+        FotoDePreCadastro $fotos,
+        ?string $novaFoto,
+        StatusPreCadastro $status,
+    ): PreCadastro {
+        $proposta->fill($dados);
+
+        // O CPF **sempre** vem da sessao. O campo do formulario e so
+        // exibicao: aceitar o do request deixaria qualquer pessoa cadastrar
+        // ficha em nome de outra.
+        $proposta->cpf = $identidade->cpf;
+
+        // `?? $proposta->membro_id` — nunca sobrescreve com null: a unica
+        // forma de a identidade confirmada trazer `membroId` nulo e
+        // reaproveitar uma proposta que ja nasceu sem vinculo com `Membro`,
+        // nunca uma que ja apontava para um real.
+        $proposta->membro_id = $identidade->membroId ?? $proposta->membro_id;
+        $proposta->origem = OrigemPreCadastro::LinkPublico;
+        $proposta->status = $status;
+        $proposta->consentimento_em = now();
+        $proposta->consentimento_ip = $request->ip();
+
+        if ($novaFoto !== null) {
+            $fotoAnterior = $proposta->foto;
+            $proposta->foto = $novaFoto;
+
+            if ($fotoAnterior !== null) {
+                // So depois do commit: apagar aqui dentro deixaria um
+                // ponteiro para um arquivo que sumiu se algo depois lancar e
+                // a transacao reverter `foto` de volta (mesmo raciocinio de
+                // `AprovarPreCadastro::aprovar()`).
+                DB::afterCommit(fn () => $fotos->apagar($fotoAnterior));
+            }
+        }
+
+        $proposta->save();
+
+        // A lista de filhos e substituida, nao somada: quem tirou um filho
+        // da lista esta corrigindo a ficha, nao pedindo para manter os dois.
+        $proposta->filhos()->delete();
+
+        foreach ($filhos as $filho) {
+            $proposta->filhos()->create($filho);
+        }
+
+        return $proposta;
     }
 
     public function recibo(Request $request): Response|RedirectResponse
@@ -261,7 +310,10 @@ class PreCadastroPublicoController extends Controller
      */
     private function ehColisaoDeCpfPendente(QueryException $erro): bool
     {
-        return $erro->getCode() === '23000' && str_contains($erro->getMessage(), 'cpf_pendente');
+        // `errorInfo[0]` e o SQLSTATE que o driver PDO devolveu de verdade —
+        // mais confiavel que `getCode()`, que alguns drivers deixam vazio ou
+        // preenchem com outra coisa.
+        return ($erro->errorInfo[0] ?? null) === '23000' && str_contains($erro->getMessage(), 'cpf_pendente');
     }
 
     /**
