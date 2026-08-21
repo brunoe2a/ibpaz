@@ -150,12 +150,20 @@ class LeitorDeFichaAntigaTest extends TestCase
 
     public function test_arquivo_corrompido_e_recusado(): void
     {
-        // Arquivo com extensao .xls mas conteudo ilegivel: o parser do
-        // PhpSpreadsheet lanca excecao ao tentar abrir, e matriz() precisa
-        // converter isso em PlanilhaIlegivel — nao deixar a excecao interna
-        // do PhpSpreadsheet vazar para quem chama.
+        // Bytes aleatorios, nao texto: um .xls com texto puro tem mime
+        // "text/plain", que o Reader\Csv do PhpSpreadsheet aceita
+        // (canRead() inclui "text/plain" na lista de tipos suportados) —
+        // IOFactory acabaria escolhendo o leitor de CSV, load() teria
+        // sucesso, e o unico jeito de sobrar PlanilhaIlegivel seria pela
+        // falta de cabecalho reconhecivel, o mesmo caminho que
+        // test_planilha_sem_cabecalho_reconhecivel_e_recusada ja cobre.
+        // random_bytes() e "application/octet-stream" (ou equivalente),
+        // que nenhum leitor aceita: IOFactory nao acha reader, load()
+        // lanca, e matriz() precisa converter isso em PlanilhaIlegivel —
+        // nao deixar a excecao interna do PhpSpreadsheet vazar para quem
+        // chama. E esse o branch que este teste cobre.
         $caminho = tempnam(sys_get_temp_dir(), 'ficha').'.xls';
-        file_put_contents($caminho, 'isto nao e uma planilha, so texto qualquer');
+        file_put_contents($caminho, random_bytes(2048));
         $this->temporarios[] = $caminho;
 
         $this->expectException(PlanilhaIlegivel::class);
