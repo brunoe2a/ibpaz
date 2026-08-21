@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use RuntimeException;
-
 /**
  * A proposta de atualizacao aponta para uma ficha que nao esta mais disponivel.
  *
@@ -14,7 +12,7 @@ use RuntimeException;
  * silencioso demais — melhor um erro tratavel, que o lote reporta, do que um
  * `ModelNotFoundException` cru estourando o processamento inteiro.
  */
-class FichaAlvoIndisponivel extends RuntimeException
+class FichaAlvoIndisponivel extends FalhaAoAprovarProposta
 {
     public function __construct(
         public readonly int $propostaId,

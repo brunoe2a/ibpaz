@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use RuntimeException;
-
 /**
  * A copia de um arquivo para o disco de destino nao foi gravada.
  *
@@ -14,7 +12,7 @@ use RuntimeException;
  * havia nada para mover", e o chamador apagaria o unico ponteiro para a foto
  * sem ela ter chegado em lugar nenhum.
  */
-class FalhaAoMoverArquivo extends RuntimeException
+class FalhaAoMoverArquivo extends FalhaAoAprovarProposta
 {
     public function __construct(string $origem, string $destino)
     {

@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use RuntimeException;
-
 /**
  * Duas fichas disputando o mesmo CPF.
  *
@@ -11,7 +9,7 @@ use RuntimeException;
  * ao aprovar um pre-cadastro. Nos dois casos a saida e a mesma — parar e
  * oferecer o vinculo com a ficha que ja existe, nunca criar a segunda.
  */
-class ConflitoDeCpf extends RuntimeException
+class ConflitoDeCpf extends FalhaAoAprovarProposta
 {
     public function __construct(
         public readonly string $cpf,

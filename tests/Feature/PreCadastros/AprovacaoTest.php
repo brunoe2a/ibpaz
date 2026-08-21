@@ -13,9 +13,14 @@ use App\Models\Membro;
 use App\Models\MembroHistoricoStatus;
 use App\Models\PreCadastro;
 use App\Services\AprovarPreCadastro;
+use App\Services\ArquivoDoSistema;
 use App\Services\GerenciarStatusDoMembro;
 use App\Support\Permissoes;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Mockery;
 use RuntimeException;
 use Tests\Concerns\CriaUsuariosComPapel;
 use Tests\TestCase;
@@ -189,6 +194,66 @@ class AprovacaoTest extends TestCase
         $this->assertSame('Professora', $aprovado->ocupacao_principal);
     }
 
+    public function test_mover_sem_origem_disponivel_nao_apaga_o_ponteiro_da_foto(): void
+    {
+        // mover() devolve null (sem lancar) quando a origem nao existe — isso
+        // nao e "a copia deu certo" e nao pode apagar o ponteiro que a
+        // proposta ja tinha, como se a foto tivesse migrado com sucesso.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $proposta = PreCadastro::factory()->create([
+            'cpf' => '00474330192',
+            'foto' => 'privado/nao-existe-mais.jpg',
+        ]);
+
+        $this->servico()->aprovar($proposta, $admin);
+
+        $this->assertSame('privado/nao-existe-mais.jpg', $proposta->fresh()?->foto);
+    }
+
+    public function test_falha_apos_trocar_a_foto_nao_apaga_a_foto_antiga_do_membro(): void
+    {
+        // Mesmo raciocinio do delete adiado em ArquivoDoSistema::mover()
+        // (achado 10), agora do lado do destino: apagar a foto antiga do
+        // membro sincronamente, dentro da transacao, deixaria o arquivo
+        // sumido se algo depois lancasse e a transacao revertesse
+        // `membros.foto` de volta para o caminho antigo.
+        //
+        // Forcar `nome` a nulo corrompe so o objeto em memoria (nao o banco),
+        // entao o `atualizar()` de cima ja rodou normalmente — `campos()`
+        // ignora nulo (achado 6) — e a falha so acontece no ULTIMO passo,
+        // `$proposta->save()`, depois que a foto ja foi trocada. E exatamente
+        // o "algo depois daqui lanca" que o comentario do codigo descreve.
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sede = Congregacao::factory()->sede()->create();
+        $membro = Membro::factory()->for($sede)->create([
+            'cpf' => '00474330192',
+            'foto' => 'membros/foto-antiga.jpg',
+        ]);
+
+        $proposta = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'membro_id' => $membro->id,
+            'cpf' => '00474330192',
+            'foto' => 'privado/foto-nova.jpg',
+        ]);
+        $proposta->forceFill(['nome' => null]);
+
+        $this->mock(ArquivoDoSistema::class, function ($mock): void {
+            $mock->shouldReceive('mover')->once()->andReturn('membros/foto-nova.jpg');
+            // Se apagar() fosse sincrono (o bug do achado C), ele rodaria
+            // antes da falha simulada abaixo e este ->never() cairia.
+            $mock->shouldReceive('apagar')->never();
+        });
+
+        try {
+            $this->servico()->aprovar($proposta, $admin);
+            $this->fail('esperava falha ao salvar a proposta com nome nulo');
+        } catch (QueryException) {
+            // esperado: `pre_cadastros.nome` e NOT NULL.
+        }
+
+        $this->assertSame('membros/foto-antiga.jpg', $membro->fresh()?->foto);
+    }
+
     public function test_aprovar_com_ajustes_do_revisor(): void
     {
         // O revisor completa o que a planilha nao trazia — sexo, por exemplo.
@@ -314,6 +379,46 @@ class AprovacaoTest extends TestCase
         $this->assertCount(1, $resultado->conflitos);
         $this->assertSame('Ficha Apagada', $resultado->conflitos[0]['nome']);
         $this->assertSame(StatusPreCadastro::Pendente, $propostaComFichaApagada->fresh()?->status);
+    }
+
+    public function test_lote_reporta_falha_de_foto_sem_perder_as_demais_propostas(): void
+    {
+        // A mesma familia de hazard das duas anteriores, agora pelo lado do
+        // arquivo: um soluco de escrita (S3, disco cheio) no meio de um lote
+        // de 740 nao pode custar as propostas que vem depois dela.
+        // `FalhaAoMoverArquivo` so foi criada nesta rodada — sem ela herdar de
+        // `FalhaAoAprovarProposta` e sem o catch de `aprovarEmLote()` capturar
+        // a base, essa excecao escaparia do laco (o mesmo defeito do achado 1,
+        // reaberto pela porta que o achado 2 abriu).
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sede = Congregacao::factory()->sede()->create();
+
+        config(['filesystems.default' => 'local']);
+
+        $disco = Mockery::mock(Filesystem::class);
+        $disco->shouldReceive('exists')->once()->with('privado/foto.jpg')->andReturnTrue();
+        $disco->shouldReceive('get')->once()->with('privado/foto.jpg')->andReturn('conteudo-da-foto');
+        $disco->shouldReceive('put')->once()->andReturnFalse();
+        $disco->shouldNotReceive('delete');
+
+        Storage::shouldReceive('disk')->with('local')->andReturn($disco);
+
+        $primeira = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '00474330192']);
+        $comFotoRuim = PreCadastro::factory()->for($sede, 'congregacao')->create([
+            'cpf' => '06361063909',
+            'nome' => 'Foto Com Falha',
+            'foto' => 'privado/foto.jpg',
+        ]);
+        $terceira = PreCadastro::factory()->for($sede, 'congregacao')->create(['cpf' => '41572548134']);
+
+        $resultado = $this->servico()->aprovarEmLote([$primeira, $comFotoRuim, $terceira], $admin);
+
+        $this->assertSame(2, $resultado->aprovados);
+        $this->assertCount(1, $resultado->conflitos);
+        $this->assertSame('Foto Com Falha', $resultado->conflitos[0]['nome']);
+        // A terceira proposta, depois da que falhou, foi processada mesmo assim.
+        $this->assertSame(StatusPreCadastro::Aprovado, $terceira->fresh()?->status);
+        $this->assertSame(StatusPreCadastro::Pendente, $comFotoRuim->fresh()?->status);
     }
 
     public function test_recusar_guarda_o_motivo_e_libera_o_cpf(): void

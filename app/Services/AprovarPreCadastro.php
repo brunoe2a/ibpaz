@@ -6,6 +6,8 @@ use App\Enums\FormaEntrada;
 use App\Enums\StatusMembro;
 use App\Enums\StatusPreCadastro;
 use App\Exceptions\ConflitoDeCpf;
+use App\Exceptions\FalhaAoAprovarProposta;
+use App\Exceptions\FalhaAoMoverArquivo;
 use App\Exceptions\FichaAlvoIndisponivel;
 use App\Models\Membro;
 use App\Models\PreCadastro;
@@ -40,8 +42,13 @@ class AprovarPreCadastro
     /**
      * @param  array<string, mixed>  $ajustes  Correcoes do revisor na hora de aprovar
      *
+     * As tres excecoes abaixo compartilham a base `FalhaAoAprovarProposta`,
+     * que e o que `aprovarEmLote()` captura — uma quarta excecao de dominio
+     * entra no catch de graca, sem precisar editar aquele metodo.
+     *
      * @throws ConflitoDeCpf
      * @throws FichaAlvoIndisponivel
+     * @throws FalhaAoMoverArquivo
      */
     public function aprovar(PreCadastro $proposta, User $revisor, array $ajustes = []): Membro
     {
@@ -50,18 +57,36 @@ class AprovarPreCadastro
                 ? $this->criar($proposta, $ajustes, $revisor)
                 : $this->atualizar($proposta, $ajustes);
 
+            // Pode lancar FalhaAoMoverArquivo (escrita no destino falhou) — a
+            // excecao reverte a transacao inteira, entao a foto original
+            // (ainda no disco privado) nunca e apagada e a proposta nao e
+            // marcada como aprovada pela metade.
             $foto = $this->arquivos->mover($proposta->foto, self::DISCO_PRIVADO, 'membros');
 
             if ($foto !== null) {
-                $this->arquivos->apagar($membro->foto);
+                // Guarda o caminho antigo antes de sobrescrever: se algo depois
+                // daqui lancar, a transacao reverte `membros.foto` de volta
+                // para este valor — entao o arquivo dele nao pode ter sumido
+                // ainda. Mesmo raciocinio do delete adiado em
+                // `ArquivoDoSistema::mover()` (achado 10), aplicado aqui ao
+                // apagar da foto antiga no destino.
+                $fotoAnterior = $membro->foto;
                 $membro->foto = $foto;
                 $membro->save();
+                // So marca a proposta como "sem foto propria" quando a copia
+                // de fato resolveu um caminho novo — devolver null de `mover()`
+                // por origem ausente/vazia/ilegivel nao pode apagar o ponteiro
+                // como se a copia tivesse dado certo (achado B).
+                $proposta->foto = null;
+
+                if ($fotoAnterior !== null) {
+                    DB::afterCommit(fn () => $this->arquivos->apagar($fotoAnterior));
+                }
             }
 
             $this->sincronizarFilhos($proposta, $membro);
 
             $proposta->membro_id = $membro->getKey();
-            $proposta->foto = null;
             $proposta->status = StatusPreCadastro::Aprovado;
             $proposta->revisado_por = $revisor->getKey();
             $proposta->revisado_em = now();
@@ -97,11 +122,14 @@ class AprovarPreCadastro
             try {
                 $this->aprovar($proposta, $revisor);
                 $resultado->aprovados++;
-            } catch (ConflitoDeCpf|FichaAlvoIndisponivel $erro) {
-                // As duas sao falhas de dado esperaveis (CPF que colidiu, ficha
-                // que sumiu entre o envio e o clique) — nenhuma pode derrubar o
-                // lote inteiro. Qualquer outra excecao continua subindo: um bug
-                // de verdade nao deve virar "conflito" silencioso no relatorio.
+            } catch (FalhaAoAprovarProposta $erro) {
+                // Captura a base, nao cada subtipo: CPF colidido, ficha que
+                // sumiu, foto que nao copiou — sao todas falhas de dado
+                // esperaveis por proposta, nenhuma pode derrubar o lote
+                // inteiro. Um quinto subtipo de dominio entra aqui de graca,
+                // sem precisar editar este catch de novo. Qualquer excecao que
+                // NAO seja FalhaAoAprovarProposta continua subindo: um bug de
+                // verdade nao deve virar "conflito" silencioso no relatorio.
                 $resultado->conflito($proposta->getKey(), $proposta->nome, $erro->getMessage());
             }
         }
