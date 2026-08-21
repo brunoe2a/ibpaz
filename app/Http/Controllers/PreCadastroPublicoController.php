@@ -189,15 +189,23 @@ class PreCadastroPublicoController extends Controller
             }
 
             // Identidade nao confirmada perdendo a corrida contra uma
-            // proposta que ja existia: mesmo raciocinio da colisao nao
-            // confirmada de cima — nunca sobrescreve a proposta alheia. Ao
-            // contrario daquele caso, aqui nao ha nada a preservar em
-            // quarentena: a proposta vencedora ja e a mesma linha que a
-            // checagem de colisao teria achado, entao so falta descartar a
-            // foto que foi processada de graca e mostrar o recibo dela.
-            $fotos->apagar($novaFoto);
+            // proposta que ja existia: mesmo raciocinio da colisao
+            // sequencial (ver `$colisaoNaoConfirmada` acima) — nunca
+            // sobrescreve a proposta alheia, e a propria ficha nao pode ser
+            // descartada so por ter chegado um instante depois da outra
+            // aba. Descartar aqui reabriria os dois canais que a quarentena
+            // sequencial fecha, so que pela porta da corrida: tempo (nao
+            // gravar e mais barato que gravar) e sequencia do protocolo (as
+            // duas abas mostrariam o MESMO protocolo quando o CPF estava
+            // livre, e protocolos DIFERENTES quando ja havia pendente — a
+            // propria diferenca seria o oraculo). Grava numa quarentena
+            // nova, nunca em `$vencedora`, com o proprio protocolo — nunca
+            // falha por aqui, porque quarentena nunca ocupa `cpf_pendente`.
+            $proposta = DB::transaction(fn (): PreCadastro => $this->gravarProposta(
+                new PreCadastro, $request, $dados, $filhos, $identidade, $fotos, $novaFoto, StatusPreCadastro::Quarentena,
+            ));
 
-            return $this->receberRecibo($request, $vencedora);
+            return $this->receberRecibo($request, $proposta);
         }
 
         return $this->receberRecibo($request, $proposta);
@@ -278,10 +286,12 @@ class PreCadastroPublicoController extends Controller
     /**
      * Encerra a identidade da sessao e manda para o recibo da proposta dada.
      *
-     * Usado tanto no caminho feliz quanto nos dois desvios que nao gravam
-     * nada de novo (colisao com identidade nao confirmada, corrida de envio
-     * simultaneo) — os tres precisam terminar exatamente da mesma forma, sem
-     * nenhum sinal observavel de qual caminho foi tomado.
+     * Chamado depois que a proposta ja foi gravada — a normal, a quarentena
+     * (colisao sequencial ou colisao perdendo a corrida de envio simultaneo)
+     * ou a vencedora de uma corrida com identidade confirmada. Todo caminho
+     * de `enviar()` termina aqui exatamente da mesma forma, sem nenhum sinal
+     * observavel de qual foi tomado — nenhum deles chega a este ponto sem
+     * ter gravado algo primeiro.
      */
     private function receberRecibo(Request $request, PreCadastro $proposta): RedirectResponse
     {

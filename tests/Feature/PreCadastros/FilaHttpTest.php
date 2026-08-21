@@ -245,6 +245,32 @@ class FilaHttpTest extends TestCase
             ->assertSessionHasErrors(['motivo_recusa']);
     }
 
+    /**
+     * R14-6 da revisao de seguranca: `garantirPodeRecusar()` so tinha o
+     * lado positivo pinado (aceita `Quarentena`) — nada provava que ela
+     * continua recusando `Pendente` colocando `Aprovado`/`Recusado` fora do
+     * alcance. Sem este teste, apagar a checagem inteira de `recusar()` nao
+     * quebraria nenhum teste, e uma proposta ja aprovada poderia ser
+     * re-carimbada `Recusado` com um `motivo_recusa` novo — corrompendo a
+     * trilha de auditoria (`revisado_por`/`revisado_em`) enquanto o
+     * `Membro` que a aprovacao criou continua existindo, intocado.
+     */
+    public function test_recusar_proposta_ja_resolvida_devolve_404(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $proposta = PreCadastro::factory()
+            ->comStatus(StatusPreCadastro::Aprovado)
+            ->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.recusar', $proposta), ['motivo_recusa' => 'Tentativa indevida.'])
+            ->assertNotFound();
+
+        $proposta->refresh();
+        $this->assertSame(StatusPreCadastro::Aprovado, $proposta->status);
+        $this->assertNull($proposta->motivo_recusa);
+    }
+
     public function test_aprovar_proposta_ja_resolvida_devolve_404(): void
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);

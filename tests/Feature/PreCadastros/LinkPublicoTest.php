@@ -546,13 +546,17 @@ class LinkPublicoTest extends TestCase
      * `cpf_pendente` contra essa concorrente — igual bateria contra a
      * proposta que a outra aba tivesse de fato commitado primeiro.
      *
-     * A propria transacao do `enviar()` sob teste reverte inteira quando o
-     * INSERT falha (e essa reversao nao leva a concorrente junto, porque ela
-     * foi gravada **fora** dessa transacao) — entao so sobra uma linha no
-     * banco, a da concorrente. Isso e o comportamento certo, nao um defeito
-     * do teste: quem perde a corrida nao precisa de uma segunda linha
-     * propria, porque o cenario real e a mesma pessoa em duas abas — o
-     * recibo da que "ganhou" ja e o recibo dela.
+     * A identidade desta requisicao e **nao confirmada** (mesmo CPF, sem
+     * vinculo — `identificado()` sem argumento). R14-5 da revisao de
+     * seguranca corrigiu o raciocinio anterior deste teste ("quem perde a
+     * corrida nao precisa de linha propria, e a mesma pessoa em duas abas"):
+     * isso so vale para identidade **confirmada** (coberto no teste
+     * seguinte). Para identidade nao confirmada, descartar a ficha da
+     * corrida reabriria o mesmo oraculo que a quarentena sequencial existe
+     * para fechar — a diferenca e so a porta de entrada (corrida em vez de
+     * sequencial). Por isso quem perde aqui grava a propria quarentena, e a
+     * suite fica com duas linhas: a concorrente (pendente) e a quarentena
+     * (desta requisicao).
      *
      * O listener e local ao teste (a aplicacao inteira, dispatcher de
      * eventos incluso, e recriada do zero a cada metodo de teste pelo
@@ -582,8 +586,13 @@ class LinkPublicoTest extends TestCase
         $this->post(route('pre-cadastro.enviar'), $this->ficha())
             ->assertRedirect(route('pre-cadastro.recibo'));
 
-        $this->assertSame(1, PreCadastro::count());
+        // A concorrente (pendente) sobrevive intocada, e quem perdeu a
+        // corrida ganhou a propria quarentena — nao foi descartado.
+        $this->assertSame(2, PreCadastro::count());
         $this->assertNotNull(PreCadastro::pendentes()->firstWhere('cpf', self::CPF));
+        $this->assertNotNull(
+            PreCadastro::where('status', StatusPreCadastro::Quarentena)->where('cpf', self::CPF)->first(),
+        );
     }
 
     /**
