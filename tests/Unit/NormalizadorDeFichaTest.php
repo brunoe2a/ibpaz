@@ -64,6 +64,20 @@ class NormalizadorDeFichaTest extends TestCase
         $this->assertNull(NormalizadorDeFicha::data('01/01/2099'));
     }
 
+    public function test_data_com_dia_invalido_overflow_vira_null(): void
+    {
+        // createFromFormat nao e strict: 31/02/2000 vira 2000-03-02.
+        // Re-formatar evita gravar data errada com cara de certa.
+        $this->assertNull(NormalizadorDeFicha::data('31/02/2000'));
+        $this->assertNull(NormalizadorDeFicha::data('30/02/2020'));
+    }
+
+    public function test_data_leap_day_valido_passa(): void
+    {
+        // 29/02 em ano bissexto e valido.
+        $this->assertSame('2020-02-29', NormalizadorDeFicha::data('29/02/2020')?->toDateString());
+    }
+
     public function test_telefone_mantem_dez_e_onze_digitos(): void
     {
         $this->assertSame('65981197693', NormalizadorDeFicha::telefone('(65) 98119-7693   '));
@@ -94,6 +108,9 @@ class NormalizadorDeFichaTest extends TestCase
 
         $this->assertSame('Cuiabá', NormalizadorDeFicha::cidade('CUIABA'));
         $this->assertSame('Cuiabá', NormalizadorDeFicha::cidade('Cuiabá'));
+
+        // Entrada com acento errado ainda bate o mapa porque semAcento normaliza.
+        $this->assertSame('Várzea Grande', NormalizadorDeFicha::cidade('Varzéa Grande'));
     }
 
     public function test_cidade_desconhecida_so_ganha_caixa_de_titulo(): void

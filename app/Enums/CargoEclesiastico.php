@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\Texto;
+
 /**
  * Cargo eclesiastico do membro.
  *
@@ -54,10 +56,10 @@ enum CargoEclesiastico: string
             return null;
         }
 
-        $chave = self::semAcento(trim($texto));
+        $chave = mb_strtolower(Texto::semAcento(trim($texto)));
 
         foreach (self::cases() as $caso) {
-            if (self::semAcento($caso->rotulo()) === $chave) {
+            if (mb_strtolower(Texto::semAcento($caso->rotulo())) === $chave) {
                 return $caso;
             }
         }
@@ -74,12 +76,5 @@ enum CargoEclesiastico: string
             fn (self $caso): array => ['value' => $caso->value, 'label' => $caso->rotulo()],
             self::cases(),
         );
-    }
-
-    private static function semAcento(string $texto): string
-    {
-        $convertido = iconv('UTF-8', 'ASCII//TRANSLIT', $texto);
-
-        return mb_strtolower($convertido === false ? $texto : $convertido);
     }
 }

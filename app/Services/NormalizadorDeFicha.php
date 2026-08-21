@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Rules\CpfValido;
+use App\Support\Texto;
 use Carbon\CarbonImmutable;
 use PhpOffice\PhpSpreadsheet\Shared\Date as DataDoExcel;
 use Throwable;
@@ -105,6 +106,12 @@ class NormalizadorDeFicha
             return null;
         }
 
+        // createFromFormat nao e strict: 31/02/2000 vira 2000-03-02 sem reclamar.
+        // Re-formatar e comparar evita gravar data errada com cara de certa.
+        if ($convertida->format('d/m/Y') !== $texto) {
+            return null;
+        }
+
         return self::plausivel($convertida->startOfDay());
     }
 
@@ -144,7 +151,7 @@ class NormalizadorDeFicha
             return null;
         }
 
-        $chave = mb_strtolower(self::semAcento($texto));
+        $chave = mb_strtolower(Texto::semAcento($texto));
 
         return self::CIDADES[$chave] ?? self::nome($texto);
     }
@@ -193,12 +200,5 @@ class NormalizadorDeFicha
         }
 
         return $data;
-    }
-
-    private static function semAcento(string $texto): string
-    {
-        $convertido = iconv('UTF-8', 'ASCII//TRANSLIT', $texto);
-
-        return $convertido === false ? $texto : $convertido;
     }
 }
