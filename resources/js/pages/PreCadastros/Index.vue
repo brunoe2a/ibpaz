@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { CheckCircle2, Clock, Search, XCircle } from 'lucide-vue-next';
+import { AlertTriangle, CheckCircle2, Clock, Search, XCircle } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import CheckboxField from '@/components/CheckboxField.vue';
 import PageHero from '@/components/PageHero.vue';
@@ -54,7 +54,7 @@ const props = defineProps<{
         status: Array<{ value: string; label: string }>;
         origens: Array<{ value: string; label: string }>;
     };
-    estatisticas: { pendentes: number; aprovados: number; recusados: number };
+    estatisticas: { pendentes: number; em_quarentena: number; aprovados: number; recusados: number };
 }>();
 
 defineOptions({
@@ -149,12 +149,25 @@ async function aprovarSelecionadas(): Promise<void> {
             description="Fichas aguardando aprovação — vindas da importação do sistema antigo e do link público."
         />
 
-        <div class="grid gap-4 sm:grid-cols-3">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
                 label="Pendentes"
                 :value="String(estatisticas.pendentes)"
                 :icon="Clock"
                 tone="warning"
+            />
+            <!--
+                Sem este card, uma proposta em quarentena (colisão de CPF não
+                confirmada no link público) fica invisível por padrão: o
+                filtro de status abre em "Pendente" e nada mais avisa que
+                ela existe. Tom e cor batem com StatusPreCadastro::Quarentena
+                (tom "purple").
+            -->
+            <StatCard
+                label="Em quarentena"
+                :value="String(estatisticas.em_quarentena)"
+                :icon="AlertTriangle"
+                tone="purple"
             />
             <StatCard
                 label="Aprovados"

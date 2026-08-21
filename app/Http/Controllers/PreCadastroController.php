@@ -77,6 +77,15 @@ class PreCadastroController extends Controller
             ],
             'estatisticas' => [
                 'pendentes' => $this->consultaBase($request)->pendentes()->count(),
+                // Sem esta contagem, uma proposta em quarentena (colisao de
+                // CPF nao confirmada no link publico — ver
+                // `PreCadastroPublicoController::enviar()`) fica invisivel
+                // por padrao: o filtro de status abre em "Pendente" (:37) e
+                // a fila nunca avisa que ela existe. A opcao de filtro ja
+                // vem de graca via `StatusPreCadastro::paraSelect()` —
+                // isto e so o que falta pra secretaria saber que precisa
+                // procurar.
+                'em_quarentena' => $this->consultaBase($request)->where('status', StatusPreCadastro::Quarentena)->count(),
                 'aprovados' => $this->consultaBase($request)->where('status', StatusPreCadastro::Aprovado)->count(),
                 'recusados' => $this->consultaBase($request)->where('status', StatusPreCadastro::Recusado)->count(),
             ],
@@ -159,7 +168,7 @@ class PreCadastroController extends Controller
     public function aprovar(AprovarPreCadastroRequest $request, PreCadastro $preCadastro): RedirectResponse
     {
         $this->garantirAcesso($request, $preCadastro);
-        $this->garantirPendente($preCadastro);
+        $this->garantirPodeAprovar($preCadastro);
 
         try {
             $membro = $this->aprovacao->aprovar($preCadastro, $request->user(), $request->ajustes());
@@ -183,7 +192,7 @@ class PreCadastroController extends Controller
     public function recusar(RecusarPreCadastroRequest $request, PreCadastro $preCadastro): RedirectResponse
     {
         $this->garantirAcesso($request, $preCadastro);
-        $this->garantirPendente($preCadastro);
+        $this->garantirPodeRecusar($preCadastro);
 
         $this->aprovacao->recusar(
             $preCadastro,
@@ -444,14 +453,38 @@ class PreCadastroController extends Controller
     }
 
     /**
-     * Proposta ja resolvida nao volta a ser decidida.
+     * So proposta pendente vira membro.
      *
-     * Acontece de verdade: duas pessoas com a fila aberta, uma aprova, a outra
-     * clica em seguida na tela desatualizada.
+     * Proposta ja resolvida nao volta a ser decidida — acontece de verdade:
+     * duas pessoas com a fila aberta, uma aprova, a outra clica em seguida na
+     * tela desatualizada. `Quarentena` fica de fora de proposito: aprovar
+     * uma colisao de CPF nao confirmada promoveria uma segunda ficha (ou
+     * um segundo `Membro`) para o mesmo CPF da proposta pendente que causou
+     * a quarentena — `AprovarPreCadastro::garantirCpfLivre()` so confere
+     * unicidade contra `membros`, nunca contra outra linha de
+     * `pre_cadastros`, entao esse conflito passaria batido pelo service. O
+     * fluxo certo e a secretaria comparar as duas e recusar uma.
      */
-    private function garantirPendente(PreCadastro $proposta): void
+    private function garantirPodeAprovar(PreCadastro $proposta): void
     {
         if ($proposta->status !== StatusPreCadastro::Pendente) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /**
+     * Pendente ou em quarentena pode ser recusada.
+     *
+     * Diferente de `garantirPodeAprovar()`: recusar so marca a proposta como
+     * resolvida (`status`, `motivo_recusa`, `revisado_por`/`revisado_em`) —
+     * nao promove nada a `Membro`, entao o conflito de CPF entre uma
+     * quarentena e a pendente que a causou nunca chega a existir. E assim
+     * que uma proposta em quarentena sai de limbo: a secretaria abre as duas,
+     * decide qual e a de verdade, e recusa a outra com o motivo.
+     */
+    private function garantirPodeRecusar(PreCadastro $proposta): void
+    {
+        if (! in_array($proposta->status, [StatusPreCadastro::Pendente, StatusPreCadastro::Quarentena], true)) {
             throw new NotFoundHttpException;
         }
     }

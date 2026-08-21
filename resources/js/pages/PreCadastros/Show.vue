@@ -66,6 +66,15 @@ defineOptions({
 const { confirmAction } = useSwal();
 
 const pendente = computed(() => props.proposta.status === 'pendente');
+// `aprovar()` continua so para `pendente` (backend em
+// `PreCadastroController::garantirPodeAprovar()`): aprovar uma proposta em
+// quarentena promoveria uma segunda ficha para o mesmo CPF da proposta
+// pendente que causou a quarentena. `recusar()` aceita os dois
+// (`garantirPodeRecusar()`) — e o jeito de a secretaria tirar a duplicata
+// do limbo depois de comparar as duas.
+const podeRecusar = computed(
+    () => props.proposta.status === 'pendente' || props.proposta.status === 'quarentena',
+);
 const modalRecusa = ref(false);
 /** A foto e servida por download() (Task 13) — qualquer falha no meio do
  * caminho (arquivo removido, sessao expirada) chega aqui como erro de
@@ -430,29 +439,42 @@ function recusar(): void {
             </div>
         </div>
 
-        <div v-if="pendente" class="adm-card p-4 sm:p-6">
+        <div v-if="podeRecusar" class="adm-card p-4 sm:p-6">
             <h2 class="adm-title">Decisão</h2>
 
-            <AlertError
-                v-if="errosGerais.length > 0"
-                class="mt-4"
-                title="Não foi possível aprovar"
-                :errors="errosGerais"
-            />
-
-            <div class="mt-4 max-w-sm">
-                <CampoSelect
-                    v-model="aprovacao.sexo"
-                    label="Sexo"
-                    :opcoes="opcoes.sexos"
-                    rotulo-vazio="Não informado"
-                    dica="As fichas importadas do sistema antigo não trazem este campo. Preencher é opcional — dá para completar depois, na ficha do membro."
-                    :error="aprovacao.errors.sexo"
+            <template v-if="pendente">
+                <AlertError
+                    v-if="errosGerais.length > 0"
+                    class="mt-4"
+                    title="Não foi possível aprovar"
+                    :errors="errosGerais"
                 />
-            </div>
+
+                <div class="mt-4 max-w-sm">
+                    <CampoSelect
+                        v-model="aprovacao.sexo"
+                        label="Sexo"
+                        :opcoes="opcoes.sexos"
+                        rotulo-vazio="Não informado"
+                        dica="As fichas importadas do sistema antigo não trazem este campo. Preencher é opcional — dá para completar depois, na ficha do membro."
+                        :error="aprovacao.errors.sexo"
+                    />
+                </div>
+            </template>
+
+            <!-- Em quarentena: so a recusa fica disponivel. Aprovar
+            promoveria uma segunda ficha para o mesmo CPF da proposta
+            pendente que causou esta quarentena — a secretaria precisa
+            comparar as duas antes de decidir. -->
+            <p v-else class="mt-4 text-sm text-muted-foreground">
+                Esta ficha ficou em quarentena porque o CPF já tem uma
+                proposta pendente. Compare as duas e recuse a que não deve
+                seguir.
+            </p>
 
             <div class="mt-6 flex flex-wrap gap-3">
                 <button
+                    v-if="pendente"
                     type="button"
                     class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
                     :disabled="aprovacao.processing"

@@ -257,6 +257,80 @@ class FilaHttpTest extends TestCase
             ->assertNotFound();
     }
 
+    /**
+     * Revisao de seguranca (rodada 4): sem esta contagem, uma proposta em
+     * quarentena existe no banco mas nunca aparece pra secretaria — o filtro
+     * de status da fila abre em "Pendente" por padrao (`index()`), entao ela
+     * so acha a duplicata trocando o filtro manualmente. A contagem e o que
+     * avisa que ha algo pra procurar.
+     */
+    public function test_estatisticas_contam_propostas_em_quarentena(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->comStatus(StatusPreCadastro::Quarentena)->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->comStatus(StatusPreCadastro::Quarentena)->create();
+        PreCadastro::factory()->for($sede, 'congregacao')->create();
+
+        $this->actingAs($secretaria)
+            ->get(route('pre-cadastros.index'))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->where('estatisticas.em_quarentena', 2)
+                ->where('estatisticas.pendentes', 1)
+            );
+    }
+
+    /**
+     * Revisao de seguranca (rodada 4): uma proposta em quarentena precisa
+     * sair de limbo. Aprovar continua bloqueado (ver o teste seguinte) —
+     * recusar e o jeito de a secretaria resolver a duplicata depois de
+     * comparar as duas.
+     */
+    public function test_proposta_em_quarentena_pode_ser_recusada(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $proposta = PreCadastro::factory()
+            ->for($sede, 'congregacao')
+            ->comStatus(StatusPreCadastro::Quarentena)
+            ->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.recusar', $proposta), ['motivo_recusa' => 'CPF já tem proposta pendente.'])
+            ->assertRedirect()
+            ->assertSessionHas('toast.type', 'success');
+
+        $proposta->refresh();
+        $this->assertSame(StatusPreCadastro::Recusado, $proposta->status);
+        $this->assertSame('CPF já tem proposta pendente.', $proposta->motivo_recusa);
+    }
+
+    /**
+     * Revisao de seguranca (rodada 4): aprovar uma quarentena promoveria uma
+     * segunda ficha para o mesmo CPF da proposta pendente que causou a
+     * quarentena — `AprovarPreCadastro::garantirCpfLivre()` so confere
+     * unicidade contra `membros`, nunca contra outra linha de
+     * `pre_cadastros`, entao esse conflito passaria batido pelo service sem
+     * este bloqueio no controller.
+     */
+    public function test_proposta_em_quarentena_nao_pode_ser_aprovada(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $proposta = PreCadastro::factory()
+            ->for($sede, 'congregacao')
+            ->comStatus(StatusPreCadastro::Quarentena)
+            ->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)
+            ->post(route('pre-cadastros.aprovar', $proposta))
+            ->assertNotFound();
+
+        $this->assertSame(0, Membro::count());
+        $this->assertSame(StatusPreCadastro::Quarentena, $proposta->fresh()?->status);
+    }
+
     public function test_lote_aprova_os_selecionados(): void
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
