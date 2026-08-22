@@ -120,15 +120,23 @@ estatística da igreja; não apagar deixaria a igreja em falta com o titular.
 
 **Correção.** Comando `php artisan ibpaz:anonimizar-membro {id}`:
 
-- **sai** tudo que identifica — nome, contatos, endereço, filiação, cônjuge, filhos, foto (do
-  S3 também), preferências, observações e os motivos escritos à mão no histórico de status;
+- **sai** tudo que identifica — **CPF**, nome, contatos, endereço, cidade/estado, filiação,
+  cônjuge, filhos, foto (do S3 também), preferências, observações e os motivos escritos à mão
+  no histórico de status;
 - **fica** o que a igreja conta — congregação, forma de entrada, datas de batismo e recebimento;
 - a ficha vira `Membro anonimizado #id`, status `desligado`, e é arquivada (soft delete);
-- o pedido do titular fica registrado no Activity Log;
+- o pedido do titular fica registrado no Activity Log — mas o `save()` que faz a troca em si
+  roda dentro de `activity()->withoutLogging(...)`: sem isso, o próprio Spatie (que loga todo
+  campo *fillable* alterado) gravaria o CPF e os demais dados **de volta**, como valor antigo,
+  numa tabela sem limpeza automática agendada — achado crítico da revisão final, que valia tanto
+  para `cpf` quanto para o resto do payload que o comando já apagava antes dela;
+- varre e escurece (mesmo critério: payload pessoal sai, controle fica) qualquer `pre_cadastros`
+  ligado ao titular, por `membro_id` e por CPF — inclusive uma proposta ainda pendente, que sai
+  da fila como recusada para não poder virar uma ficha nova por engano;
 - tudo numa transação, com confirmação obrigatória (`--force` para automação).
 
-**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (10 casos) — inclusive a
-fronteira entre "o que identifica" e "o que a igreja conta", e a varredura de `pre_cadastros`
+**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (14 casos) — inclusive a
+fronteira entre "o que identifica" e "o que a igreja conta", a varredura de `pre_cadastros`
 ligados ao titular por `membro_id` e por CPF (achado da revisão final: a proposta original nunca
 era limpa quando o membro pedia exclusão).
 

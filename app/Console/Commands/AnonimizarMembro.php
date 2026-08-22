@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\StatusMembro;
+use App\Enums\StatusPreCadastro;
 use App\Models\Membro;
 use App\Models\PreCadastro;
 use App\Services\AprovarPreCadastro;
@@ -64,7 +65,7 @@ class AnonimizarMembro extends Command
 
         $nomeAnterior = $membro->nome;
 
-        DB::transaction(function () use ($membro): void {
+        $propostasAnonimizadas = DB::transaction(function () use ($membro): array {
             // Capturado antes do forceFill zerar a coluna: e a chave que
             // `anonimizarPreCadastros()` usa para achar uma duplicata em
             // quarentena/recusada que nunca chegou a ser vinculada a este
@@ -80,7 +81,18 @@ class AnonimizarMembro extends Command
             // existem por causa desta ficha: saem junto.
             $membro->filhos()->delete();
 
-            $membro->forceFill($this->camposAnonimos($membro))->save();
+            // `Membro::getActivitylogOptions()` usa `logFillable()` — todo
+            // campo fillable dirty (nome, cpf, endereco...) vira uma linha em
+            // `activity_log` com o valor **antigo** em `attribute_changes.old`
+            // antes mesmo deste `save()` terminar (achado critico da revisao
+            // final: o proprio `forceFill()` que apaga o CPF da ficha e o que
+            // grava o CPF de volta, numa tabela sem limpeza automatica
+            // agendada). `withoutLogging()` desliga o log automatico do
+            // Spatie so para este `save()` — o log manual mais abaixo, que
+            // registra que a anonimizacao aconteceu, continua de fora dele.
+            activity()->withoutLogging(
+                fn () => $membro->forceFill($this->camposAnonimos($membro))->save(),
+            );
 
             // O historico de status guarda motivo escrito a mao, que costuma
             // conter nome e circunstancia.
@@ -90,17 +102,29 @@ class AnonimizarMembro extends Command
             // endereco, foto...) e nao tinha nenhum caminho de apagamento
             // (achado da revisao final): a aprovacao copia os dados para
             // `Membro` mas nunca limpa a proposta original.
-            $this->anonimizarPreCadastros($membro, $cpfAnterior);
+            $propostas = $this->anonimizarPreCadastros($membro, $cpfAnterior);
 
             activity('membro')
                 ->performedOn($membro)
                 ->log('Ficha anonimizada a pedido do titular (LGPD)');
 
             $membro->delete();
+
+            return $propostas;
         });
 
         $this->line('');
         $this->info("  Ficha de {$nomeAnterior} anonimizada. O registro #{$membro->id} virou 'Membro anonimizado' e foi arquivado.");
+
+        // Sem isto o operador nao tem como saber que o pedido tambem varreu
+        // `pre_cadastros` — a unica pista hoje e o aviso antes da confirmacao.
+        if ($propostasAnonimizadas === []) {
+            $this->line('  Nenhum pre-cadastro ligado a esta pessoa foi encontrado.');
+        } else {
+            $ids = implode(', ', array_map(static fn (int $id): string => "#{$id}", $propostasAnonimizadas));
+            $this->info('  '.count($propostasAnonimizadas)." pre-cadastro(s) tambem anonimizado(s): {$ids}.");
+        }
+
         $this->line('');
 
         return self::SUCCESS;
@@ -197,8 +221,12 @@ class AnonimizarMembro extends Command
      * aprovacao (`AprovarPreCadastro::DISCO_PRIVADO`), nao no disco de
      * `ArquivoDoSistema` (S3, so para fichas ja aprovadas) — por isso sai
      * direto pelo `Storage::disk()`, e nao pelo `$this->arquivos`.
+     *
+     * @return list<int> ids das propostas anonimizadas, para o operador ver
+     *                   o que o comando tocou (hoje nao aparece em nenhuma
+     *                   tela).
      */
-    private function anonimizarPreCadastros(Membro $membro, ?string $cpfAnterior): void
+    private function anonimizarPreCadastros(Membro $membro, ?string $cpfAnterior): array
     {
         $disco = Storage::disk(AprovarPreCadastro::DISCO_PRIVADO);
 
@@ -207,36 +235,65 @@ class AnonimizarMembro extends Command
             ['nome', 'cargo', 'pertence_pg'],
         );
 
-        PreCadastro::query()
+        $propostas = PreCadastro::query()
             ->where('membro_id', $membro->id)
             ->when($cpfAnterior !== null, fn ($consulta) => $consulta->orWhere('cpf', $cpfAnterior))
-            ->get()
-            ->each(function (PreCadastro $proposta) use ($disco, $camposParaZerar): void {
-                if ($proposta->foto !== null) {
-                    $disco->delete($proposta->foto);
-                }
+            ->get();
 
-                // Mesmo raciocinio dos filhos do `Membro`: dados de
-                // terceiros que so existem por causa desta proposta.
-                $proposta->filhos()->delete();
+        /** @var list<int> $idsAnonimizados */
+        $idsAnonimizados = [];
 
-                $proposta->forceFill([
-                    ...array_fill_keys($camposParaZerar, null),
-                    'nome' => "Pré-cadastro anonimizado #{$proposta->id}",
-                    'foto' => null,
-                    'pertence_pg' => false,
-                    // IP de quem enviou o formulario publico e dado
-                    // pessoal (LGPD) — nao entra em `camposDaProposta()`
-                    // porque nao e campo de ficha, mas identifica tanto
-                    // quanto o CPF que acabou de sair.
-                    'consentimento_ip' => null,
-                    // Texto escrito a mao pela secretaria — mesma logica
-                    // do `motivo` em `membro_historico_status`: costuma
-                    // conter nome e circunstancia ("ficha duplicada da
-                    // Maria..."). `status`/`revisado_por`/`revisado_em`
-                    // ficam: e a parte com valor de auditoria.
-                    'motivo_recusa' => null,
-                ])->save();
-            });
+        foreach ($propostas as $proposta) {
+            if ($proposta->foto !== null) {
+                $disco->delete($proposta->foto);
+            }
+
+            // Mesmo raciocinio dos filhos do `Membro`: dados de terceiros
+            // que so existem por causa desta proposta.
+            $proposta->filhos()->delete();
+
+            $dados = [
+                ...array_fill_keys($camposParaZerar, null),
+                'nome' => "Pré-cadastro anonimizado #{$proposta->id}",
+                'foto' => null,
+                'pertence_pg' => false,
+                // IP de quem enviou o formulario publico e dado pessoal
+                // (LGPD) — nao entra em `camposDaProposta()` porque nao e
+                // campo de ficha, mas identifica tanto quanto o CPF que
+                // acabou de sair.
+                'consentimento_ip' => null,
+                // Texto escrito a mao pela secretaria — mesma logica do
+                // `motivo` em `membro_historico_status`: costuma conter
+                // nome e circunstancia ("ficha duplicada da Maria...").
+                // `status`/`revisado_por`/`revisado_em` ficam: e a parte
+                // com valor de auditoria.
+                'motivo_recusa' => null,
+            ];
+
+            // Uma proposta ainda pendente, com CPF agora nulo, passaria
+            // batido por `AprovarPreCadastro::garantirCpfLivre()` (early
+            // return em CPF nulo) — um clique em "Aprovar" criaria um
+            // `Membro` em branco chamado "Pré-cadastro anonimizado #id"
+            // (achado da revisao final). Uma proposta anonimizada nunca
+            // pode virar ficha: sai da fila do mesmo jeito que uma recusa
+            // manual sairia, sem preencher `motivo_recusa` (ja zerado
+            // acima, e nao ha motivo de secretaria pra registrar aqui).
+            if ($proposta->status === StatusPreCadastro::Pendente) {
+                $dados['status'] = StatusPreCadastro::Recusado;
+            }
+
+            // `motivo_recusa` esta na lista curta de `PreCadastro::logOnly()`
+            // (Task 4) — feita curta exatamente para nao duplicar o payload
+            // pessoal da ficha dentro de `activity_log`. Zera-lo num `save()`
+            // logado gravaria o texto antigo em `attribute_changes.old`
+            // mesmo assim (mesma falha do achado critico, agora em
+            // `pre_cadastros`) — `withoutLogging()` fecha essa porta aqui
+            // tambem.
+            activity()->withoutLogging(fn () => $proposta->forceFill($dados)->save());
+
+            $idsAnonimizados[] = $proposta->id;
+        }
+
+        return $idsAnonimizados;
     }
 }
