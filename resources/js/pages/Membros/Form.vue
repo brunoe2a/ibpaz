@@ -75,9 +75,11 @@ const form = useForm({
         campo('forma_entrada') ??
         props.forma_entrada_sugerida ??
         'cadastro_inicial',
+    cargo: campo('cargo', '') ?? '',
     data_recebimento: campo('data_recebimento'),
 
     nome: campo('nome', '') ?? '',
+    cpf: campo('cpf', '') ?? '',
     sexo: campo('sexo', '') ?? '',
     estado_civil: campo('estado_civil'),
     data_nascimento: campo('data_nascimento'),
@@ -86,6 +88,8 @@ const form = useForm({
     nome_mae: campo('nome_mae'),
     endereco: campo('endereco'),
     bairro: campo('bairro'),
+    cidade: campo('cidade', '') ?? '',
+    estado: campo('estado', '') ?? '',
     cep: formatarCep(campo('cep')),
     telefone_residencial: formatarTelefone(campo('telefone_residencial')),
     celular: formatarTelefone(campo('celular')),
@@ -188,7 +192,7 @@ function salvar(): void {
         <PageHero
             :title="editando ? 'Editar ficha de ' : 'Nova ficha de '"
             title-accent="membro"
-            description="A ficha reproduz o formulário impresso da IBPaz. Só nome, sexo e congregação são obrigatórios — o resto pode ser completado com o tempo."
+            description="A ficha reproduz o formulário impresso da IBPaz. Só nome e congregação são obrigatórios — o resto pode ser completado com o tempo."
         >
             <template #actions>
                 <Link
@@ -279,6 +283,12 @@ function salvar(): void {
                                 :rotulo-vazio="null"
                                 :error="form.errors.forma_entrada"
                             />
+                            <CampoSelect
+                                v-model="form.cargo"
+                                label="Cargo"
+                                :opcoes="opcoes.cargos"
+                                :error="form.errors.cargo"
+                            />
                             <CampoData
                                 v-model="form.data_recebimento"
                                 label="Data de recebimento como membro"
@@ -288,7 +298,7 @@ function salvar(): void {
                     </div>
                 </SecaoFicha>
 
-                <FichaDadosPessoais :opcoes="opcoes" />
+                <FichaDadosPessoais :opcoes="opcoes" :sexo-obrigatorio="false" />
 
                 <FichaDadosProfissionais :opcoes="opcoes" />
 

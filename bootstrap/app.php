@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CabecalhosDeSeguranca;
+use App\Http\Middleware\EsconderCabecalhosDeLimite;
 use App\Http\Middleware\GarantirUsuarioAtivo;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -42,7 +44,20 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
             'usuario.ativo' => GarantirUsuarioAtivo::class,
+            'sem-cabecalhos-limite' => EsconderCabecalhosDeLimite::class,
         ]);
+
+        // O Kernel tem uma lista de prioridade fixa (nao a lista vazia que
+        // `Middleware::$priority` sugere) onde `ThrottleRequests` ja vem
+        // marcado para rodar cedo, "por fora" da maioria dos middlewares —
+        // inclusive dos que a rota lista antes dele. Sem isto,
+        // `EsconderCabecalhosDeLimite` acabava executando *depois* do
+        // throttle mesmo vindo primeiro no array da rota, e os cabecalhos que
+        // ele deveria remover ja nao estavam mais visiveis nesse ponto.
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: EsconderCabecalhosDeLimite::class,
+        );
 
         $middleware->web(append: [
             HandleAppearance::class,

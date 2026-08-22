@@ -252,7 +252,7 @@ Normalizações:
 | CPF | Só dígitos; valida dígito verificador; rejeita repetidos (`111...`) |
 | Nome | CAIXA ALTA → Title Case, com preposições minúsculas (`de`, `da`, `do`, `dos`, `das`, `e`) |
 | Data | Serial do Excel **e** `dd/mm/aaaa`; fora disso, null + relatório |
-| Telefone | Só dígitos; descarta o que tiver menos de 8 |
+| Telefone | Só dígitos; mantém apenas 10 ou 11 (piso do `digits_between` da ficha). Descarta 3 dos 740 |
 | CEP | Só dígitos; grava se tiver 8 |
 | Cargo | Mapeado para `CargoEclesiastico`; desconhecido vira null + relatório |
 | Cidade | Grafia normalizada (`VARZEA GRANDE`, `Várzea grande` → `Várzea Grande`) |

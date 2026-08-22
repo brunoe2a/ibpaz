@@ -5,12 +5,15 @@ namespace Tests\Feature\Batismo;
 use App\Enums\FormaEntrada;
 use App\Enums\StatusCandidato;
 use App\Enums\StatusMembro;
+use App\Exceptions\ConflitoDeCpf;
 use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\TurmaBatismo;
+use App\Services\RegistrarBatismo;
 use App\Support\Permissoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\Concerns\CriaUsuariosComPapel;
 use Tests\TestCase;
 
@@ -124,6 +127,55 @@ class BatismoTest extends TestCase
         $this->actingAs($secretaria)->post(route('batismo.registrar', $candidato), $payload);
 
         $this->assertSame(1, Membro::where('nome', 'Duplicata Não')->count());
+    }
+
+    public function test_registrar_batismo_com_cpf_ja_pertencente_a_outro_membro_lanca_conflito(): void
+    {
+        // A coluna `cpf` de `membros` ganhou unique na Task 2. `criarMembro()`
+        // copia o cpf do candidato sem checar antes — sem esta guarda, o
+        // `save()` estouraria QueryException (500) em vez de um erro tratavel.
+        $existente = Membro::factory()->create(['cpf' => '00474330192']);
+        $candidato = CandidatoBatismo::factory()->create(['cpf' => '00474330192']);
+
+        try {
+            app(RegistrarBatismo::class)->registrar(
+                $candidato,
+                'Templo',
+                Carbon::now(),
+            );
+            $this->fail('Esperava ConflitoDeCpf.');
+        } catch (ConflitoDeCpf $e) {
+            $this->assertSame('00474330192', $e->cpf);
+            $this->assertSame($existente->id, $e->membroExistenteId);
+            $this->assertSame($existente->nome, $e->membroExistenteNome);
+        }
+
+        // Nada foi escrito: nem um segundo membro, nem o vinculo no candidato.
+        $this->assertSame(1, Membro::where('cpf', '00474330192')->count());
+        $this->assertNull($candidato->fresh()->membro_id);
+    }
+
+    public function test_registrar_batismo_com_cpf_duplicado_volta_com_erro_tratavel(): void
+    {
+        // Ruling R3-4: sem o catch em `BatismoController::registrar()`, o
+        // `ConflitoDeCpf` sobe sem handler e vira 500 — mesma experiencia
+        // ruim da QueryException que ele veio substituir. O usuario final
+        // desta tela precisa de um redirect com mensagem, nao uma tela quebrada.
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        Membro::factory()->create(['cpf' => '00474330192', 'nome' => 'Ficha Existente']);
+        $candidato = CandidatoBatismo::factory()->create([
+            'cpf' => '00474330192',
+            'nome' => 'Candidato Duplicado',
+        ]);
+
+        $this->actingAs($secretaria)->post(route('batismo.registrar', $candidato), [
+            'batismo_local' => 'Templo',
+            'batismo_data' => now()->toDateString(),
+        ])->assertRedirect()->assertSessionHasErrors('cpf');
+
+        // Nada foi criado nem vinculado — o mesmo estado do teste de servico acima.
+        $this->assertSame(1, Membro::where('cpf', '00474330192')->count());
+        $this->assertNull($candidato->fresh()->membro_id);
     }
 
     public function test_data_de_batismo_futura_e_recusada(): void

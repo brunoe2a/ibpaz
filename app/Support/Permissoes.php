@@ -20,6 +20,7 @@ final class Permissoes
         'usuarios',
         'congregacoes',
         'membros',
+        'pre-cadastros',
         'batismo',
         'transferencias',
         'departamentos',
@@ -95,7 +96,9 @@ final class Permissoes
         $pastor = array_values(array_diff($todas, ['usuarios.deletar']));
 
         // Secretaria: CRUD completo do que e trabalho de secretaria; o resto so leitura.
-        $modulosSecretaria = ['membros', 'batismo', 'transferencias', 'calendario', 'eventos'];
+        // Pre-cadastro entra aqui porque aprovar ficha nova e, literalmente, o
+        // trabalho dela — o Administrador aprova tambem, por herdar tudo.
+        $modulosSecretaria = ['membros', 'pre-cadastros', 'batismo', 'transferencias', 'calendario', 'eventos'];
         $secretaria = [];
 
         foreach ($modulosSecretaria as $modulo) {

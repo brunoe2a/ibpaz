@@ -14,7 +14,7 @@ manual de autorização rota a rota e testes de regressão para o que foi encont
 | Achados de severidade **alta** | 2 — corrigidos |
 | Achados de severidade **média** | 3 — corrigidos |
 | Achados de severidade **baixa** / observações | 4 — corrigidos ou aceitos com justificativa |
-| Testes de regressão criados | 20 (`tests/Feature/Seguranca/`) |
+| Testes de regressão criados | 41 (`tests/Feature/Seguranca/`) |
 
 Nenhum achado em aberto.
 
@@ -120,15 +120,25 @@ estatística da igreja; não apagar deixaria a igreja em falta com o titular.
 
 **Correção.** Comando `php artisan ibpaz:anonimizar-membro {id}`:
 
-- **sai** tudo que identifica — nome, contatos, endereço, filiação, cônjuge, filhos, foto (do
-  S3 também), preferências, observações e os motivos escritos à mão no histórico de status;
+- **sai** tudo que identifica — **CPF**, nome, contatos, endereço, cidade/estado, filiação,
+  cônjuge, filhos, foto (do S3 também), preferências, observações e os motivos escritos à mão
+  no histórico de status;
 - **fica** o que a igreja conta — congregação, forma de entrada, datas de batismo e recebimento;
 - a ficha vira `Membro anonimizado #id`, status `desligado`, e é arquivada (soft delete);
-- o pedido do titular fica registrado no Activity Log;
+- o pedido do titular fica registrado no Activity Log — mas o `save()` que faz a troca em si
+  roda dentro de `activity()->withoutLogging(...)`: sem isso, o próprio Spatie (que loga todo
+  campo *fillable* alterado) gravaria o CPF e os demais dados **de volta**, como valor antigo,
+  numa tabela sem limpeza automática agendada — achado crítico da revisão final, que valia tanto
+  para `cpf` quanto para o resto do payload que o comando já apagava antes dela;
+- varre e escurece (mesmo critério: payload pessoal sai, controle fica) qualquer `pre_cadastros`
+  ligado ao titular, por `membro_id` e por CPF — inclusive uma proposta ainda pendente, que sai
+  da fila como recusada para não poder virar uma ficha nova por engano;
 - tudo numa transação, com confirmação obrigatória (`--force` para automação).
 
-**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (7 casos) — inclusive a
-fronteira entre "o que identifica" e "o que a igreja conta".
+**Regressão.** `tests/Feature/Seguranca/AnonimizarMembroTest.php` (14 casos) — inclusive a
+fronteira entre "o que identifica" e "o que a igreja conta", a varredura de `pre_cadastros`
+ligados ao titular por `membro_id` e por CPF (achado da revisão final: a proposta original nunca
+era limpa quando o membro pedia exclusão).
 
 ---
 
@@ -182,18 +192,121 @@ SweetAlert2. Dependência que ninguém usa é superfície de ataque de graça. R
 
 ## Uploads
 
-Foto de membro e anexo de chamado, os dois únicos pontos de upload:
+Foto de membro e anexo de chamado, os dois pontos de upload **autenticados**:
 
 - validados por `image` + `mimes:jpg,jpeg,png,webp` + tamanho (2 MB e 4 MB);
 - gravados com **nome aleatório** — o nome original nunca toca o disco;
 - sob o prefixo `ibpaz/`, no S3 em produção;
 - servidos como arquivo estático, nunca executados; a pasta não é `public/`.
 
+Um terceiro ponto — a foto do formulário público de pré-cadastro — recebe tratamento mais
+rígido por não ter autenticação nenhuma na frente: ver
+[Superfície pública](#superfície-pública) para a re-encodificação obrigatória e o teto de
+pixels.
+
 ## CSRF e sessão
 
 Middleware CSRF do Laravel ativo em todo o grupo `web` (o Inertia manda o token em cada
 requisição). Sessão em banco, rotacionada no login e invalidada no logout e na desativação da
 conta.
+
+---
+
+## Superfície pública
+
+`routes/publico.php` é o único arquivo de rotas do sistema que roda **sem `auth`** — o link de
+pré-cadastro (`/pre-cadastro`), aberto em agosto de 2026 como a primeira superfície pública de um
+sistema que nasceu fechado. Continua dentro do grupo `web` (sessão, CSRF, os cabeçalhos de
+`CabecalhosDeSeguranca`); o que falta é só o portão de login.
+
+### A resposta da identificação é indistinguível
+
+`identificar()` recebe CPF e data de nascimento e sempre termina no mesmo redirect, com o mesmo
+status e a mesma sessão gravada — o que muda é só o conteúdo dessa sessão, que pertence ao
+próprio visitante. Um CPF que **não existe** no sistema e um CPF que existe mas com a **data de
+nascimento errada** produzem exatamente o mesmo caminho: ficha em branco, sem nenhuma pista de
+qual dos dois casos aconteceu. As duas consultas (`Membro`, `PreCadastro` pendente) rodam
+**sempre**, incondicionalmente — se o caminho "CPF inexistente" pulasse a consulta em `Membro`,
+a diferença de tempo entre hidratar uma linha larga e não achar nada denunciaria o caso, mesmo
+com o mesmo status HTTP. Sem essa indistinguibilidade, o formulário público vazaria se um CPF
+qualquer pertence a alguém da igreja — informação que ninguém deveria conseguir extrair testando
+CPFs ao acaso.
+
+### Limitadores e por que os cabeçalhos somem
+
+Dois tetos, em `FortifyServiceProvider::configureRateLimiting()`:
+
+| Rota | Limite |
+|---|---|
+| `pre-cadastro.identificar` | 5/hora **por CPF** + 10/hora **por IP** |
+| `pre-cadastro.enviar` | 3/hora **por IP** |
+
+O teto de `identificar` é chaveado por CPF de propósito — é o que encarece adivinhar a data de
+nascimento de uma pessoa específica; o teto por IP cobre quem varre uma lista de CPFs em vez de
+insistir num só. Mas o `ThrottleRequests` do Laravel publica o contador restante do limite mais
+apertado em `X-RateLimit-Remaining`/`-Limit`/`-Reset` em **toda** resposta, inclusive nas que não
+bateram o teto — e um visitante anônimo que envie um CPF uma única vez e leia um `remaining`
+menor que o teto aprenderia que **outra pessoa** usou aquele CPF recentemente. É um canal lateral
+entre visitantes anônimos, no único endpoint cujo propósito inteiro é não vazar nada sobre quem é
+membro. O middleware `EsconderCabecalhosDeLimite` remove os três cabeçalhos `X-RateLimit-*` da
+resposta de `identificar`, sem mexer no chaveamento (que está certo). `Retry-After` continua
+passando — é cabeçalho HTTP padrão, e o próprio cliente precisa dele para saber quando tentar de
+novo.
+
+### Foto: re-encodificação obrigatória e teto de pixels
+
+A foto do formulário público é a **única porta de upload sem autenticação** do sistema, tratada
+como hostil por definição. Três camadas: validação do Form Request (barreira barata, filtra o
+engano honesto), conferência do conteúdo real com `getimagesize()` (ignora o que o cliente
+declarou), e **re-encodificação obrigatória** — o arquivo é decodificado em pixels e um JPEG
+**novo** é escrito a partir deles, sempre em `App\Services\FotoDePreCadastro`. PHP disfarçado de
+JPEG, payload colado no fim, EXIF com script, chunk malformado: nada disso sobrevive a um
+decode/encode, porque o que vai para o disco foi gerado por este servidor, não recebido dele.
+
+Antes de decodificar, um teto de **25 megapixels** (`PIXELS_MAXIMOS`) rejeita a imagem pelas
+dimensões declaradas no cabeçalho — sem isso, `imagecreatefromstring()` aloca memória
+proporcional a largura × altura só para montar o buffer de decode, antes de qualquer redução
+entrar em ação. Com o `memory_limit` de 256 MB do container, uma foto de 48 megapixels (o modo
+de captura opcional de celulares recentes) chegaria perto do teto de memória — não é só
+superfície de ataque, é defeito funcional com câmera de hoje, porque o estouro é uma fatal
+**incapturável**: o visitante perde a ficha inteira que preencheu, sem mensagem nenhuma. O disco
+final é sempre o privado (fora de `public/`, sem link simbólico); a entrega para quem aprova é
+por rota autenticada (`auth` + `permission:pre-cadastros.visualizar`, ver `routes/ibpaz.php`),
+servida como anexo (não inline) — **não assinada**: quem já tem a permissão do módulo não
+precisa de um segundo segredo por URL, e a permissão é o controle real.
+
+### Consentimento (LGPD)
+
+Toda proposta enviada pelo link público grava `consentimento_em` (timestamp) e
+`consentimento_ip` — a base legal do tratamento fica registrada na própria linha, e o Form
+Request exige o campo (`accepted`) antes de aceitar qualquer outro dado da ficha.
+
+### Riscos residuais aceitos
+
+Decididos durante a revisão da feature, documentados aqui para não serem redescobertos como
+surpresa:
+
+- **O limitador por CPF é chaveado globalmente, não por sessão.** Duas consequências: a
+  primeira submissão de alguém pode ser recusada porque outra pessoa já esgotou as cinco
+  tentativas naquele CPF, e cinco requisições travam um membro específico fora do link público
+  por uma hora. A chavagem global é deliberada — é o que torna cara a adivinhação distribuída de
+  data de nascimento; o custo é esse falso positivo raro.
+- **Um chamador não confirmado ainda pode criar uma proposta pendente para um CPF sem
+  nenhuma.** Ele não consegue chegar a uma ficha de membro viva — a proposta fica pendente,
+  esperando aprovação humana, que vê o diff antes de qualquer coisa acontecer.
+- **Linhas em quarentena não são deduplicadas.** O único registro importado sem data de
+  nascimento (que por isso nunca consegue se autoidentificar) acumula uma linha de quarentena a
+  cada nova tentativa de envio.
+- **A congregação de uma linha em quarentena é escolhida por quem enviou**, não herdada da
+  proposta pendente que ela colidiu com. Uma secretaria com escopo de uma única congregação pode
+  ver só uma das duas linhas que o fluxo pede para ela comparar, se a outra estiver marcada para
+  uma congregação diferente.
+- **O teto de 25 megapixels rejeita o modo de captura opcional de 48 MP** de celulares recentes
+  — trade-off aceito contra o estouro de memória descrito acima, com limite de 256 MB.
+- **`config/activitylog.php` define `clean_after_days = 365`, mas nenhum `activitylog:clean` é
+  agendado em lugar nenhum do projeto** — o log de atividade cresce sem limite. Isto é
+  pré-existente e afeta todo model que loga (`Membro`, `CandidatoBatismo` etc.), não só esta
+  feature; registrado aqui como lacuna conhecida, não corrigido neste branch.
 
 ---
 
@@ -206,7 +319,8 @@ conta.
 | Identificação, contato, endereço | ficha de membro e de candidato | legítimo interesse da associação religiosa |
 | Filiação, estado civil, cônjuge, filhos | ficha | idem |
 | **Convicção religiosa** (dado sensível, art. 5º, II) | batismo, igreja anterior, participação | tratamento pela entidade religiosa dos seus membros — art. 11, II, "a" |
-| Dados de **menores** (filhos) | `membro_filhos`, `candidato_batismo_filhos` | melhor interesse da criança, com o responsável informando |
+| Dados de **menores** (filhos) | `membro_filhos`, `candidato_batismo_filhos`, `pre_cadastro_filhos` | melhor interesse da criança, com o responsável informando |
+| Identificação, contato, endereço, foto, CPF | `pre_cadastros` — propostas vindas da importação do sistema antigo e do link público de auto-cadastro | legítimo interesse da associação religiosa; consentimento registrado (`consentimento_em`/`consentimento_ip`) para as vindas do link público |
 | Financeiro | inscrições e caixa de evento | execução do serviço |
 
 ### Princípios aplicados
@@ -219,9 +333,16 @@ conta.
   congregação limita quem enxerga quem.
 - **Rastreabilidade** — Activity Log registra criação, alteração, exclusão e **também a abertura
   da ficha completa**. Quem consultou, e quando, é informação recuperável.
-- **Direito de exclusão** — `ibpaz:anonimizar-membro` (A-05).
-- **Retenção** — soft delete preserva histórico; a anonimização é o caminho para apagar de
-  verdade o que identifica.
+- **Direito de exclusão** — `ibpaz:anonimizar-membro` (A-05); o mesmo comando também varre e
+  anonimiza qualquer `pre_cadastros` ligado ao titular (por `membro_id` e por CPF, para pegar
+  também uma duplicata em quarentena que nunca chegou a ser vinculada).
+- **Retenção** — soft delete preserva histórico da ficha de membro; a anonimização é o caminho
+  para apagar de verdade o que identifica. `pre_cadastros` **não tem soft delete nem purga
+  automática** (não há scheduler nenhum em `routes/console.php`): uma proposta aprovada, recusada
+  ou em quarentena fica na tabela indefinidamente até alguém pedir a exclusão — o pedido do
+  titular (`ibpaz:anonimizar-membro`) é hoje o único caminho que a esvazia, e ele *escurece* o
+  payload pessoal (nome, CPF, endereço, foto) em vez de apagar a linha, porque o status e quem
+  revisou continuam tendo valor de auditoria.
 - **Backup** — dump diário fora da VPS, retenção de 30 dias
   ([deploy.md](deploy.md#backup)).
 
@@ -242,7 +363,7 @@ Isso é processo, não código — mas sem isso a conformidade fica incompleta.
 composer types:check                 # PHPStan nível 7
 composer lint:check                  # Pint
 npm run lint:check                   # ESLint
-php artisan test                     # 237 testes, 20 deles de segurança
+php artisan test                     # 415 testes, 41 deles de segurança
 composer audit                       # CVEs nas dependências PHP
 npm audit                            # CVEs nas dependências JS
 php artisan route:list --except-vendor   # conferir permissão rota a rota

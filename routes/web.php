@@ -3,8 +3,10 @@
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
-// Sistema interno: nao existe pagina publica. Quem chega na raiz vai para onde
-// pode ir. O nome `home` fica porque o layout de auth referencia `home()`.
+// A raiz do sistema continua sempre redirecionando — quem chega aqui vai para
+// onde pode ir. O nome `home` fica porque o layout de auth referencia `home()`.
+// A unica excecao publica do sistema e o link de pre-cadastro, em
+// `routes/publico.php` (Task 12) — nao esta pendurado na raiz.
 Route::get('/', function () {
     return redirect()->route(auth()->check() ? 'dashboard' : 'login');
 })->name('home');
@@ -14,4 +16,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
+require __DIR__.'/publico.php';
 require __DIR__.'/ibpaz.php';

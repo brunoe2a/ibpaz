@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Membros;
 
+use App\Enums\CargoEclesiastico;
 use App\Enums\FormaEntrada;
 use App\Enums\StatusMembro;
+use App\Exports\MembrosExport;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Support\Permissoes;
@@ -46,7 +48,52 @@ class MembroCrudTest extends TestCase
         $this->assertSame(StatusMembro::Ativo, $membro->status);
     }
 
-    public function test_ficha_sem_nome_ou_sexo_e_recusada(): void
+    public function test_cadastra_com_cpf_cargo_e_cidade(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            ...$this->fichaMinima($sede),
+            'cpf' => '004.743.301-92',
+            'cargo' => CargoEclesiastico::Diacono->value,
+            'cidade' => 'Cuiabá',
+            'estado' => 'mt',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $membro = Membro::firstWhere('nome', 'Ana Ferreira');
+
+        $this->assertNotNull($membro);
+        // A mascara sai no `prepareForValidation`: o banco guarda so digitos.
+        $this->assertSame('00474330192', $membro->cpf);
+        $this->assertSame(CargoEclesiastico::Diacono, $membro->cargo);
+        $this->assertSame('MT', $membro->estado);
+    }
+
+    public function test_cpf_invalido_e_recusado(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            ...$this->fichaMinima($sede),
+            'cpf' => '004.743.301-93',
+        ])->assertSessionHasErrors(['cpf']);
+    }
+
+    public function test_cpf_duplicado_e_recusado(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        Membro::factory()->for($sede)->create(['cpf' => '00474330192']);
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            ...$this->fichaMinima($sede),
+            'cpf' => '00474330192',
+        ])->assertSessionHasErrors(['cpf']);
+    }
+
+    public function test_ficha_sem_nome_e_recusada(): void
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
         $sede = Congregacao::factory()->sede()->create();
@@ -54,7 +101,36 @@ class MembroCrudTest extends TestCase
         $this->actingAs($secretaria)->post(route('membros.store'), [
             'congregacao_id' => $sede->id,
             'forma_entrada' => FormaEntrada::CadastroInicial->value,
-        ])->assertSessionHasErrors(['nome', 'sexo']);
+        ])->assertSessionHasErrors(['nome']);
+    }
+
+    public function test_ficha_sem_sexo_e_aceita(): void
+    {
+        // A importacao das 740 fichas antigas nao tem o campo, e obrigar o
+        // revisor a escolher um por um inviabilizaria a aprovacao em lote.
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+
+        $this->actingAs($secretaria)->post(route('membros.store'), [
+            'congregacao_id' => $sede->id,
+            'forma_entrada' => FormaEntrada::CadastroInicial->value,
+            'nome' => 'Lauana Wobeto',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertNull(Membro::firstWhere('nome', 'Lauana Wobeto')?->sexo);
+    }
+
+    public function test_ficha_de_batismo_pre_preenchida_com_membro_sem_sexo(): void
+    {
+        // Regressao: `BatismoController::fichaAPartirDoMembro` fazia
+        // `$membro->sexo->value` — chamada de metodo em null.
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $membro = Membro::factory()->for($sede)->create(['sexo' => null]);
+
+        $this->actingAs($secretaria)
+            ->get(route('batismo.create', ['membro_id' => $membro->id]))
+            ->assertOk();
     }
 
     public function test_transferencia_exige_igreja_anterior(): void
@@ -126,7 +202,7 @@ class MembroCrudTest extends TestCase
             'congregacao_id' => $sede->id,
             'forma_entrada' => $membro->forma_entrada->value,
             'nome' => $membro->nome,
-            'sexo' => $membro->sexo->value,
+            'sexo' => $membro->sexo?->value,
             'filhos' => [['nome' => 'Único', 'data_nascimento' => null]],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -275,6 +351,47 @@ class MembroCrudTest extends TestCase
             'uso exclusivo da IBPaz',
             $html,
         );
+    }
+
+    public function test_ficha_em_pdf_de_membro_sem_sexo_nao_quebra(): void
+    {
+        // Regressao: o blade fazia `$membro->sexo->rotulo()` — chamada de
+        // metodo em null quebraria a geracao do PDF para os importados.
+        $membro = Membro::factory()->create(['sexo' => null]);
+
+        $html = view('pdf.ficha-membro', ['membro' => $membro->load(['congregacao', 'filhos'])])->render();
+
+        $this->assertStringContainsString('uso exclusivo da IBPaz', $html);
+    }
+
+    public function test_ficha_completa_e_edicao_de_membro_sem_sexo_abrem_sem_erro(): void
+    {
+        // Regressao: `MembroController::fichaCompleta()` fazia
+        // `$membro->sexo->value` — usado tanto por `show` quanto por `edit`.
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $membro = Membro::factory()->create(['sexo' => null]);
+
+        $this->actingAs($secretaria)
+            ->get(route('membros.show', $membro))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->where('membro.sexo', null)
+                ->where('membro.sexo_rotulo', null)
+            );
+
+        $this->actingAs($secretaria)
+            ->get(route('membros.edit', $membro))
+            ->assertOk();
+    }
+
+    public function test_exportacao_de_membro_sem_sexo_nao_quebra(): void
+    {
+        // Regressao: `MembrosExport::map()` fazia `$row->sexo->rotulo()`.
+        $membro = Membro::factory()->create(['sexo' => null]);
+
+        $linha = (new MembrosExport(Membro::query()))->map($membro);
+
+        $this->assertSame('', $linha[2]);
     }
 
     public function test_exportacao_excel_respeita_os_filtros(): void

@@ -43,6 +43,16 @@ Só existe **uma** com `tipo = sede`.
 
 `membros` tem soft delete: quem sai continua para efeito de histórico e estatística.
 
+**Colunas acrescentadas pelo pré-cadastro:** `cpf` (`char(11)`, nullable, **unique** — a única
+chave confiável para dizer se duas fichas são da mesma pessoa; nullable porque membro antigo
+pode não ter CPF, e o índice único aceita `NULL` repetido), `cargo` (cargo eclesiástico,
+nullable, só em `membros` — a ficha de batismo não pergunta isso), `cidade` e `estado` (a ficha
+já tinha `endereco`/`bairro`/`cep`, mas não cidade — sem essa coluna, 409 registros da
+importação se perderiam). `sexo` **passou a ser nullable**: as 740 fichas do sistema antigo não
+trazem o campo, e a aprovação em lote não tem como perguntar 740 vezes; inferir pelo primeiro
+nome foi descartado (509 nomes distintos, 398 aparecendo uma única vez — seria palpite sobre
+dado pessoal). O link público, onde a pessoa se declara, é agora a fonte natural do dado.
+
 ---
 
 ## Batismo
@@ -61,6 +71,43 @@ Só existe **uma** com `tipo = sede`.
 `membros.conjuge_membro_id` e `candidatos_batismo.conjuge_membro_id` ligam o cônjuge à ficha
 dele quando ele também é da igreja; `conjuge_nome` continua valendo para quem não é. As duas FKs
 usam `nullOnDelete`: apagar a ficha de um não pode apagar a do outro.
+
+`candidatos_batismo` também ganhou `cpf`, `cidade` e `estado`, pelo mesmo motivo de `membros` —
+mas **sem unique** em `cpf`, de propósito: a mesma pessoa pode ter ficha de candidato e ficha de
+membro com o mesmo CPF, e pode se inscrever em mais de uma turma ao longo dos anos.
+
+---
+
+## Pré-cadastro
+
+| Tabela | O que guarda |
+|---|---|
+| `pre_cadastros` | uma **proposta** de ficha esperando aprovação — os mesmos blocos de `membros`/`candidatos_batismo` (via `CamposDaFicha`), mais controle: `membro_id` nullable, `congregacao_id`, `origem`, `status`, `cpf_pendente`, `foto`, `consentimento_em`/`consentimento_ip`, `revisado_por`/`revisado_em`, `motivo_recusa` |
+| `pre_cadastro_filhos` | filhos da proposta (nome e nascimento), apagados em cascata com a proposta |
+
+`membro_id` nulo é proposta de ficha nova; preenchido é proposta de atualização de uma ficha que
+já existe — a ficha viva só é tocada na aprovação, nunca antes, o que é o que permite a tela de
+revisão comparar valor atual e valor proposto. `pre_cadastros` **não tem soft delete**: proposta
+resolvida é histórico, não rascunho para restaurar, e as linhas são de fato apagáveis. `sexo` é
+nullable aqui pelo mesmo motivo de `membros`.
+
+### `cpf_pendente` — a parte não óbvia
+
+`cpf_pendente` (`char(11)`, nullable, **unique**) não é o CPF da proposta — é uma cópia dele que
+só existe **enquanto a proposta está pendente**. Um hook `saving` no model mantém a coluna em
+dia sozinho: grava o CPF quando `status = Pendente` e grava `NULL` em qualquer outro status
+(aprovado, recusado, **quarentena**). Como um índice único do MySQL/SQLite aceita `NULL`
+repetido, mas nunca aceita o mesmo valor não-nulo duas vezes, o resultado é exatamente a garantia
+que a fila precisa: **no máximo uma proposta aberta por pessoa**, ao mesmo tempo em que o
+histórico acumula quantas linhas resolvidas quiser para o mesmo CPF (uma aprovada de anos atrás,
+várias recusadas, uma em quarentena) sem nenhuma delas brigar pelo índice — porque nenhuma delas
+ocupa `cpf_pendente`.
+
+É por isso que o campo mora no model, não no service que grava a proposta: se a manutenção dele
+dependesse de cada caller lembrar de zerá-lo, um caminho novo esquecendo faria o unique virar
+decoração. A colisão de verdade (duas abas enviando ao mesmo tempo) ainda é resolvida no banco,
+não na aplicação — um `updateOrCreate` sozinho perderia essa corrida; é o `QueryException` do
+próprio índice que `PreCadastroPublicoController::enviar()` captura para decidir quem venceu.
 
 ---
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\FormaEntrada;
 use App\Enums\StatusCandidato;
 use App\Enums\StatusMembro;
+use App\Exceptions\ConflitoDeCpf;
 use App\Models\CandidatoBatismo;
 use App\Models\Membro;
 use App\Models\User;
@@ -106,6 +107,19 @@ class RegistrarBatismo
     private function criarMembro(CandidatoBatismo $candidato, string $local, Carbon $data): Membro
     {
         $membro = new Membro;
+
+        // `cpf` faz parte de `camposComuns()` e a coluna em `membros` e
+        // unique — sem esta checagem o `save()` la embaixo estouraria
+        // QueryException. Um candidato cujo CPF ja pertence a outra ficha de
+        // membro e um estado legitimo (ver comentario da migration da Task 2),
+        // entao a saida e parar com um erro tratavel, nunca criar a segunda ficha.
+        if ($candidato->cpf !== null) {
+            $existente = Membro::withTrashed()->firstWhere('cpf', $candidato->cpf);
+
+            if ($existente !== null) {
+                throw new ConflitoDeCpf($candidato->cpf, $existente->id, $existente->nome);
+            }
+        }
 
         foreach (CandidatoBatismo::camposComuns() as $campo) {
             $membro->{$campo} = $candidato->{$campo};

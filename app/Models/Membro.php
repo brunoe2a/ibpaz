@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CargoEclesiastico;
 use App\Enums\Escolaridade;
 use App\Enums\EstadoCivil;
 use App\Enums\FormaEntrada;
@@ -27,9 +28,11 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $foto
  * @property StatusMembro $status
  * @property FormaEntrada $forma_entrada
+ * @property CargoEclesiastico|null $cargo
  * @property CarbonInterface|null $data_recebimento
  * @property string $nome
- * @property Sexo $sexo
+ * @property string|null $cpf
+ * @property Sexo|null $sexo
  * @property EstadoCivil|null $estado_civil
  * @property CarbonInterface|null $data_nascimento
  * @property string|null $natural_de
@@ -37,6 +40,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $nome_mae
  * @property string|null $endereco
  * @property string|null $bairro
+ * @property string|null $cidade
+ * @property string|null $estado
  * @property string|null $cep
  * @property string|null $telefone_residencial
  * @property string|null $celular
@@ -73,9 +78,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property CarbonInterface|null $deleted_at
  */
 #[Fillable([
-    'congregacao_id', 'foto', 'status', 'forma_entrada', 'data_recebimento',
-    'nome', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
-    'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cep',
+    'congregacao_id', 'foto', 'status', 'forma_entrada', 'cargo', 'data_recebimento',
+    'nome', 'cpf', 'sexo', 'estado_civil', 'data_nascimento', 'natural_de',
+    'nome_pai', 'nome_mae', 'endereco', 'bairro', 'cidade', 'estado', 'cep',
     'telefone_residencial', 'celular', 'email',
     'ocupacao_principal', 'empresa', 'telefone_empresa', 'endereco_empresa',
     'escolaridade', 'curso_formacao',
@@ -100,6 +105,7 @@ class Membro extends Model
         return [
             'status' => StatusMembro::class,
             'forma_entrada' => FormaEntrada::class,
+            'cargo' => CargoEclesiastico::class,
             'sexo' => Sexo::class,
             'estado_civil' => EstadoCivil::class,
             'escolaridade' => Escolaridade::class,

@@ -97,8 +97,56 @@ transferências, calendário e eventos**, e pode consultar os demais módulos.
 5. Se tiver foto, clique em **Selecionar foto**.
 6. Clique em **Salvar**.
 
-> Só o **nome** e o **sexo** são obrigatórios. O resto pode ser completado depois — é melhor ter
-> a pessoa cadastrada com pouca informação do que não ter.
+> Só o **nome** e a **congregação** são obrigatórios. O resto pode ser completado depois — é
+> melhor ter a pessoa cadastrada com pouca informação do que não ter.
+
+### Fila de pré-cadastro
+
+Além do cadastro direto, existe uma **fila de propostas** esperando aprovação: fichas que
+chegaram prontas pela importação do sistema antigo ou pelo link público de autocadastro, e que
+só viram membro de verdade depois que alguém confere.
+
+**Divulgar o link.** O endereço `/pre-cadastro` (ex.: `https://sistema.ibpaz.org.br/pre-cadastro`)
+pode ser compartilhado por WhatsApp, redes sociais ou QR code na recepção — não precisa de login
+para preencher. A pessoa se identifica com CPF e data de nascimento; se já for membro, a ficha
+aparece preenchida para ela conferir e atualizar. Ao final, ela recebe um **protocolo** (por
+exemplo `PC-2026-000123`) — é só um número para citar na secretaria se precisar acompanhar o
+pedido, não uma senha nem uma chave de acesso.
+
+**Aprovar uma ficha.**
+
+1. No menu lateral, clique em **Pré-cadastros**.
+2. Abra a proposta. Se for atualização de alguém que já é membro, a tela mostra **lado a lado**
+   só o que mudou — o resto da ficha não precisa ser reconferido.
+3. O único campo editável nesta tela é o **sexo** (as fichas importadas do sistema antigo não
+   trazem esse dado) — o restante vem exatamente como a pessoa preencheu ou como veio da
+   importação. Para corrigir qualquer outro campo, aprove primeiro e edite depois na ficha do
+   membro, no módulo **Membros**.
+4. Clique em **Aprovar**.
+
+Se o CPF da proposta já pertencer a outro membro cadastrado, o sistema recusa a aprovação e
+mostra o conflito, com um link direto para a ficha existente — confira se não é a mesma pessoa
+com uma ficha duplicada antes de decidir o que fazer.
+
+**Aprovar em lote.** Na listagem, marque várias propostas **pendentes** e clique em **Aprovar
+selecionadas**. O sistema processa uma por uma; se alguma tiver problema (CPF duplicado, por
+exemplo), ela fica na fila sem travar as demais, e a mensagem final avisa quantas ficaram
+pendentes de conferência — a lista logo abaixo mostra o nome e o motivo de cada uma que ficou de
+fora, para não precisar adivinhar quais.
+
+**Conflito de CPF.** Quando a aprovação (individual ou em lote) aponta um CPF que já existe em
+outro membro, **não** force nada — o link ao lado do erro leva direto para a ficha existente;
+abra os dois cadastros e confirme se são pessoas diferentes (recuse a proposta errada, com o
+motivo) ou a mesma pessoa duas vezes (recuse a proposta e, se for o caso, complete os dados que
+faltam direto na ficha do membro que já existe).
+
+**Uma linha "Em quarentena".** Aparece quando alguém tentou usar o link público com um CPF que
+já tinha uma proposta pendente, **sem** acertar a própria data de nascimento — o sistema não
+sabe se é a mesma pessoa tentando de novo ou outra pessoa qualquer, então guarda os dois envios
+separados em vez de escolher um sozinho. Essa linha **não pode ser aprovada** — só recusada:
+abra as duas propostas (a pendente e a de quarentena), compare os dados e recuse a que não deve
+virar cadastro. Se as duas parecerem a mesma pessoa, é sinal de que ela errou a data de
+nascimento na tela de identificação.
 
 ### Encontrar um membro
 

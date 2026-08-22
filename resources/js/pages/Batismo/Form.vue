@@ -78,6 +78,7 @@ const form = useForm({
     status: campo('status', 'inscrito'),
 
     nome: campo('nome', '') ?? '',
+    cpf: campo('cpf', '') ?? '',
     sexo: campo('sexo', '') ?? '',
     estado_civil: campo('estado_civil'),
     data_nascimento: campo('data_nascimento'),
@@ -86,6 +87,8 @@ const form = useForm({
     nome_mae: campo('nome_mae'),
     endereco: campo('endereco'),
     bairro: campo('bairro'),
+    cidade: campo('cidade', '') ?? '',
+    estado: campo('estado', '') ?? '',
     cep: formatarCep(campo('cep')),
     telefone_residencial: formatarTelefone(campo('telefone_residencial')),
     celular: formatarTelefone(campo('celular')),

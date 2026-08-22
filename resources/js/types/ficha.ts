@@ -17,6 +17,7 @@ export type FilhoDaFicha = {
 
 export type BlocoDadosPessoais = {
     nome: string;
+    cpf: string | null;
     sexo: string;
     estado_civil: string | null;
     data_nascimento: string | null;
@@ -25,6 +26,8 @@ export type BlocoDadosPessoais = {
     nome_mae: string | null;
     endereco: string | null;
     bairro: string | null;
+    cidade: string | null;
+    estado: string | null;
     cep: string | null;
     telefone_residencial: string | null;
     celular: string | null;
@@ -59,6 +62,12 @@ export type OpcoesDaFicha = {
     escolaridades: OpcaoSelect[];
     formas_entrada: OpcaoSelect[];
     status: OpcaoSelect[];
+    /**
+     * Cargo eclesiástico — só a ficha de membro pergunta isso. A ficha de
+     * batismo não envia esta chave nem lê `opcoes.cargos`: o campo mora só em
+     * `Membros/Form.vue`, fora do bloco `FichaDadosPessoais` compartilhado.
+     */
+    cargos: OpcaoSelect[];
     /** Membros disponíveis para vínculo (hoje: cônjuge). */
     membros: OpcaoSelect[];
 };

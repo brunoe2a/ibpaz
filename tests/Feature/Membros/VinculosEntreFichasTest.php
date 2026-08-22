@@ -309,7 +309,7 @@ class VinculosEntreFichasTest extends TestCase
         return [
             'congregacao_id' => $membro->congregacao_id,
             'nome' => $membro->nome,
-            'sexo' => $membro->sexo->value,
+            'sexo' => $membro->sexo?->value,
             'forma_entrada' => $membro->forma_entrada->value,
             ...$mudancas,
         ];

@@ -9,6 +9,7 @@ use App\Enums\StatusCandidato;
 use App\Http\Requests\Concerns\SanitizaCamposDeFicha;
 use App\Models\CandidatoBatismo;
 use App\Rules\CongregacaoPermitida;
+use App\Rules\CpfValido;
 use App\Rules\PertenceAMesmaCongregacao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -67,6 +68,9 @@ class CandidatoBatismoRequest extends FormRequest
             ],
 
             'nome' => ['required', 'string', 'max:255'],
+            // Sem `Rule::unique` aqui: a mesma pessoa pode ter ficha de membro
+            // e ficha de candidato com o mesmo CPF (ver migration).
+            'cpf' => ['nullable', 'string', 'digits:11', new CpfValido],
             'sexo' => ['required', Rule::enum(Sexo::class)],
             'estado_civil' => ['nullable', Rule::enum(EstadoCivil::class)],
             'data_nascimento' => ['nullable', 'date', 'before_or_equal:today'],
@@ -75,6 +79,8 @@ class CandidatoBatismoRequest extends FormRequest
             'nome_mae' => ['nullable', 'string', 'max:255'],
             'endereco' => ['nullable', 'string', 'max:255'],
             'bairro' => ['nullable', 'string', 'max:255'],
+            'cidade' => ['nullable', 'string', 'max:255'],
+            'estado' => ['nullable', 'string', 'size:2'],
             'cep' => ['nullable', 'string', 'digits:8'],
             'telefone_residencial' => ['nullable', 'string', 'digits_between:10,11'],
             'celular' => ['nullable', 'string', 'digits_between:10,11'],
@@ -122,7 +128,10 @@ class CandidatoBatismoRequest extends FormRequest
             'congregacao_id' => 'congregação',
             'turma_batismo_id' => 'turma',
             'nome' => 'nome',
+            'cpf' => 'CPF',
             'sexo' => 'sexo',
+            'cidade' => 'cidade',
+            'estado' => 'estado',
             'cep' => 'CEP',
             'deseja_ser_membro' => 'desejo de se tornar membro',
         ];
@@ -134,6 +143,8 @@ class CandidatoBatismoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'cpf.digits' => 'O CPF deve ter 11 dígitos.',
+            'estado.size' => 'A UF deve ter 2 letras.',
             'cep.digits' => 'O CEP deve ter 8 dígitos.',
             'celular.digits_between' => 'O celular deve ter 10 ou 11 dígitos (com DDD).',
             'telefone_residencial.digits_between' => 'O telefone deve ter 10 ou 11 dígitos (com DDD).',
@@ -144,7 +155,8 @@ class CandidatoBatismoRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->sanitizarFicha(
-            camposDigitos: ['cep', 'telefone_residencial', 'celular', 'telefone_empresa'],
+            camposDigitos: ['cpf', 'cep', 'telefone_residencial', 'celular', 'telefone_empresa'],
+            camposUf: ['estado'],
         );
 
         // Mesma regra da ficha de membro: bloco Família só vale para casados.

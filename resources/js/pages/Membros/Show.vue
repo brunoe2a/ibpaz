@@ -385,11 +385,7 @@ function excluir(): void {
                         <div>
                             <dt class="field-label">Sexo</dt>
                             <dd class="text-sm">
-                                {{
-                                    texto('sexo') === 'F'
-                                        ? 'Feminino'
-                                        : 'Masculino'
-                                }}
+                                {{ membro.sexo_rotulo ?? '—' }}
                             </dd>
                         </div>
                         <div>

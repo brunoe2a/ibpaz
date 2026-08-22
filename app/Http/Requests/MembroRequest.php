@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\CargoEclesiastico;
 use App\Enums\Escolaridade;
 use App\Enums\EstadoCivil;
 use App\Enums\FormaEntrada;
@@ -9,6 +10,7 @@ use App\Enums\Sexo;
 use App\Http\Requests\Concerns\SanitizaCamposDeFicha;
 use App\Models\Membro;
 use App\Rules\CongregacaoPermitida;
+use App\Rules\CpfValido;
 use App\Rules\PertenceAMesmaCongregacao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,7 +18,7 @@ use Illuminate\Validation\Rule;
 /**
  * Ficha de membro — cadastro e edicao.
  *
- * **Minimizacao LGPD:** so `nome`, `sexo` e `congregacao_id` sao obrigatorios.
+ * **Minimizacao LGPD:** so `nome` e `congregacao_id` sao obrigatorios.
  * A ficha e longa e pode ser completada aos poucos; ninguem e obrigado a
  * declarar religiao do conjuge ou filiacao para ser cadastrado.
  */
@@ -48,7 +50,12 @@ class MembroRequest extends FormRequest
 
             // Dados pessoais
             'nome' => ['required', 'string', 'max:255'],
-            'sexo' => ['required', Rule::enum(Sexo::class)],
+            'cpf' => [
+                'nullable', 'string', 'digits:11', new CpfValido,
+                Rule::unique('membros', 'cpf')->ignore($this->membroEmEdicao()?->getKey()),
+            ],
+            'cargo' => ['nullable', Rule::enum(CargoEclesiastico::class)],
+            'sexo' => ['nullable', Rule::enum(Sexo::class)],
             'estado_civil' => ['nullable', Rule::enum(EstadoCivil::class)],
             'data_nascimento' => ['nullable', 'date', 'before_or_equal:today'],
             'natural_de' => ['nullable', 'string', 'max:255'],
@@ -56,6 +63,8 @@ class MembroRequest extends FormRequest
             'nome_mae' => ['nullable', 'string', 'max:255'],
             'endereco' => ['nullable', 'string', 'max:255'],
             'bairro' => ['nullable', 'string', 'max:255'],
+            'cidade' => ['nullable', 'string', 'max:255'],
+            'estado' => ['nullable', 'string', 'size:2'],
             'cep' => ['nullable', 'string', 'digits:8'],
             'telefone_residencial' => ['nullable', 'string', 'digits_between:10,11'],
             'celular' => ['nullable', 'string', 'digits_between:10,11'],
@@ -135,6 +144,8 @@ class MembroRequest extends FormRequest
             'forma_entrada' => 'forma de entrada',
             'data_recebimento' => 'data de recebimento',
             'nome' => 'nome',
+            'cpf' => 'CPF',
+            'cargo' => 'cargo',
             'sexo' => 'sexo',
             'estado_civil' => 'estado civil',
             'data_nascimento' => 'data de nascimento',
@@ -167,6 +178,9 @@ class MembroRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'cpf.digits' => 'O CPF deve ter 11 dígitos.',
+            'cpf.unique' => 'Já existe uma ficha com este CPF.',
+            'estado.size' => 'A UF deve ter 2 letras.',
             'cep.digits' => 'O CEP deve ter 8 dígitos.',
             'telefone_residencial.digits_between' => 'O telefone deve ter 10 ou 11 dígitos (com DDD).',
             'celular.digits_between' => 'O celular deve ter 10 ou 11 dígitos (com DDD).',
@@ -180,8 +194,8 @@ class MembroRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->sanitizarFicha(
-            camposDigitos: ['cep', 'telefone_residencial', 'celular', 'telefone_empresa'],
-            camposUf: ['batismo_estado', 'igreja_anterior_estado'],
+            camposDigitos: ['cpf', 'cep', 'telefone_residencial', 'celular', 'telefone_empresa'],
+            camposUf: ['estado', 'batismo_estado', 'igreja_anterior_estado'],
         );
 
         // O bloco "Família" só vale para casados, igual à ficha física. Os

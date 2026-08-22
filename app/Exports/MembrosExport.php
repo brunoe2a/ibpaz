@@ -65,7 +65,7 @@ class MembrosExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
         return [
             $row->nome,
             $row->congregacao?->nome,
-            $row->sexo->rotulo(),
+            $row->sexo?->rotulo() ?? '',
             $row->estado_civil?->rotulo(),
             $row->data_nascimento?->format('d/m/Y'),
             $row->idade(),

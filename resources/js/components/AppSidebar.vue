@@ -32,6 +32,7 @@ import * as departamentos from '@/routes/departamentos';
 import * as eventos from '@/routes/eventos';
 import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
+import * as preCadastros from '@/routes/pre-cadastros';
 import * as relatorios from '@/routes/relatorios';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
@@ -55,6 +56,11 @@ const mainNavItems: NavItem[] = [
                 title: 'Membros',
                 href: membros.index(),
                 permission: 'membros.visualizar',
+            },
+            {
+                title: 'Pré-cadastros',
+                href: preCadastros.index(),
+                permission: 'pre-cadastros.visualizar',
             },
             {
                 title: 'Batismo',

@@ -14,20 +14,38 @@ import { MASCARA_CEP, MASCARA_TELEFONE } from '@/types/ficha';
  *
  * A ficha vem do contexto (ver `useFichaCompartilhada`), não por prop: os
  * blocos escrevem no formulário da página, e isso precisa estar declarado.
+ *
+ * `sexoObrigatorio` é a única fonte de verdade sobre a divergência entre as
+ * duas fichas: na de membro o campo é opcional (dado que a importação não
+ * traz), na de batismo continua obrigatório (a pessoa está presente). O
+ * padrão `true` mantém a ficha de batismo intocada; `Membros/Form.vue` passa
+ * `false`. O asterisco do rótulo do campo e o texto da descrição derivam os
+ * dois desta mesma prop — não existe um segundo lugar para divergirem.
  */
-defineProps<{ opcoes: OpcoesDaFicha }>();
+const props = withDefaults(
+    defineProps<{ opcoes: OpcoesDaFicha; sexoObrigatorio?: boolean }>(),
+    { sexoObrigatorio: true },
+);
 
 const form = usarFicha<BlocoDadosPessoais>();
 
 // `form.errors` é trocado a cada resposta do servidor — o computed acompanha.
 const errors = computed(() => form.errors);
+
+const descricao = computed(() =>
+    props.sexoObrigatorio
+        ? 'Só nome e sexo são obrigatórios — o restante pode ser completado depois.'
+        : 'Só o nome é obrigatório — o restante pode ser completado depois.',
+);
+
+const rotuloSexo = computed(() => (props.sexoObrigatorio ? 'Sexo *' : 'Sexo'));
 </script>
 
 <template>
     <SecaoFicha
         id="dados-pessoais"
         titulo="Dados pessoais"
-        descricao="Só nome e sexo são obrigatórios — o restante pode ser completado depois."
+        :descricao="descricao"
         :icone="UserRound"
     >
         <div class="grid gap-4 sm:grid-cols-6">
@@ -40,14 +58,22 @@ const errors = computed(() => form.errors);
                 />
             </div>
             <div class="sm:col-span-2">
+                <CampoTexto
+                    v-model="form.cpf"
+                    label="CPF"
+                    placeholder="000.000.000-00"
+                    :error="errors.cpf"
+                />
+            </div>
+
+            <div class="sm:col-span-2">
                 <CampoSelect
                     v-model="form.sexo"
-                    label="Sexo *"
+                    :label="rotuloSexo"
                     :opcoes="opcoes.sexos"
                     :error="errors.sexo"
                 />
             </div>
-
             <div class="sm:col-span-2">
                 <CampoSelect
                     v-model="form.estado_civil"
@@ -63,6 +89,7 @@ const errors = computed(() => form.errors);
                     :error="errors.data_nascimento"
                 />
             </div>
+
             <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.natural_de"
@@ -71,15 +98,14 @@ const errors = computed(() => form.errors);
                     :error="errors.natural_de"
                 />
             </div>
-
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.nome_pai"
                     label="Nome do pai"
                     :error="errors.nome_pai"
                 />
             </div>
-            <div class="sm:col-span-3">
+            <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.nome_mae"
                     label="Nome da mãe"
@@ -87,18 +113,34 @@ const errors = computed(() => form.errors);
                 />
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-6">
                 <CampoTexto
                     v-model="form.endereco"
                     label="Endereço"
                     :error="errors.endereco"
                 />
             </div>
+
             <div class="sm:col-span-2">
                 <CampoTexto
                     v-model="form.bairro"
                     label="Bairro"
                     :error="errors.bairro"
+                />
+            </div>
+            <div class="sm:col-span-2">
+                <CampoTexto
+                    v-model="form.cidade"
+                    label="Cidade"
+                    :error="errors.cidade"
+                />
+            </div>
+            <div class="sm:col-span-2">
+                <CampoTexto
+                    v-model="form.estado"
+                    label="UF"
+                    maxlength="2"
+                    :error="errors.estado"
                 />
             </div>
 

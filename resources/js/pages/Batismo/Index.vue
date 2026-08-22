@@ -198,6 +198,14 @@ function salvarBatismo(): void {
     );
 }
 
+// `cpf` não é campo do formulário (o CPF vem pronto da ficha do candidato) —
+// por isso não está no objeto passado a `useForm`, e `formBatismo.errors` não
+// o tipa. O backend ainda pode devolvê-lo (ConflitoDeCpf, via `withErrors`),
+// daí o cast controlado só para ler essa chave específica.
+const erroCpfBatismo = computed(
+    () => (formBatismo.errors as Record<string, string | undefined>).cpf,
+);
+
 const avisoMembro = computed(() => {
     if (!candidatoSelecionado.value) {
         return '';
@@ -688,6 +696,11 @@ const opcoesDeTurma = computed(() => opcoesPorNome(props.turmas));
             >
                 {{ avisoMembro }}
             </p>
+
+            <!-- Sem campo próprio: o CPF vem da ficha do candidato, não é -->
+            <!-- digitado aqui. O conflito (ConflitoDeCpf) chega em errors.cpf -->
+            <!-- e precisa aparecer mesmo sem um input para ancorar. -->
+            <InputError :message="erroCpfBatismo" />
 
             <CampoTexto
                 v-model="formBatismo.batismo_local"

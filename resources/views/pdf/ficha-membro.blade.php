@@ -39,7 +39,7 @@
             </td>
             <td style="width: 20%">
                 <div class="rotulo">Sexo</div>
-                <div class="valor">{{ $membro->sexo->rotulo() }}</div>
+                <div class="valor">{{ $membro->sexo?->rotulo() }}</div>
             </td>
             <td style="width: 25%">
                 <div class="rotulo">Estado civil</div>
