@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Inertia\Response;
 
 class UsuarioController extends Controller
@@ -88,10 +89,12 @@ class UsuarioController extends Controller
         $usuario->save();
         $usuario->syncRoles([$dados['papel']]);
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Usuário cadastrado com sucesso.',
         ]);
+
+        return back();
     }
 
     public function update(UpdateUsuarioRequest $request, User $usuario): RedirectResponse
@@ -133,10 +136,12 @@ class UsuarioController extends Controller
         $usuario->save();
         $usuario->syncRoles([$dados['papel']]);
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Usuário atualizado com sucesso.',
         ]);
+
+        return back();
     }
 
     /** Liga/desliga o acesso sem apagar o historico do usuario. */
@@ -145,26 +150,32 @@ class UsuarioController extends Controller
         abort_unless($request->user()->can('usuarios.editar'), 403);
 
         if ($usuario->is($request->user()) && $usuario->ativo) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Você não pode desativar a sua própria conta.',
             ]);
+
+            return back();
         }
 
         if ($usuario->ativo && $this->ehUltimoAdministrador($usuario)) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Este é o último administrador ativo. Promova outro usuário antes de desativá-lo.',
             ]);
+
+            return back();
         }
 
         $usuario->ativo = ! $usuario->ativo;
         $usuario->save();
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => $usuario->ativo ? 'Usuário ativado.' : 'Usuário desativado.',
         ]);
+
+        return back();
     }
 
     /**
@@ -184,10 +195,12 @@ class UsuarioController extends Controller
             ->causedBy($request->user())
             ->log('Senha redefinida');
 
-        return back()->with('senha_temporaria', [
+        Inertia::flash('senha_temporaria', [
             'usuario' => $usuario->name,
             'senha' => $senha,
         ]);
+
+        return back();
     }
 
     public function destroy(Request $request, User $usuario): RedirectResponse
@@ -195,25 +208,31 @@ class UsuarioController extends Controller
         abort_unless($request->user()->can('usuarios.deletar'), 403);
 
         if ($usuario->is($request->user())) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Você não pode excluir a sua própria conta.',
             ]);
+
+            return back();
         }
 
         if ($this->ehUltimoAdministrador($usuario)) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Este é o último administrador do sistema e não pode ser excluído.',
             ]);
+
+            return back();
         }
 
         $usuario->delete();
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Usuário removido.',
         ]);
+
+        return back();
     }
 
     /** O usuario informado e o unico administrador restante? */

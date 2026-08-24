@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use RuntimeException;
@@ -160,9 +161,9 @@ class ManutencaoController extends Controller
             return $chamado;
         });
 
-        return redirect()
-            ->route('manutencao.show', $chamado)
-            ->with('toast', ['type' => 'success', 'message' => 'Chamado aberto.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Chamado aberto.']);
+
+        return redirect()->route('manutencao.show', $chamado);
     }
 
     public function update(ChamadoManutencaoRequest $request, ChamadoManutencao $chamado): RedirectResponse
@@ -174,7 +175,9 @@ class ManutencaoController extends Controller
             $this->guardarFotos($request, $chamado, 'antes');
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Chamado atualizado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Chamado atualizado.']);
+
+        return back();
     }
 
     public function mover(MoverChamadoRequest $request, ChamadoManutencao $chamado): RedirectResponse
@@ -193,13 +196,17 @@ class ManutencaoController extends Controller
                 $request->user(),
             );
         } catch (RuntimeException $erro) {
-            return back()->with('toast', ['type' => 'error', 'message' => $erro->getMessage()]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => $erro->getMessage()]);
+
+            return back();
         }
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Status atualizado e registrado na linha do tempo.',
         ]);
+
+        return back();
     }
 
     /** Fotos do "depois" — enviadas junto com a conclusão ou depois dela. */
@@ -216,7 +223,9 @@ class ManutencaoController extends Controller
 
         $this->guardarFotos($request, $chamado, (string) $request->input('momento'));
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Fotos anexadas.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Fotos anexadas.']);
+
+        return back();
     }
 
     public function removerAnexo(Request $request, ChamadoManutencao $chamado, ChamadoAnexo $anexo): RedirectResponse
@@ -228,7 +237,9 @@ class ManutencaoController extends Controller
         $this->arquivos->apagar($anexo->caminho);
         $anexo->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Anexo removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Anexo removido.']);
+
+        return back();
     }
 
     public function destroy(Request $request, ChamadoManutencao $chamado): RedirectResponse
@@ -238,9 +249,9 @@ class ManutencaoController extends Controller
 
         $chamado->delete();
 
-        return redirect()
-            ->route('manutencao.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Chamado removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Chamado removido.']);
+
+        return redirect()->route('manutencao.index');
     }
 
     public function exportar(Request $request): BinaryFileResponse
@@ -266,7 +277,9 @@ class ManutencaoController extends Controller
 
         Setor::create([...$dados, 'ativo' => true]);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Setor criado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Setor criado.']);
+
+        return back();
     }
 
     public function atualizarSetor(Request $request, Setor $setor): RedirectResponse
@@ -281,7 +294,9 @@ class ManutencaoController extends Controller
 
         $setor->update($dados);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Setor atualizado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Setor atualizado.']);
+
+        return back();
     }
 
     /** Setor com chamados é inativado, não excluído — o histórico fica. */
@@ -293,15 +308,19 @@ class ManutencaoController extends Controller
         if ($setor->chamados()->exists()) {
             $setor->update(['ativo' => false]);
 
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'info',
                 'message' => 'O setor tem chamados registrados e foi inativado em vez de excluído.',
             ]);
+
+            return back();
         }
 
         $setor->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Setor removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Setor removido.']);
+
+        return back();
     }
 
     // ------------------------------------------------------------- Internos

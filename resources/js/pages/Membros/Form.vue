@@ -298,7 +298,10 @@ function salvar(): void {
                     </div>
                 </SecaoFicha>
 
-                <FichaDadosPessoais :opcoes="opcoes" :sexo-obrigatorio="false" />
+                <FichaDadosPessoais
+                    :opcoes="opcoes"
+                    :sexo-obrigatorio="false"
+                />
 
                 <FichaDadosProfissionais :opcoes="opcoes" />
 

@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /**
@@ -92,9 +93,9 @@ class TurmaBatismoController extends Controller
     {
         $turma = TurmaBatismo::create($request->validated());
 
-        return redirect()
-            ->route('turmas-batismo.show', $turma)
-            ->with('toast', ['type' => 'success', 'message' => 'Turma criada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Turma criada.']);
+
+        return redirect()->route('turmas-batismo.show', $turma);
     }
 
     public function update(TurmaBatismoRequest $request, TurmaBatismo $turma): RedirectResponse
@@ -102,7 +103,9 @@ class TurmaBatismoController extends Controller
         $this->garantirAcesso($request, $turma);
         $turma->update($request->validated());
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Turma atualizada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Turma atualizada.']);
+
+        return back();
     }
 
     public function destroy(Request $request, TurmaBatismo $turma): RedirectResponse
@@ -111,17 +114,19 @@ class TurmaBatismoController extends Controller
         $this->garantirAcesso($request, $turma);
 
         if ($turma->candidatos()->exists()) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Esta turma tem candidatos matriculados. Encerre-a em vez de excluir.',
             ]);
+
+            return back();
         }
 
         $turma->delete();
 
-        return redirect()
-            ->route('batismo.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Turma removida.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Turma removida.']);
+
+        return redirect()->route('batismo.index');
     }
 
     // ------------------------------------------------------------- Aulas
@@ -141,7 +146,9 @@ class TurmaBatismoController extends Controller
             'tema' => $dados['tema'],
         ]);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Aula adicionada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Aula adicionada.']);
+
+        return back();
     }
 
     public function removerAula(Request $request, TurmaBatismo $turma, AulaBatismo $aula): RedirectResponse
@@ -152,7 +159,9 @@ class TurmaBatismoController extends Controller
 
         $aula->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Aula removida.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Aula removida.']);
+
+        return back();
     }
 
     /**
@@ -189,7 +198,9 @@ class TurmaBatismoController extends Controller
                 ->update(['status' => StatusCandidato::EmAulas]);
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Chamada registrada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Chamada registrada.']);
+
+        return back();
     }
 
     /** Batismo em lote dos candidatos selecionados na turma. */
@@ -201,10 +212,12 @@ class TurmaBatismoController extends Controller
         $ids = $dados['candidatos'] ?? [];
 
         if ($ids === []) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Selecione pelo menos um candidato.',
             ]);
+
+            return back();
         }
 
         $candidatos = $turma->candidatos()
@@ -230,10 +243,12 @@ class TurmaBatismoController extends Controller
 
         $batizados = $candidatos->count();
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => "{$batizados} batismo(s) registrado(s) · {$novosMembros} novo(s) membro(s).",
         ]);
+
+        return back();
     }
 
     private function garantirAcesso(Request $request, TurmaBatismo $turma): void

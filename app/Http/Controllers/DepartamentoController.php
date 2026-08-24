@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -128,9 +129,9 @@ class DepartamentoController extends Controller
             return $departamento;
         });
 
-        return redirect()
-            ->route('departamentos.show', $departamento)
-            ->with('toast', ['type' => 'success', 'message' => 'Departamento criado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Departamento criado.']);
+
+        return redirect()->route('departamentos.show', $departamento);
     }
 
     public function update(DepartamentoRequest $request, Departamento $departamento): RedirectResponse
@@ -146,7 +147,9 @@ class DepartamentoController extends Controller
             $this->sincronizarLideres($departamento, $request->lideres());
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Departamento atualizado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Departamento atualizado.']);
+
+        return back();
     }
 
     public function destroy(Request $request, Departamento $departamento): RedirectResponse
@@ -159,17 +162,19 @@ class DepartamentoController extends Controller
         if ($departamento->participantes()->exists()) {
             $departamento->update(['ativo' => false]);
 
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'info',
                 'message' => 'O departamento tem histórico de participantes e foi inativado em vez de excluído.',
             ]);
+
+            return back();
         }
 
         $departamento->delete();
 
-        return redirect()
-            ->route('departamentos.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Departamento removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Departamento removido.']);
+
+        return redirect()->route('departamentos.index');
     }
 
     // ------------------------------------------------------- Participantes
@@ -188,18 +193,22 @@ class DepartamentoController extends Controller
             ->exists();
 
         if ($jaParticipa) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Este membro já participa do departamento.',
             ]);
+
+            return back();
         }
 
         $departamento->participantes()->create($dados);
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Participante adicionado.',
         ]);
+
+        return back();
     }
 
     /**
@@ -223,10 +232,12 @@ class DepartamentoController extends Controller
 
         $participante->update(['data_saida' => $dados['data_saida']]);
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Saída registrada. O histórico foi preservado.',
         ]);
+
+        return back();
     }
 
     public function exportarParticipantes(Request $request, Departamento $departamento): BinaryFileResponse

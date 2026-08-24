@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -105,7 +106,7 @@ class TransferenciaController extends Controller
 
         $dados = $request->validated();
 
-        $transferencia = $this->registrarSaida->registrar(
+        $this->registrarSaida->registrar(
             $membro,
             $dados['igreja_destino'],
             $dados['cidade_destino'] ?? null,
@@ -115,10 +116,18 @@ class TransferenciaController extends Controller
             $request->user(),
         );
 
-        return back()->with('toast', [
+        // O `->with('transferencia_id', $transferencia->id)` que acompanhava
+        // este toast saiu junto: nada em `resources/js` (nem em teste algum)
+        // lia essa chave — a tela imprime a carta pelo link da propria linha
+        // da listagem (`transferenciasRoutes.carta.url(...)`), nao pelo flash.
+        // Era um dado que nunca chegou a lugar nenhum, pelo mesmo motivo que o
+        // toast nao chegava.
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Transferência registrada. A carta já pode ser impressa.',
-        ])->with('transferencia_id', $transferencia->id);
+        ]);
+
+        return back();
     }
 
     /** Carta de transferencia em PDF. */

@@ -162,10 +162,16 @@ class UsuarioCrudTest extends TestCase
         $alvo->assignRole(Permissoes::PAPEL_SECRETARIA);
         $hashAntigo = $alvo->password;
 
+        // `assertInertiaFlash`, nao `assertSessionHas`: a senha so serve se
+        // chegar em `page.flash`, que e de onde `Usuarios/Index.vue` a le para
+        // mostrar uma unica vez. A assercao antiga olhava a sessao do Laravel
+        // e passava com o administrador vendo tela nenhuma — a senha e gerada,
+        // hasheada e descartada, entao ninguem mais consegue recupera-la.
         $this->actingAs($admin)
             ->post(route('usuarios.redefinir-senha', $alvo))
             ->assertRedirect()
-            ->assertSessionHas('senha_temporaria');
+            ->assertInertiaFlash('senha_temporaria.usuario', $alvo->name)
+            ->assertInertiaFlash('senha_temporaria.senha');
 
         $this->assertNotSame($hashAntigo, $alvo->fresh()->password);
     }
