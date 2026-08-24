@@ -311,6 +311,14 @@ Menu **Usuários**. Aqui você cria o acesso de quem vai usar o sistema:
 Para tirar o acesso de alguém, use **Desativar**. Vale na hora: se a pessoa estiver com o
 sistema aberto, ela é desconectada na ação seguinte.
 
+**Quando alguém esquece a senha**, use **Redefinir senha** na linha do usuário. O sistema sorteia
+uma senha nova e mostra ela na tela **uma única vez**, num aviso que você precisa fechar:
+
+> **Anote antes de fechar.** A senha não fica guardada em lugar nenhum — nem o administrador
+> consegue vê-la de novo depois. Se a janela fechar antes de você anotar, é só redefinir outra vez.
+
+Passe a senha para a pessoa e peça que ela troque no primeiro acesso (**Perfil → Segurança**).
+
 ---
 
 ## Para o líder de departamento

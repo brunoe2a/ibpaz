@@ -110,6 +110,20 @@ metade:
 - As rotas do backend chegam tipadas pelo **Wayfinder** (`@/routes/...`) — não existe URL
   escrita à mão no frontend.
 
+> [!important] Feedback do servidor é `Inertia::flash()`, nunca `->with()`
+> No Inertia 3, só o que passa por `Inertia::flash('toast', [...])` vira `page.flash` — que é o
+> que `lib/flashToast.ts` escuta para mostrar o toast. O `->with()` do Laravel grava numa chave
+> da sessão que o Inertia nunca lê de volta: a mensagem some sem erro nenhum. O controller
+> flasha **antes** do `return`:
+>
+> ```php
+> Inertia::flash('toast', ['type' => 'success', 'message' => 'Ficha atualizada.']);
+>
+> return back();
+> ```
+>
+> `tests/Feature/Ui/FlashDoInertiaTest.php` varre os controllers e reprova o padrão antigo.
+
 > [!important] `data` é nome reservado no `useForm` do Inertia 3
 > Campo de formulário chamado `data` quebra silenciosamente. No IBPaz eles se chamam
 > `data_escala`, `data_programacao`, `data_movimento` etc., e o Form Request traduz de volta
@@ -125,7 +139,8 @@ composer types:check     # PHPStan nível 7 (larastan)
 npm run lint:check       # ESLint
 npm run format:check     # Prettier
 npm run types:check      # vue-tsc
-php artisan test         # 415 testes
+php artisan test         # 422 testes
+npm run test             # 19 testes de frontend (vitest)
 ```
 
 A suíte roda em **SQLite na memória**. Isso não é detalhe de conveniência: já pegou quatro bugs
