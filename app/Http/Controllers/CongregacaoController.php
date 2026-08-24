@@ -7,6 +7,7 @@ use App\Http\Requests\CongregacaoRequest;
 use App\Models\Congregacao;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 class CongregacaoController extends Controller
@@ -56,20 +57,24 @@ class CongregacaoController extends Controller
     {
         Congregacao::create($request->validated());
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Congregação cadastrada com sucesso.',
         ]);
+
+        return back();
     }
 
     public function update(CongregacaoRequest $request, Congregacao $congregacao): RedirectResponse
     {
         $congregacao->update($request->validated());
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Congregação atualizada com sucesso.',
         ]);
+
+        return back();
     }
 
     /**
@@ -83,27 +88,33 @@ class CongregacaoController extends Controller
         abort_unless($request->user()->can('congregacoes.deletar'), 403);
 
         if ($congregacao->ehSede()) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'A sede não pode ser excluída — ela é a congregação padrão do sistema.',
             ]);
+
+            return back();
         }
 
         if ($congregacao->temVinculos()) {
             $congregacao->update(['ativa' => false]);
 
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'info',
                 'message' => 'A congregação tem registros vinculados e foi inativada em vez de excluída.',
             ]);
+
+            return back();
         }
 
         $congregacao->delete();
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Congregação removida.',
         ]);
+
+        return back();
     }
 
     /**

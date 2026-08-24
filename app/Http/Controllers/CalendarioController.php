@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -82,7 +83,9 @@ class CalendarioController extends Controller
     {
         Programacao::create($request->dadosDaProgramacao());
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Programação criada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Programação criada.']);
+
+        return back();
     }
 
     public function update(ProgramacaoRequest $request, Programacao $programacao): RedirectResponse
@@ -90,7 +93,9 @@ class CalendarioController extends Controller
         $this->garantirAcesso($request, $programacao);
         $programacao->update($request->dadosDaProgramacao());
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Programação atualizada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Programação atualizada.']);
+
+        return back();
     }
 
     public function destroy(Request $request, Programacao $programacao): RedirectResponse
@@ -100,7 +105,9 @@ class CalendarioController extends Controller
 
         $programacao->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Programação removida.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Programação removida.']);
+
+        return back();
     }
 
     /** Programação do período em PDF, para distribuir à liderança. */

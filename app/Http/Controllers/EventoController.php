@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -149,9 +150,9 @@ class EventoController extends Controller
     {
         $evento = Evento::create($request->validated());
 
-        return redirect()
-            ->route('eventos.show', $evento)
-            ->with('toast', ['type' => 'success', 'message' => 'Evento criado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Evento criado.']);
+
+        return redirect()->route('eventos.show', $evento);
     }
 
     public function update(EventoRequest $request, Evento $evento): RedirectResponse
@@ -159,7 +160,9 @@ class EventoController extends Controller
         $this->garantirAcesso($request, $evento);
         $evento->update($request->validated());
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Evento atualizado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Evento atualizado.']);
+
+        return back();
     }
 
     public function destroy(Request $request, Evento $evento): RedirectResponse
@@ -169,9 +172,9 @@ class EventoController extends Controller
 
         $evento->delete();
 
-        return redirect()
-            ->route('eventos.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Evento removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Evento removido.']);
+
+        return redirect()->route('eventos.index');
     }
 
     // ---------------------------------------------------- Aba: inscrições
@@ -198,17 +201,21 @@ class EventoController extends Controller
         }
 
         if (! $evento->status->aceitaInscricoes()) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Este evento não está aceitando inscrições.',
             ]);
+
+            return back();
         }
 
         if (! $evento->temVagaDisponivel()) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'As vagas deste evento acabaram.',
             ]);
+
+            return back();
         }
 
         DB::transaction(function () use ($request, $evento, $dados): void {
@@ -217,7 +224,9 @@ class EventoController extends Controller
             $this->financeiro->sincronizarInscricao($inscricao, $request->user());
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Inscrição registrada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Inscrição registrada.']);
+
+        return back();
     }
 
     /**
@@ -229,10 +238,12 @@ class EventoController extends Controller
         abort_if($inscricao->evento_id !== $evento->id, 404);
 
         if ($inscricao->status === StatusInscricao::Cancelada) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Esta inscrição já está cancelada.',
             ]);
+
+            return back();
         }
 
         $tinhaPagamento = (float) $inscricao->valor_pago > 0;
@@ -249,12 +260,14 @@ class EventoController extends Controller
             $inscricao->update(['status' => StatusInscricao::Cancelada]);
         });
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => $tinhaPagamento
                 ? 'Inscrição cancelada e valor estornado no financeiro.'
                 : 'Inscrição cancelada.',
         ]);
+
+        return back();
     }
 
     // ------------------------------------------------------ Aba: presença
@@ -299,10 +312,12 @@ class EventoController extends Controller
             }
         });
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => $confirmadas->count().' nome(s) na lista de presença.',
         ]);
+
+        return back();
     }
 
     public function registrarPresencas(Request $request, Evento $evento): RedirectResponse
@@ -324,7 +339,9 @@ class EventoController extends Controller
             }
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Presenças registradas.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Presenças registradas.']);
+
+        return back();
     }
 
     public function adicionarPresencaAvulsa(Request $request, Evento $evento): RedirectResponse
@@ -342,7 +359,9 @@ class EventoController extends Controller
             'presente' => true,
         ]);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Presença avulsa adicionada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Presença avulsa adicionada.']);
+
+        return back();
     }
 
     // ---------------------------------------------------- Aba: financeiro
@@ -375,7 +394,9 @@ class EventoController extends Controller
             'registrado_por' => $request->user()->getKey(),
         ]);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Lançamento registrado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lançamento registrado.']);
+
+        return back();
     }
 
     public function removerMovimento(Request $request, Evento $evento, EventoMovimento $movimento): RedirectResponse
@@ -384,15 +405,19 @@ class EventoController extends Controller
         abort_if($movimento->evento_id !== $evento->id, 404);
 
         if ($movimento->origem_id !== null) {
-            return back()->with('toast', [
+            Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Este lançamento veio de outra aba — desfaça a inscrição, a compra ou a venda de origem.',
             ]);
+
+            return back();
         }
 
         $movimento->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Lançamento removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lançamento removido.']);
+
+        return back();
     }
 
     // ------------------------------------------------------ Aba: cardápio
@@ -413,7 +438,9 @@ class EventoController extends Controller
             'descricao' => $dados['descricao'] ?? null,
         ]);
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Cardápio adicionado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Cardápio adicionado.']);
+
+        return back();
     }
 
     public function removerCardapio(Request $request, Evento $evento, EventoCardapio $cardapio): RedirectResponse
@@ -423,7 +450,9 @@ class EventoController extends Controller
 
         $cardapio->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Cardápio removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Cardápio removido.']);
+
+        return back();
     }
 
     // ------------------------------------------------------- Aba: compras
@@ -439,7 +468,9 @@ class EventoController extends Controller
             $this->financeiro->sincronizarCompra($compra, $request->user());
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Item adicionado à lista.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Item adicionado à lista.']);
+
+        return back();
     }
 
     public function atualizarCompra(Request $request, Evento $evento, EventoCompra $compra): RedirectResponse
@@ -455,7 +486,9 @@ class EventoController extends Controller
             $this->financeiro->sincronizarCompra($compra->fresh(), $request->user());
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Item atualizado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Item atualizado.']);
+
+        return back();
     }
 
     public function removerCompra(Request $request, Evento $evento, EventoCompra $compra): RedirectResponse
@@ -468,7 +501,9 @@ class EventoController extends Controller
             $compra->delete();
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Item removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Item removido.']);
+
+        return back();
     }
 
     // ------------------------------------------------------- Aba: cantina
@@ -488,7 +523,9 @@ class EventoController extends Controller
             $this->financeiro->sincronizarCantina($item, $request->user());
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Produto registrado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Produto registrado.']);
+
+        return back();
     }
 
     public function atualizarCantina(Request $request, Evento $evento, EventoCantinaItem $item): RedirectResponse
@@ -507,7 +544,9 @@ class EventoController extends Controller
             $this->financeiro->sincronizarCantina($item->fresh(), $request->user());
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Produto atualizado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Produto atualizado.']);
+
+        return back();
     }
 
     public function removerCantina(Request $request, Evento $evento, EventoCantinaItem $item): RedirectResponse
@@ -520,7 +559,9 @@ class EventoController extends Controller
             $item->delete();
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Produto removido.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Produto removido.']);
+
+        return back();
     }
 
     // ------------------------------------------------------- Aba: equipes
@@ -545,7 +586,9 @@ class EventoController extends Controller
             $equipe->membros()->sync($dados['membros'] ?? []);
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Equipe criada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Equipe criada.']);
+
+        return back();
     }
 
     public function atualizarEquipe(Request $request, Evento $evento, EventoEquipe $equipe): RedirectResponse
@@ -569,7 +612,9 @@ class EventoController extends Controller
             $equipe->membros()->sync($dados['membros'] ?? []);
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Equipe atualizada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Equipe atualizada.']);
+
+        return back();
     }
 
     public function removerEquipe(Request $request, Evento $evento, EventoEquipe $equipe): RedirectResponse
@@ -579,7 +624,9 @@ class EventoController extends Controller
 
         $equipe->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Equipe removida.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Equipe removida.']);
+
+        return back();
     }
 
     // ---------------------------------------------------------- Relatórios

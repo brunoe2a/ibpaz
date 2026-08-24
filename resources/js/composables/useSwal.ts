@@ -105,6 +105,20 @@ export function useSwal() {
         Swal.fire({ ...toastBase, icon: 'info', title: message, timer: 3000 });
     }
 
+    /**
+     * Aviso: a ação foi feita, mas alguma coisa ficou pelo caminho — o caso da
+     * aprovação em lote que deixa fichas na fila. Fica na tela o mesmo tempo do
+     * erro, porque exige uma decisão de quem está operando.
+     */
+    function toastWarning(message: string): void {
+        Swal.fire({
+            ...toastBase,
+            icon: 'warning',
+            title: message,
+            timer: 4000,
+        });
+    }
+
     /** Alerta de erro (modal). */
     function alertError(title: string, text = ''): void {
         Swal.fire({
@@ -138,6 +152,7 @@ export function useSwal() {
         toastSuccess,
         toastError,
         toastInfo,
+        toastWarning,
         alertError,
         alertInfo,
     };

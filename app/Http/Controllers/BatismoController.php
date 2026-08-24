@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -206,9 +207,9 @@ class BatismoController extends Controller
             $this->sincronizarFilhos($candidato, $filhos);
         });
 
-        return redirect()
-            ->route('batismo.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Candidato inscrito com sucesso.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Candidato inscrito com sucesso.']);
+
+        return redirect()->route('batismo.index');
     }
 
     public function update(CandidatoBatismoRequest $request, CandidatoBatismo $candidato): RedirectResponse
@@ -224,9 +225,9 @@ class BatismoController extends Controller
             $this->sincronizarFilhos($candidato, $filhos);
         });
 
-        return redirect()
-            ->route('batismo.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Ficha do candidato atualizada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ficha do candidato atualizada.']);
+
+        return redirect()->route('batismo.index');
     }
 
     /**
@@ -255,12 +256,14 @@ class BatismoController extends Controller
             return back()->withErrors(['cpf' => $conflito->getMessage()]);
         }
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => $membro === null
                 ? 'Batismo registrado. O candidato optou por não se tornar membro.'
                 : "Batismo registrado e {$membro->nome} já consta como membro.",
         ]);
+
+        return back();
     }
 
     public function destroy(Request $request, CandidatoBatismo $candidato): RedirectResponse
@@ -270,10 +273,12 @@ class BatismoController extends Controller
 
         $candidato->delete();
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Candidato removido.',
         ]);
+
+        return back();
     }
 
     /** Ficha do candidato em PDF, com o rodape LGPD da ficha fisica. */

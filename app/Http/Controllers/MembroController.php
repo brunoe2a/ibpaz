@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -186,9 +187,9 @@ class MembroController extends Controller
             return $membro;
         });
 
-        return redirect()
-            ->route('membros.show', $membro)
-            ->with('toast', ['type' => 'success', 'message' => 'Membro cadastrado com sucesso.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Membro cadastrado com sucesso.']);
+
+        return redirect()->route('membros.show', $membro);
     }
 
     public function update(MembroRequest $request, Membro $membro): RedirectResponse
@@ -221,9 +222,9 @@ class MembroController extends Controller
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
         });
 
-        return redirect()
-            ->route('membros.show', $membro)
-            ->with('toast', ['type' => 'success', 'message' => 'Ficha atualizada com sucesso.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Ficha atualizada com sucesso.']);
+
+        return redirect()->route('membros.show', $membro);
     }
 
     public function alterarStatus(AlterarStatusMembroRequest $request, Membro $membro): RedirectResponse
@@ -240,10 +241,12 @@ class MembroController extends Controller
             $request->user(),
         );
 
-        return back()->with('toast', [
+        Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Status atualizado e registrado no histórico.',
         ]);
+
+        return back();
     }
 
     public function destroy(Request $request, Membro $membro): RedirectResponse
@@ -253,9 +256,9 @@ class MembroController extends Controller
 
         $membro->delete();
 
-        return redirect()
-            ->route('membros.index')
-            ->with('toast', ['type' => 'success', 'message' => 'Membro removido do cadastro.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Membro removido do cadastro.']);
+
+        return redirect()->route('membros.index');
     }
 
     /** Ficha impressa, fiel ao papel, com o aviso de uso exclusivo. */

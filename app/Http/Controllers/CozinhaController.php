@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -75,7 +76,9 @@ class CozinhaController extends Controller
             $this->sincronizarEquipe($escala, $equipe);
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Escala criada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Escala criada.']);
+
+        return back();
     }
 
     public function update(EscalaRefeicaoRequest $request, EscalaRefeicao $escala): RedirectResponse
@@ -90,7 +93,9 @@ class CozinhaController extends Controller
             $this->sincronizarEquipe($escala, $equipe);
         });
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Escala atualizada.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Escala atualizada.']);
+
+        return back();
     }
 
     public function destroy(Request $request, EscalaRefeicao $escala): RedirectResponse
@@ -100,7 +105,9 @@ class CozinhaController extends Controller
 
         $escala->delete();
 
-        return back()->with('toast', ['type' => 'success', 'message' => 'Escala removida.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Escala removida.']);
+
+        return back();
     }
 
     /**
