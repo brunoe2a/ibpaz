@@ -26,6 +26,11 @@ class MercadoPagoCliente
             && $this->chavePublica() !== '';
     }
 
+    public function emTeste(): bool
+    {
+        return config('services.mercadopago.ambiente') !== 'producao';
+    }
+
     public function chavePublica(): string
     {
         return trim((string) config('services.mercadopago.public_key'));
@@ -121,7 +126,9 @@ class MercadoPagoCliente
         }
 
         if ($resposta->failed()) {
-            throw new FalhaNoGateway('Mercado Pago recusou a chamada: HTTP '.$resposta->status());
+            $codigo = $resposta->json('errors.0.code') ?? $resposta->json('code') ?? $resposta->json('error');
+
+            throw new FalhaNoGateway(trim('Mercado Pago recusou a chamada: HTTP '.$resposta->status().' '.(is_string($codigo) ? $codigo : '')));
         }
 
         return (array) $resposta->json();

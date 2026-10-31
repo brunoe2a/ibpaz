@@ -151,6 +151,7 @@ class InscricaoEventoPublicaController extends Controller
                 ] : null,
             ],
             'chave_publica' => $podePagar ? $mercadoPago->chavePublica() : null,
+            'ambiente_de_teste' => $podePagar && $mercadoPago->emTeste(),
         ]);
     }
 

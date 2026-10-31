@@ -27,6 +27,7 @@ const props = defineProps<{
         pix: { copia_e_cola: string; qr_base64: string } | null;
     };
     chave_publica: string | null;
+    ambiente_de_teste: boolean;
 }>();
 
 const abaAtual = ref('pix');
@@ -79,6 +80,13 @@ const valor = computed(() =>
             <p class="text-sm text-muted-foreground">
                 Sua vaga fica reservada até {{ prazo }}. Pague {{ valor }} aqui
                 mesmo, com Pix ou cartão.
+            </p>
+
+            <p
+                v-if="ambiente_de_teste"
+                class="rounded-[10px] bg-warning-soft px-3 py-2 text-xs font-medium text-warning-soft-foreground"
+            >
+                Ambiente de teste: nenhum pagamento feito aqui é real.
             </p>
 
             <Abas v-model="abaAtual" :abas="abas" />
