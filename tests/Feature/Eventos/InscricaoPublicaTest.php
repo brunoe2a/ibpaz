@@ -469,17 +469,33 @@ class InscricaoPublicaTest extends TestCase
             'MERCADOPAGO_PRODUCAO_WEBHOOK_SECRET' => 'segredo-producao',
         ];
 
+        $servidor = $_SERVER;
+        $ambienteDoPhp = $_ENV;
+        $processo = [];
+
+        // O env() lê $_SERVER, depois $_ENV e por último getenv(), e o Dotenv grava o .env
+        // nos três. Gravar só em $_ENV perderia para o que veio do .env em $_SERVER.
         foreach ($variaveis as $nome => $valor) {
-            $_ENV[$nome] = $valor;
+            $processo[$nome] = getenv($nome);
+
+            unset($_SERVER[$nome], $_ENV[$nome]);
+            putenv($nome);
+
+            if ($valor !== null) {
+                $_ENV[$nome] = $valor;
+            }
         }
 
-        $config = (require config_path('services.php'))['mercadopago'];
+        try {
+            return (require config_path('services.php'))['mercadopago'];
+        } finally {
+            $_SERVER = $servidor;
+            $_ENV = $ambienteDoPhp;
 
-        foreach (array_keys($variaveis) as $nome) {
-            unset($_ENV[$nome]);
+            foreach ($processo as $nome => $valor) {
+                putenv($valor === false ? $nome : "{$nome}={$valor}");
+            }
         }
-
-        return $config;
     }
 
     public function test_seletor_escolhe_o_conjunto_de_credenciais(): void
