@@ -6,7 +6,11 @@
         <h1 style="margin:0 0 16px;font-size:20px">{{ $evento->nome }}</h1>
 
         @if ($confirmada)
-            <p>Sua inscrição está confirmada.</p>
+            <p>Sua inscrição está confirmada. Apresente este QR Code na entrada do evento.</p>
+
+            <p style="text-align:center">
+                <img src="{{ $message->embedData($qr, 'credencial.png', 'image/png') }}" alt="QR Code da credencial" width="240" height="240">
+            </p>
         @else
             <p>
                 Sua vaga está reservada até {{ $prazo?->timezone('America/Cuiaba')->format('d/m/Y \à\s H:i') }}.

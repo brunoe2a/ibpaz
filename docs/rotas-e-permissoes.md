@@ -134,6 +134,19 @@ vir antes de `pre-cadastros.aprovar`: invertida, o Laravel casaria `lote` como s
 ### Dashboard
 `dashboard` (aceita `?congregacao_id=` para quem vê todas)
 
+## Portaria
+
+| Rota | Método | Permissão |
+|---|---|---|
+| `portaria.index` (`/portaria`) | GET | `portaria.visualizar` |
+| `portaria.show` (`/portaria/{evento}`) | GET | `portaria.visualizar` |
+| `portaria.validar` | POST | `portaria.cadastrar` |
+| `portaria.registrar` | POST | `portaria.cadastrar` |
+
+O papel **Portaria** só tem essas duas permissões: serve para o voluntário da porta, que não vê
+membros, financeiro nem o módulo de eventos. Secretaria, pastor e administrador também têm acesso.
+Todas as rotas conferem a congregação do evento.
+
 ## Rotas públicas
 
 `routes/publico.php` é o **único arquivo de rotas do sistema que roda sem `auth`** — tudo nele é

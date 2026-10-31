@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PublicoDoEvento;
+use App\Enums\StatusInscricao;
 use App\Exceptions\InscricaoRecusada;
 use App\Http\Requests\IdentificacaoPublicaRequest;
 use App\Http\Requests\InscricaoEventoPublicaRequest;
@@ -11,6 +12,7 @@ use App\Mail\InscricaoNoEvento;
 use App\Models\Evento;
 use App\Models\EventoInscricao;
 use App\Models\Membro;
+use App\Services\CredencialDoEvento;
 use App\Services\InscreverNoEventoPublico;
 use App\Services\MercadoPagoCliente;
 use App\Services\PagarInscricaoDoEvento;
@@ -125,7 +127,7 @@ class InscricaoEventoPublicaController extends Controller
         return redirect()->route('inscricao-evento.acompanhar', $inscricao->token);
     }
 
-    public function acompanhar(string $token, MercadoPagoCliente $mercadoPago): Response
+    public function acompanhar(string $token, MercadoPagoCliente $mercadoPago, CredencialDoEvento $credencial): Response
     {
         $inscricao = EventoInscricao::query()->where('token', $token)->firstOrFail();
         $inscricao->load(['evento.congregacao:id,nome', 'pagamento']);
@@ -150,6 +152,9 @@ class InscricaoEventoPublicaController extends Controller
                     'qr_base64' => $pagamento->pix_qr_base64,
                 ] : null,
             ],
+            'credencial_qr' => $inscricao->status === StatusInscricao::Confirmada
+                ? $credencial->svgDataUri($inscricao)
+                : null,
             'chave_publica' => $podePagar ? $mercadoPago->chavePublica() : null,
             'ambiente_de_teste' => $podePagar && $mercadoPago->emTeste(),
         ]);

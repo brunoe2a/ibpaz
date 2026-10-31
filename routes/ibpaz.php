@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\TransferenciaController;
@@ -408,6 +409,25 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         Route::delete('{programacao}', [CalendarioController::class, 'destroy'])
             ->middleware('permission:calendario.deletar')
             ->name('destroy');
+    });
+
+    // ---------------------------------------------------------------- Portaria
+    Route::prefix('portaria')->name('portaria.')->group(function (): void {
+        Route::get('/', [PortariaController::class, 'index'])
+            ->middleware('permission:portaria.visualizar')
+            ->name('index');
+
+        Route::get('{evento}', [PortariaController::class, 'show'])
+            ->middleware('permission:portaria.visualizar')
+            ->name('show');
+
+        Route::post('{evento}/validar', [PortariaController::class, 'validar'])
+            ->middleware('permission:portaria.cadastrar')
+            ->name('validar');
+
+        Route::post('{evento}/inscricoes/{inscricao}/entrada', [PortariaController::class, 'registrar'])
+            ->middleware('permission:portaria.cadastrar')
+            ->name('registrar');
     });
 
     // ----------------------------------------------------------------- Eventos

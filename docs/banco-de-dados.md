@@ -159,7 +159,7 @@ turno do mesmo dia.
 | `evento_compras` | compras do evento (item, quantidade, valor) |
 | `evento_cantina_itens` | itens vendidos na cantina |
 | `evento_movimentos` | caixa do evento — entrada/saída, categoria e **origem polimórfica** |
-| `evento_presencas` | lista de presença por dia |
+| `evento_presencas` | lista de presença por dia; a portaria grava aqui `entrada_em`, `entrada_por` e `entrada_origem` (`qr` ou `busca`) |
 
 `evento_movimentos.origem_type` + `origem_id` é o que liga o lançamento à inscrição, à compra ou
 ao item de cantina que o gerou. É por isso que cancelar uma inscrição encontra o lançamento

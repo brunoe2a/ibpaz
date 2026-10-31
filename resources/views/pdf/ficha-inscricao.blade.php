@@ -101,6 +101,13 @@
     </table>
 </div>
 
+@if ($qr)
+    <div style="margin-top: 16px; text-align: center">
+        <img src="{{ $qr }}" alt="QR Code da credencial" width="150" height="150">
+        <div>Credencial para a entrada no evento</div>
+    </div>
+@endif
+
 @if ($inscricao->observacoes)
     <div class="secao">
         <div class="rotulo">Observações</div>

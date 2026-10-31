@@ -22,6 +22,7 @@ use App\Models\EventoInscricao;
 use App\Models\EventoMovimento;
 use App\Models\EventoPresenca;
 use App\Models\Membro;
+use App\Services\CredencialDoEvento;
 use App\Services\FinanceiroDoEvento;
 use App\Services\MercadoPagoCliente;
 use App\Support\Permissoes;
@@ -48,6 +49,7 @@ class EventoController extends Controller
     public function __construct(
         private readonly FinanceiroDoEvento $financeiro,
         private readonly MercadoPagoCliente $mercadoPago,
+        private readonly CredencialDoEvento $credencial,
     ) {}
 
     public function index(Request $request): Response
@@ -717,6 +719,9 @@ class EventoController extends Controller
         return Pdf::loadView('pdf.ficha-inscricao', [
             'evento' => $evento->load('congregacao:id,nome'),
             'inscricao' => $inscricao,
+            'qr' => $inscricao->status === StatusInscricao::Confirmada
+                ? 'data:image/png;base64,'.base64_encode($this->credencial->png($inscricao))
+                : null,
         ])->setPaper('a4')->download('inscricao-'.$inscricao->id.'.pdf');
     }
 
