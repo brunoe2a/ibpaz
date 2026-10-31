@@ -35,7 +35,7 @@
 <body>
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $congregacaoNome ?? 'IBPaz' }}</div>
     <div class="documento">{{ $titulo }}</div>
     @if (! empty($subtitulo))

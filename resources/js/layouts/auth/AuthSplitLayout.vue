@@ -60,11 +60,11 @@ const ano = new Date().getFullYear();
             >
                 <!-- Marca -->
                 <div class="flex items-center gap-3 self-start">
-                    <div
-                        class="flex size-14 items-center justify-center rounded-2xl bg-primary-foreground/15 ring-1 ring-primary-foreground/25 dark:bg-primary/15 dark:ring-primary/30"
-                    >
-                        <Church class="size-7 stroke-[1.75]" />
-                    </div>
+                    <img
+                        src="/marca/icone-branca.png"
+                        alt="Símbolo da Igreja Batista da Paz"
+                        class="h-14 w-auto"
+                    />
                     <div class="leading-tight">
                         <p
                             class="font-display text-base font-bold tracking-[-0.01em]"
@@ -144,11 +144,16 @@ const ano = new Date().getFullYear();
         >
             <!-- Marca compacta: só aparece onde o painel não cabe. -->
             <div class="flex items-center gap-2.5 self-start lg:hidden">
-                <div
-                    class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground"
-                >
-                    <Church class="size-5 stroke-[1.9]" />
-                </div>
+                <img
+                    src="/marca/icone-colorida.png"
+                    alt="Símbolo da Igreja Batista da Paz"
+                    class="h-9 w-auto dark:hidden"
+                />
+                <img
+                    src="/marca/icone-branca.png"
+                    alt=""
+                    class="hidden h-9 w-auto dark:block"
+                />
                 <div class="leading-tight">
                     <p
                         class="font-display text-sm font-bold tracking-[-0.01em]"

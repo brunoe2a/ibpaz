@@ -29,7 +29,7 @@
 <body>
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $evento->congregacao?->nome ?? 'IBPaz' }}</div>
     <div class="documento">Lista de Presença — {{ $evento->nome }}</div>
     @if ($data)

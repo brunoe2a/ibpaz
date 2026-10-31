@@ -17,13 +17,13 @@
         }
         table.agenda td { padding: 6px 8px; border: 1px solid #e2e8f0; font-size: 9.5pt; }
         .mes-titulo {
-            background: #eff6ff;
-            color: #2563eb;
+            background: #e6f3f9;
+            color: #1d79a6;
             font-weight: bold;
             font-size: 10pt;
             padding: 6px 9px;
             margin-top: 14px;
-            border-left: 3px solid #2563eb;
+            border-left: 3px solid #1d79a6;
         }
         .vazio { text-align: center; padding: 30px; color: #94a3b8; }
     </style>
@@ -31,7 +31,7 @@
 <body>
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $congregacaoNome }}</div>
     <div class="documento">Programação Anual — {{ $ano }}</div>
 </div>

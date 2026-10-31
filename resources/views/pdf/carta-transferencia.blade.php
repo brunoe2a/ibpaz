@@ -29,7 +29,7 @@
 @endphp
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $congregacao?->nome ?? 'IBPaz' }}</div>
     @if ($congregacao?->endereco)
         <div style="font-size: 8pt; color: #64748b; margin-top: 2px">

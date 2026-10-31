@@ -15,6 +15,7 @@ Tudo em **português (pt-BR)** — código, telas, mensagens e esta documentaç�
 | [Banco de dados](banco-de-dados.md) | tabelas, relacionamentos e enums |
 | [Rotas e permissões](rotas-e-permissoes.md) | as 115 rotas, os 4 papéis e o catálogo de permissões |
 | [Deploy](deploy.md) | Docker, EasyPanel, variáveis de ambiente e checklist de produção |
+| [Marca](marca.md) | Logo, cores e regras do manual de marca |
 | [Segurança e LGPD](seguranca.md) | relatório de auditoria, achados e correções |
 | [Manual do usuário](manual-usuario.md) | passo a passo por perfil, em linguagem de secretaria |
 

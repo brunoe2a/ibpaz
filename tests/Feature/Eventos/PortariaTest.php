@@ -299,11 +299,12 @@ class PortariaTest extends TestCase
         $evento = $this->evento();
 
         $confirmado = $this->enviado($this->inscricao($evento));
-        $this->assertCount(1, $confirmado->getAttachments());
+        // O logo da igreja e o QR Code.
+        $this->assertCount(2, $confirmado->getAttachments());
         $this->assertStringContainsString('cid:', (string) $confirmado->getHtmlBody());
 
         $pendente = $this->enviado($this->inscricao($evento, StatusInscricao::Pendente));
-        $this->assertCount(0, $pendente->getAttachments());
+        $this->assertCount(1, $pendente->getAttachments());
     }
 
     /** Pelo transporte de testes: o `render()` não gera o `cid:` de um envio real. */

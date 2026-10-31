@@ -13,21 +13,21 @@
         line-height: 1.45;
     }
 
-    .cabecalho { border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-bottom: 14px; }
-    .cabecalho .igreja { font-size: 15pt; font-weight: bold; color: #2563eb; }
+    .cabecalho { border-bottom: 2px solid #1d79a6; padding-bottom: 8px; margin-bottom: 14px; }
+    .cabecalho .igreja { font-size: 15pt; font-weight: bold; color: #1d79a6; }
     .cabecalho .subtitulo { font-size: 8pt; color: #64748b; text-transform: uppercase; letter-spacing: 1.2px; }
     .cabecalho .documento { font-size: 11pt; font-weight: bold; margin-top: 6px; }
 
     .secao { margin-top: 12px; }
     .secao-titulo {
-        background: #eff6ff;
-        color: #2563eb;
+        background: #e6f3f9;
+        color: #1d79a6;
         font-size: 8pt;
         font-weight: bold;
         text-transform: uppercase;
         letter-spacing: 1px;
         padding: 4px 7px;
-        border-left: 3px solid #2563eb;
+        border-left: 3px solid #1d79a6;
     }
 
     table.campos { width: 100%; border-collapse: collapse; margin-top: 5px; }

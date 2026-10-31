@@ -9,8 +9,8 @@
            maior que a das fichas e tabela com bastante respiro. */
         table.escala { width: 100%; border-collapse: collapse; margin-top: 10px; }
         table.escala th {
-            background: #eff6ff;
-            color: #2563eb;
+            background: #e6f3f9;
+            color: #1d79a6;
             font-size: 9pt;
             text-transform: uppercase;
             letter-spacing: 0.8px;
@@ -33,7 +33,7 @@
 <body>
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $congregacaoNome }}</div>
     <div class="documento">Escala da Cozinha — {{ $mesRotulo }}</div>
 </div>
