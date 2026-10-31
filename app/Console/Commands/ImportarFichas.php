@@ -95,7 +95,8 @@ class ImportarFichas extends Command
         $id = $this->option('congregacao');
 
         if ($id !== null) {
-            $congregacao = Congregacao::find((int) $id);
+            $id = (int) $id;
+            $congregacao = Congregacao::find($id);
 
             if ($congregacao === null) {
                 $this->error("Congregacao #{$id} nao encontrada.");
