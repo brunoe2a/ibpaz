@@ -30,6 +30,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $congregacao_id
  * @property int|null $turma_batismo_id
  * @property int|null $membro_id
+ * @property int|null $visitante_id
  * @property StatusCandidato $status
  * @property string $nome
  * @property string|null $cpf
@@ -74,7 +75,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'telefone_residencial', 'celular', 'email',
     'ocupacao_principal', 'empresa', 'telefone_empresa', 'endereco_empresa',
     'escolaridade', 'curso_formacao', 'talentos',
-    'membro_id',
+    'membro_id', 'visitante_id',
     'conjuge_nome', 'conjuge_membro_id', 'conjuge_escolaridade', 'conjuge_profissao', 'conjuge_religiao', 'data_casamento',
     'pertence_pg', 'pg_qual', 'motivo_escolha_ibpaz', 'deseja_ser_membro',
     'batismo_local', 'batismo_data',
@@ -122,8 +123,17 @@ class CandidatoBatismo extends Model
         return $this->belongsTo(TurmaBatismo::class, 'turma_batismo_id');
     }
 
-    /** Membro criado a partir deste candidato (depois do batismo). */
-    /** @return BelongsTo<Membro, $this> */
+    /** @return BelongsTo<Visitante, $this> */
+    public function visitante(): BelongsTo
+    {
+        return $this->belongsTo(Visitante::class);
+    }
+
+    /**
+     * Membro criado a partir deste candidato (depois do batismo).
+     *
+     * @return BelongsTo<Membro, $this>
+     */
     public function membro(): BelongsTo
     {
         return $this->belongsTo(Membro::class);

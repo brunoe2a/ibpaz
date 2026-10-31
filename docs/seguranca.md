@@ -340,6 +340,17 @@ do teste no navegador e de relatos de terceiros, já que o Mercado Pago não pub
 > se paga. Fica bloqueado até um teste com credencial real mostrar se isso impede o pagamento ou
 > reduz a aprovação.
 
+### Link de visitantes
+
+`/visitante` não pede CPF nem login, e leva `noindex`. O limitador `visitante-envio` é de 40 envios por
+hora por IP: folgado de propósito, porque no domingo a recepção inteira sai pelo mesmo Wi-Fi.
+
+A resposta é a mesma exista ou não o celular, e o campo escondido derruba robô sem avisar. Celular
+conhecido nunca altera o cadastro: soma uma visita e deixa uma anotação quando o nome não bate.
+
+**Risco aceito:** quem conhece um número pode somar visitas a ele, no máximo uma por dia. Não revela nada
+e não muda dado nenhum.
+
 ### Credencial e câmera
 
 O QR não contém token nem dado pessoal, só ids e a assinatura, que usa chave derivada da `APP_KEY` por

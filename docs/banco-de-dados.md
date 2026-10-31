@@ -172,6 +172,19 @@ só para barrar inscrição repetida: o CPF de quem se inscreve pelo link não �
 `evento_pagamentos.evento_inscricao_id` usa `restrictOnDelete`, porque registro de dinheiro não
 some junto com a inscrição.
 
+## Visitantes
+
+**`visitantes`:** categoria (`visitante` ou `congregado`), situação, nome, contatos, datas de primeira e
+última visita e de último contato, `membro_id` depois da conversão, origem, consentimento e
+`anonimizado_em`. Fica depois da conversão, como histórico de como a pessoa chegou.
+
+**`visitante_visitas`:** uma por dia, pelo unique em visitante e data.
+
+**`visitante_acompanhamentos`:** cada contato, com tipo, resultado e próximo contato.
+
+`evento_inscricoes` e `candidatos_batismo` ganharam `visitante_id`. Toda tabela com `membro_id` e
+`visitante_id` entra em `VinculosDePessoa`.
+
 ## Galeria e portal do membro
 
 Migration `2026_10_31_000400_create_galeria_tables`.

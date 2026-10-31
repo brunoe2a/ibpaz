@@ -64,6 +64,7 @@ class Congregacao extends Model
         Setor::class,
         TurmaBatismo::class,
         User::class,
+        Visitante::class,
     ];
 
     protected $table = 'congregacoes';

@@ -21,6 +21,7 @@ final class Permissoes
         'congregacoes',
         'membros',
         'pre-cadastros',
+        'visitantes',
         'batismo',
         'transferencias',
         'departamentos',
@@ -44,6 +45,8 @@ final class Permissoes
 
     public const PAPEL_PORTARIA = 'portaria';
 
+    public const PAPEL_RECEPCAO = 'recepcao';
+
     public const PAPEL_MEMBRO = 'membro';
 
     public const PAPEIS = [
@@ -52,6 +55,7 @@ final class Permissoes
         self::PAPEL_SECRETARIA,
         self::PAPEL_LIDER_DEPARTAMENTO,
         self::PAPEL_PORTARIA,
+        self::PAPEL_RECEPCAO,
         self::PAPEL_MEMBRO,
     ];
 
@@ -62,6 +66,7 @@ final class Permissoes
         self::PAPEL_SECRETARIA => 'Secretaria',
         self::PAPEL_LIDER_DEPARTAMENTO => 'Líder de departamento',
         self::PAPEL_PORTARIA => 'Portaria',
+        self::PAPEL_RECEPCAO => 'Recepção',
         self::PAPEL_MEMBRO => 'Membro (portal)',
     ];
 
@@ -129,7 +134,7 @@ final class Permissoes
         // Secretaria: CRUD completo do que e trabalho de secretaria; o resto so leitura.
         // Pre-cadastro entra aqui porque aprovar ficha nova e, literalmente, o
         // trabalho dela — o Administrador aprova tambem, por herdar tudo.
-        $modulosSecretaria = ['membros', 'pre-cadastros', 'batismo', 'transferencias', 'calendario', 'eventos', 'portaria', 'galeria'];
+        $modulosSecretaria = ['membros', 'pre-cadastros', 'visitantes', 'batismo', 'transferencias', 'calendario', 'eventos', 'portaria', 'galeria'];
         $secretaria = [];
 
         foreach ($modulosSecretaria as $modulo) {
@@ -156,6 +161,8 @@ final class Permissoes
             self::PAPEL_LIDER_DEPARTAMENTO => $lider,
             // Voluntário da porta: confere credencial e mais nada.
             self::PAPEL_PORTARIA => ['portaria.visualizar', 'portaria.cadastrar'],
+            // Equipe da recepcao no domingo: recebe quem chega e mais nada.
+            self::PAPEL_RECEPCAO => ['visitantes.visualizar', 'visitantes.cadastrar'],
             // O portal vale pelo vinculo com a ficha, nao por permissao de modulo.
             self::PAPEL_MEMBRO => [],
         ];

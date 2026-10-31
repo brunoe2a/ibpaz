@@ -27,6 +27,7 @@ class RegistrarBatismo
 {
     public function __construct(
         private readonly GerenciarStatusDoMembro $status,
+        private readonly ConverterVisitanteEmMembro $conversao,
     ) {}
 
     public function registrar(
@@ -69,6 +70,10 @@ class RegistrarBatismo
             $candidato->save();
 
             $this->status->registrarEntrada($membro, $responsavel);
+
+            if ($candidato->visitante !== null) {
+                $this->conversao->concluir($candidato->visitante, $membro);
+            }
 
             return $membro;
         });

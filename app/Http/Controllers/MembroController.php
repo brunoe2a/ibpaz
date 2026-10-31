@@ -16,8 +16,10 @@ use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\TransferenciaSaida;
+use App\Models\Visitante;
 use App\Services\AcessoAoPortal;
 use App\Services\ArquivoDoSistema;
+use App\Services\ConverterVisitanteEmMembro;
 use App\Services\GerenciarStatusDoMembro;
 use App\Services\ReconhecimentoFacial;
 use App\Services\VinculoDeConjuge;
@@ -42,6 +44,7 @@ class MembroController extends Controller
         private readonly VinculoDeConjuge $conjuges,
         private readonly AcessoAoPortal $portal,
         private readonly ReconhecimentoFacial $reconhecimento,
+        private readonly ConverterVisitanteEmMembro $conversao,
     ) {}
 
     public function index(Request $request): Response
@@ -89,6 +92,7 @@ class MembroController extends Controller
             'opcoes' => $this->opcoesDaFicha($request),
             // Atalho "novo membro por transferencia" (Etapa 05) chega por aqui.
             'forma_entrada_sugerida' => $request->query('forma_entrada'),
+            'visitante_origem' => $this->fichaDoVisitante($this->visitanteDoAtalho($request, $request->query('visitante'))),
         ]);
     }
 
@@ -176,6 +180,7 @@ class MembroController extends Controller
             'congregacao_padrao' => $membro->congregacao_id,
             'opcoes' => $this->opcoesDaFicha($request, $membro),
             'forma_entrada_sugerida' => null,
+            'visitante_origem' => null,
         ]);
     }
 
@@ -186,9 +191,10 @@ class MembroController extends Controller
         // O cônjuge é gravado depois: o vínculo é recíproco e precisa do id
         // desta ficha, que só existe após o `save()`.
         $conjugeId = $dados['conjuge_membro_id'] ?? null;
-        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id']);
+        $visitante = $this->visitanteDoAtalho($request, $dados['visitante_id'] ?? null);
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id'], $dados['visitante_id']);
 
-        $membro = DB::transaction(function () use ($request, $dados, $filhos, $conjugeId): Membro {
+        $membro = DB::transaction(function () use ($request, $dados, $filhos, $conjugeId, $visitante): Membro {
             $membro = new Membro($dados);
             $membro->status = StatusMembro::Ativo;
 
@@ -200,6 +206,10 @@ class MembroController extends Controller
             $this->sincronizarFilhos($membro, $filhos);
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
             $this->status->registrarEntrada($membro, $request->user());
+
+            if ($visitante !== null) {
+                $this->conversao->concluir($visitante, $membro);
+            }
 
             return $membro;
         });
@@ -415,6 +425,30 @@ class MembroController extends Controller
             'status' => StatusMembro::paraSelect(),
             'cargos' => CargoEclesiastico::paraSelect(),
             'membros' => Membro::opcoesDeSelect($conjuges),
+        ];
+    }
+
+    /** Passa pelo escopo: id de visitante de outra congregacao nao chega aqui. */
+    private function visitanteDoAtalho(Request $request, mixed $id): ?Visitante
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        $visitante = Visitante::query()->visiveisPara($request->user())->find((int) $id);
+
+        abort_if($visitante === null || ! $visitante->podeVirarMembro(), 404);
+
+        return $visitante;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function fichaDoVisitante(?Visitante $visitante): ?array
+    {
+        return $visitante === null ? null : [
+            ...$visitante->only(['id', 'nome', 'celular', 'email', 'bairro', 'cidade', 'congregacao_id']),
+            'sexo' => $visitante->sexo?->value,
+            'data_nascimento' => $visitante->data_nascimento?->format('Y-m-d'),
         ];
     }
 

@@ -3,6 +3,7 @@
 use App\Http\Controllers\GaleriaPublicaController;
 use App\Http\Controllers\InscricaoEventoPublicaController;
 use App\Http\Controllers\PreCadastroPublicoController;
+use App\Http\Controllers\VisitantePublicoController;
 use App\Http\Controllers\WebhookMercadoPagoController;
 use App\Services\FotosDoAlbum;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +43,17 @@ Route::prefix('pre-cadastro')->name('pre-cadastro.')->group(function (): void {
         ->name('enviar');
 
     Route::get('recibo', [PreCadastroPublicoController::class, 'recibo'])->name('recibo');
+});
+
+// QR Code da recepcao e do telao. Sem CPF e sem lugar no Google.
+Route::middleware('noindex')->prefix('visitante')->name('visitante.')->group(function (): void {
+    Route::get('/', [VisitantePublicoController::class, 'formulario'])->name('formulario');
+
+    Route::post('/', [VisitantePublicoController::class, 'enviar'])
+        ->middleware(['sem-cabecalhos-limite', 'throttle:visitante-envio'])
+        ->name('enviar');
+
+    Route::get('obrigado', [VisitantePublicoController::class, 'obrigado'])->name('obrigado');
 });
 
 // Link compartilhado pela igreja, sem lugar no Google: o preview no WhatsApp

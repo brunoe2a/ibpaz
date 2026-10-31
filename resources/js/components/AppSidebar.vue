@@ -43,6 +43,7 @@ import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
+import * as visitantes from '@/routes/visitantes';
 import type { NavItem } from '@/types';
 
 /**
@@ -68,6 +69,11 @@ const itensDeGestao: NavItem[] = [
                 title: 'Pré-cadastros',
                 href: preCadastros.index(),
                 permission: 'pre-cadastros.visualizar',
+            },
+            {
+                title: 'Visitantes',
+                href: visitantes.index(),
+                permission: 'visitantes.visualizar',
             },
             {
                 title: 'Batismo',

@@ -4,12 +4,12 @@ namespace App\Console\Commands;
 
 use App\Enums\StatusMembro;
 use App\Enums\StatusPreCadastro;
-use App\Models\EventoInscricao;
 use App\Models\Membro;
 use App\Models\PreCadastro;
 use App\Models\User;
 use App\Services\AprovarPreCadastro;
 use App\Services\ArquivoDoSistema;
+use App\Support\VinculosDePessoa;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -117,14 +117,9 @@ class AnonimizarMembro extends Command
             // `Membro` mas nunca limpa a proposta original.
             $propostas = $this->anonimizarPreCadastros($membro, $cpfAnterior);
 
-            // A inscrição fica para a contagem do evento; contato, IP e o link
-            // pessoal saem, porque a tela do link mostraria o nome da pessoa.
-            EventoInscricao::query()->where('membro_id', $membro->id)->update([
-                'email' => null,
-                'token' => null,
-                'documento_hash' => null,
-                'consentimento_ip' => null,
-            ]);
+            // A inscrição fica para a contagem do evento e a candidatura para a do
+            // batismo; o que identifica a pessoa sai das duas.
+            VinculosDePessoa::anonimizar('membro_id', $membro->id);
 
             activity('membro')
                 ->performedOn($membro)

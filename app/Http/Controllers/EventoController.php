@@ -889,6 +889,7 @@ class EventoController extends Controller
             $lista[] = [
                 'id' => $inscricao->id,
                 'nome' => $inscricao->nome(),
+                'pode_virar_visitante' => $inscricao->membro_id === null && $inscricao->visitante_id === null,
                 'membro_id' => $inscricao->membro_id,
                 'telefone' => $inscricao->membro_id === null
                     ? $inscricao->telefone_visitante

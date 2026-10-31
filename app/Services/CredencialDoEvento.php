@@ -3,13 +3,7 @@
 namespace App\Services;
 
 use App\Models\EventoInscricao;
-use BaconQrCode\Common\ErrorCorrectionLevel;
-use BaconQrCode\Encoder\Encoder;
-use BaconQrCode\Renderer\GDLibRenderer;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
+use App\Support\QrCode;
 
 /**
  * O QR da credencial: `IBP1.{evento}.{inscricao}.{assinatura}`.
@@ -63,23 +57,12 @@ class CredencialDoEvento
 
     public function svgDataUri(EventoInscricao $inscricao, int $tamanho = 320): string
     {
-        $renderer = new ImageRenderer(new RendererStyle($tamanho, 1), new SvgImageBackEnd);
-
-        return 'data:image/svg+xml;base64,'.base64_encode($this->escrever($renderer, $inscricao));
+        return QrCode::svgDataUri($this->codigo($inscricao), $tamanho);
     }
 
     public function png(EventoInscricao $inscricao, int $tamanho = 360): string
     {
-        return $this->escrever(new GDLibRenderer($tamanho, 1), $inscricao);
-    }
-
-    private function escrever(ImageRenderer|GDLibRenderer $renderer, EventoInscricao $inscricao): string
-    {
-        return (new Writer($renderer))->writeString(
-            $this->codigo($inscricao),
-            Encoder::DEFAULT_BYTE_MODE_ECODING,
-            ErrorCorrectionLevel::H(),
-        );
+        return QrCode::png($this->codigo($inscricao), $tamanho);
     }
 
     /**

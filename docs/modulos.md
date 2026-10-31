@@ -1,6 +1,6 @@
 # Módulos e regras de negócio
 
-Doze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
+Treze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
 congregação.
 
 ---
@@ -87,6 +87,37 @@ com status **Em quarentena**, fora da fila padrão (que abre filtrada em "Penden
 o filtro de status a lista quando escolhido. Só pode ser **recusada**: aprovar cunharia um
 segundo `Membro` para um CPF cuja proposta pendente segue aberta. A secretaria compara as duas e
 recusa a que não é a de verdade.
+
+---
+
+## Visitantes e congregados
+
+Quem frequenta sem ser membro. Congregado fica em `visitantes`, e não em `membros`, porque aquela
+tabela alimenta contagens e relatórios que não esperam alguém de fora da membresia.
+
+**Situações:** novo, em acompanhamento, sem retorno, virou membro. **Entradas:** recepção, link público,
+evento e pequeno grupo.
+
+1. A recepção cadastra com nome e celular. Cada domingo conta uma visita só.
+2. Registrar contato tira a pessoa de "novo". Sem contato há 7 dias, quem aceitou contato aparece em
+   **Precisa de contato**.
+3. **O sistema sugere, a pessoa decide:** a sugestão de congregado aparece depois de 4 visitas, e a de
+   sem retorno depois de 90 dias. Nada muda sozinho.
+4. **Link público em `/visitante`,** para QR Code. Celular conhecido soma uma visita e não altera o
+   cadastro, porque quem digitou pode não ser o dono do número. Nome diferente vira anotação para a
+   recepção conferir.
+5. **Tornar membro** abre a ficha preenchida. Ao salvar, `ConverterVisitanteEmMembro` liga o visitante
+   ao membro e repassa as linhas de `VinculosDePessoa`, tudo na transação do cadastro. CPF de outro
+   membro impede a conversão. O batismo faz o mesmo quando nasce o membro.
+6. Inscrição de visitante em evento ganha "Cadastrar como visitante", sem aceitar contato: quem se
+   inscreve em evento não pediu para ser acompanhado.
+7. **Retenção:** sem retorno há mais de 24 meses é anonimizado por `ibpaz:anonimizar-visitantes`, às 4h.
+   O pedido do titular vai por `ibpaz:anonimizar-visitante {id}`.
+
+**O padrão de pessoa.** Tabela que registra membro ou visitante usa as duas chaves, `membro_id` e
+`visitante_id`, com o trait `TemPessoa`, e entra em `VinculosDePessoa::tabelas()`. Conversão e
+anonimização leem de lá, e um teste derruba quem esquecer. `BuscaDePessoas`, em `GET /pessoas/buscar`,
+e `PessoaSelect.vue` fazem a busca que respeita congregação e permissão.
 
 ---
 

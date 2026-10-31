@@ -44,6 +44,7 @@ class MembroRequest extends FormRequest
             // Identificacao
             'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($this->user())],
             'forma_entrada' => ['required', Rule::enum(FormaEntrada::class)],
+            'visitante_id' => ['nullable', 'integer'],
             'data_recebimento' => ['nullable', 'date'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remover_foto' => ['boolean'],

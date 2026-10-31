@@ -55,6 +55,11 @@ class CandidatoBatismoRequest extends FormRequest
             // de novo, e ligada. `Rule::unique` impede duas candidaturas vivas
             // da mesma pessoa — o registro de quem ja foi batizado antes fica,
             // porque tem soft delete e sai da checagem.
+            'visitante_id' => [
+                'nullable',
+                'integer',
+                new PertenceAMesmaCongregacao('visitantes', $this->integer('congregacao_id')),
+            ],
             'membro_id' => [
                 'nullable', 'integer',
                 new PertenceAMesmaCongregacao(

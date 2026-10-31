@@ -45,6 +45,7 @@ const props = defineProps<{
     congregacao_padrao: number | null;
     opcoes: OpcoesDaFicha;
     forma_entrada_sugerida: string | null;
+    visitante_origem: (Record<string, unknown> & { id: number }) | null;
 }>();
 
 defineOptions({
@@ -62,14 +63,16 @@ const editando = computed(() => props.membro !== null);
 
 /** Lê um campo da ficha vinda do servidor, já normalizado para o formulário. */
 function campo(nome: string, padrao: string | null = null): string | null {
-    const valor = props.membro?.[nome];
+    const valor = (props.membro ?? props.visitante_origem)?.[nome];
 
     return valor === undefined || valor === null ? padrao : String(valor);
 }
 
 const form = useForm({
+    visitante_id: props.visitante_origem?.id ?? null,
     congregacao_id:
         (props.membro?.congregacao_id as number | undefined) ??
+        (props.visitante_origem?.congregacao_id as number | undefined) ??
         props.congregacao_padrao,
     forma_entrada:
         campo('forma_entrada') ??

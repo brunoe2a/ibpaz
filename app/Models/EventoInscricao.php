@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StatusInscricao;
+use App\Models\Concerns\TemPessoa;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -33,13 +34,15 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property-read EventoPagamento|null $pagamento
  */
 #[Fillable([
-    'evento_id', 'membro_id', 'nome_visitante', 'telefone_visitante',
+    'evento_id', 'membro_id', 'visitante_id', 'nome_visitante', 'telefone_visitante',
     'data_inscricao', 'valor_pago', 'forma_pagamento', 'status', 'observacoes',
     'token', 'email', 'documento_hash', 'consentimento_em', 'consentimento_ip',
     'pagamento_expira_em',
 ])]
 class EventoInscricao extends Model
 {
+    use TemPessoa;
+
     protected $table = 'evento_inscricoes';
 
     /** @var list<string> */
@@ -66,10 +69,6 @@ class EventoInscricao extends Model
     }
 
     /** @return BelongsTo<Membro, $this> */
-    public function membro(): BelongsTo
-    {
-        return $this->belongsTo(Membro::class);
-    }
 
     /** @return HasMany<EventoPagamento, $this> */
     public function pagamentos(): HasMany

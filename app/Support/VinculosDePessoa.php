@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\CandidatoBatismo;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Registro unico das tabelas que apontam para uma pessoa com `membro_id` e `visitante_id`.
+ *
+ * Quem cria tabela assim acrescenta uma linha aqui e ganha a conversao de visitante em
+ * membro e a anonimizacao, sem ninguem lembrar de mexer nos dois fluxos.
+ */
+final class VinculosDePessoa
+{
+    /**
+     * Tabela e o que sai dela quando a pessoa pede exclusao. A linha continua, para a
+     * contagem: quantos se inscreveram no retiro nao deixa de ser verdade.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function tabelas(): array
+    {
+        return [
+            'evento_inscricoes' => [
+                'nome_visitante' => null,
+                'telefone_visitante' => null,
+                'email' => null,
+                'token' => null,
+                'documento_hash' => null,
+                'consentimento_ip' => null,
+            ],
+            'candidatos_batismo' => self::camposDaCandidatura(),
+        ];
+    }
+
+    /** O visitante virou membro: tudo que era dele passa para a ficha nova. */
+    public static function repassar(int $visitanteId, int $membroId): void
+    {
+        foreach (array_keys(self::tabelas()) as $tabela) {
+            DB::table($tabela)
+                ->where('visitante_id', $visitanteId)
+                ->update(['membro_id' => $membroId, 'visitante_id' => null]);
+        }
+    }
+
+    /** @param 'membro_id'|'visitante_id' $coluna */
+    public static function anonimizar(string $coluna, int $id): void
+    {
+        DB::table('candidato_batismo_filhos')
+            ->whereIn(
+                'candidato_batismo_id',
+                DB::table('candidatos_batismo')->where($coluna, $id)->select('id'),
+            )
+            ->delete();
+
+        foreach (self::tabelas() as $tabela => $campos) {
+            DB::table($tabela)->where($coluna, $id)->update($campos);
+        }
+    }
+
+    /**
+     * A candidatura guarda a mesma ficha do membro. `sexo` e `pertence_pg` nao aceitam
+     * nulo e nao identificam ninguem sozinhos.
+     *
+     * @return array<string, mixed>
+     */
+    private static function camposDaCandidatura(): array
+    {
+        return [
+            ...array_fill_keys(
+                array_diff(CandidatoBatismo::camposComuns(), ['sexo', 'pertence_pg']),
+                null,
+            ),
+            'nome' => 'Candidato anonimizado',
+        ];
+    }
+}

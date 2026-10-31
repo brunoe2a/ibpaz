@@ -16,6 +16,7 @@ use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\TurmaBatismo;
+use App\Models\Visitante;
 use App\Services\RegistrarBatismo;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -98,20 +99,23 @@ class BatismoController extends Controller
     public function create(Request $request): Response
     {
         $membro = $this->membroDoAtalho($request);
+        $visitante = $membro === null ? $this->visitanteDoAtalho($request) : null;
 
         return inertia('Batismo/Form', [
             // Inscrição de quem já é membro: a ficha vem preenchida do cadastro
             // dele. É o ponto todo do vínculo — a mesma pessoa não é digitada
             // duas vezes.
-            'candidato' => $membro === null ? null : $this->fichaAPartirDoMembro($membro),
+            'candidato' => match (true) {
+                $membro !== null => $this->fichaAPartirDoMembro($membro),
+                $visitante !== null => $this->fichaAPartirDoVisitante($visitante),
+                default => null,
+            },
             'membro_vinculado' => $membro === null ? null : [
                 'id' => $membro->id,
                 'nome' => $membro->nome,
             ],
             'congregacoes' => $this->congregacoes(),
-            'congregacao_padrao' => $membro instanceof Membro
-                ? $membro->congregacao_id
-                : Congregacao::sede()?->id,
+            'congregacao_padrao' => ($membro ?? $visitante)->congregacao_id ?? Congregacao::sede()?->id,
             'turmas' => $this->turmasParaSelect($request),
             'opcoes' => $this->opcoesDaFicha($request),
         ]);
@@ -123,6 +127,44 @@ class BatismoController extends Controller
      * Passa pelo mesmo recorte das listagens: ninguém inscreve alguém de outra
      * congregação escrevendo o id na URL.
      */
+    private function visitanteDoAtalho(Request $request): ?Visitante
+    {
+        $id = $request->query('visitante_id');
+
+        if ($id === null || $id === '') {
+            return null;
+        }
+
+        $visitante = Visitante::query()->visiveisPara($request->user())->find((int) $id);
+
+        return $visitante?->podeVirarMembro() ? $visitante : null;
+    }
+
+    /**
+     * Do visitante vem o pouco que ele informou. A candidatura guarda o vinculo, e
+     * `RegistrarBatismo` faz a conversao quando nasce o membro.
+     *
+     * @return array<string, mixed>
+     */
+    private function fichaAPartirDoVisitante(Visitante $visitante): array
+    {
+        return [
+            'id' => null,
+            'visitante_id' => $visitante->id,
+            'congregacao_id' => $visitante->congregacao_id,
+            'status' => StatusCandidato::Inscrito->value,
+            'nome' => $visitante->nome,
+            'sexo' => $visitante->sexo?->value,
+            'data_nascimento' => $visitante->data_nascimento?->format('Y-m-d'),
+            'celular' => $visitante->celular,
+            'email' => $visitante->email,
+            'bairro' => $visitante->bairro,
+            'cidade' => $visitante->cidade,
+            'deseja_ser_membro' => true,
+            'filhos' => [],
+        ];
+    }
+
     private function membroDoAtalho(Request $request): ?Membro
     {
         $id = $request->query('membro_id');

@@ -9,6 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('ibpaz:expirar-inscricoes')->hourly()->withoutOverlapping();
+Schedule::command('ibpaz:anonimizar-visitantes')->dailyAt('04:00')->timezone('America/Cuiaba')->withoutOverlapping();
 
 // O servidor roda em UTC. Sem o fuso, o dump das 3h sairia a meia-noite em Cuiaba.
 Schedule::timezone('America/Cuiaba')

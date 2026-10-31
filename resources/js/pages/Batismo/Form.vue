@@ -116,6 +116,7 @@ const form = useForm({
     motivo_escolha_ibpaz: campo('motivo_escolha_ibpaz'),
     deseja_ser_membro: Boolean(props.candidato?.deseja_ser_membro ?? true),
     membro_id: props.membro_vinculado?.id ?? null,
+    visitante_id: (props.candidato?.visitante_id as number | undefined) ?? null,
 });
 
 fornecerFicha(form as unknown as FichaCompartilhada<Record<string, unknown>>);

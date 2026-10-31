@@ -9,6 +9,7 @@ use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Controllers\VisitanteController;
 use App\Services\FotosDoAlbum;
 use Illuminate\Support\Facades\Route;
 
@@ -522,6 +524,53 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         });
 
     // ---------------------------------------------------------- Portal do membro
+    // ---------------------------------------------------- Visitantes e congregados
+    Route::get('pessoas/buscar', [PessoaController::class, 'buscar'])
+        ->middleware('permission:membros.visualizar|visitantes.visualizar')
+        ->name('pessoas.buscar');
+
+    Route::prefix('visitantes')->name('visitantes.')->group(function (): void {
+        Route::get('/', [VisitanteController::class, 'index'])
+            ->middleware('permission:visitantes.visualizar')
+            ->name('index');
+
+        Route::get('cartaz', [VisitanteController::class, 'cartaz'])
+            ->middleware(['permission:visitantes.visualizar', 'throttle:relatorios'])
+            ->name('cartaz');
+
+        Route::post('/', [VisitanteController::class, 'store'])
+            ->middleware('permission:visitantes.cadastrar')
+            ->name('store');
+
+        Route::get('{visitante}', [VisitanteController::class, 'show'])
+            ->middleware('permission:visitantes.visualizar')
+            ->name('show');
+
+        Route::post('{visitante}/visitas', [VisitanteController::class, 'registrarVisita'])
+            ->middleware('permission:visitantes.cadastrar')
+            ->name('visitas.store');
+
+        Route::post('{visitante}/acompanhamentos', [VisitanteController::class, 'registrarContato'])
+            ->middleware('permission:visitantes.cadastrar')
+            ->name('acompanhamentos.store');
+
+        Route::put('{visitante}', [VisitanteController::class, 'update'])
+            ->middleware('permission:visitantes.editar')
+            ->name('update');
+
+        Route::post('{visitante}/congregado', [VisitanteController::class, 'tornarCongregado'])
+            ->middleware('permission:visitantes.editar')
+            ->name('congregado');
+
+        Route::post('{visitante}/sem-retorno', [VisitanteController::class, 'marcarSemRetorno'])
+            ->middleware('permission:visitantes.editar')
+            ->name('sem-retorno');
+
+        Route::delete('{visitante}', [VisitanteController::class, 'destroy'])
+            ->middleware('permission:visitantes.deletar')
+            ->name('destroy');
+    });
+
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
         Route::get('/', [PortalMembroController::class, 'index'])->name('index');
 
@@ -572,6 +621,9 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
                 ->name('inscricoes.store');
             Route::post('{evento}/inscricoes/{inscricao}/cancelar', [EventoController::class, 'cancelarInscricao'])
                 ->name('inscricoes.cancelar');
+            Route::post('{evento}/inscricoes/{inscricao}/visitante', [VisitanteController::class, 'aPartirDeInscricao'])
+                ->middleware('permission:visitantes.cadastrar')
+                ->name('inscricoes.visitante');
             Route::post('{evento}/inscricoes/{inscricao}/reenviar-credencial', [EventoController::class, 'reenviarCredencial'])
                 ->name('inscricoes.reenviar-credencial');
 

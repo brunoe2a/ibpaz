@@ -459,3 +459,21 @@ fale com o administrador.
 **Alguém pediu para apagar os dados dele (LGPD).**
 É um direito previsto em lei. Encaminhe ao administrador: existe um procedimento que apaga tudo
 que identifica a pessoa e mantém só os números que a igreja precisa para estatística.
+
+## Visitantes e congregados
+
+Em **Secretaria > Visitantes** ficam as pessoas que chegaram à igreja.
+
+**No domingo.** Clique em **Novo visitante**, escreva o nome e o celular e salve. Na ficha, **Registrar
+visita** marca cada volta da pessoa, e **Registrar contato** guarda como foi a conversa e quando falar
+de novo.
+
+**Link e QR Code.** Na mesma tela, **Link e QR Code** mostra o código para o telão e gera um cartaz em
+PDF. A pessoa preenche pelo celular, e o cadastro aparece aqui.
+
+**Quem falar primeiro.** A aba **Precisa de contato** lista quem aceitou contato e está há mais de uma
+semana sem receber nenhum.
+
+**Congregado e membro.** O sistema avisa depois de quatro visitas, mas quem decide é você, em **Tornar
+congregado**. **Tornar membro** abre a ficha de membro já preenchida, e **Inscrever no batismo** leva os
+dados para a ficha de batismo.

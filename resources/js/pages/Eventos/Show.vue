@@ -14,6 +14,7 @@ import {
     Trash2,
     UsersRound,
     Wallet,
+    UserPlus,
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 import Abas from '@/components/Abas.vue';
@@ -51,6 +52,7 @@ type Inscricao = {
     id: number;
     nome: string;
     membro_id: number | null;
+    pode_virar_visitante: boolean;
     telefone: string | null;
     data_inscricao: string;
     valor_pago: string;
@@ -745,6 +747,24 @@ const opcoesDeDataDoEvento = computed(() =>
                                         :icone="Eye"
                                         rotulo="Ver inscrito"
                                         @selecionar="abrirInscrito(inscricao)"
+                                    />
+                                    <ItemDeAcao
+                                        v-if="
+                                            inscricao.pode_virar_visitante &&
+                                            pode('visitantes.cadastrar')
+                                        "
+                                        :icone="UserPlus"
+                                        rotulo="Cadastrar como visitante"
+                                        @selecionar="
+                                            router.post(
+                                                inscricoesRoutes.visitante.url({
+                                                    evento: evento.id,
+                                                    inscricao: inscricao.id,
+                                                }),
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        "
                                     />
                                     <ItemDeAcao
                                         :icone="FileText"

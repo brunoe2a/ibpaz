@@ -41,6 +41,7 @@ class MatrizDePermissoesTest extends TestCase
                 'congregacoes' => self::LER,
                 'membros' => self::TUDO,
                 'pre-cadastros' => self::TUDO,
+                'visitantes' => self::TUDO,
                 'batismo' => self::TUDO,
                 'transferencias' => self::TUDO,
                 'departamentos' => self::LER,
@@ -58,6 +59,8 @@ class MatrizDePermissoesTest extends TestCase
                 'relatorios' => self::LER,
             ] + array_fill_keys(Permissoes::MODULOS, self::NADA),
             Permissoes::PAPEL_PORTARIA => ['portaria' => ['visualizar', 'cadastrar']]
+                + array_fill_keys(Permissoes::MODULOS, self::NADA),
+            Permissoes::PAPEL_RECEPCAO => ['visitantes' => ['visualizar', 'cadastrar']]
                 + array_fill_keys(Permissoes::MODULOS, self::NADA),
             Permissoes::PAPEL_MEMBRO => array_fill_keys(Permissoes::MODULOS, self::NADA),
         ];

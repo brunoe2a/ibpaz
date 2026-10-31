@@ -48,4 +48,21 @@ return [
         'ativo' => (bool) env('BACKUP_ATIVO', false),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Visitantes
+    |--------------------------------------------------------------------------
+    |
+    | Os numeros so sugerem: quem decide e a pessoa da recepcao. A excecao e a
+    | retencao, que anonimiza sozinha quem esta sem retorno alem do prazo (LGPD).
+    |
+    */
+
+    'visitantes' => [
+        'visitas_para_congregado' => 4,
+        'dias_sem_contato' => 7,
+        'dias_sem_retorno' => 90,
+        'retencao_meses' => 24,
+    ],
+
 ];
