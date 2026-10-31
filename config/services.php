@@ -28,10 +28,19 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Qualquer valor diferente de `producao` cai em teste: errar a variável nunca
+    // pode cobrar dinheiro de verdade.
     'mercadopago' => [
-        'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
-        'public_key' => env('MERCADOPAGO_PUBLIC_KEY'),
-        'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
+        'ambiente' => env('MERCADOPAGO_AMBIENTE') === 'producao' ? 'producao' : 'teste',
+        'access_token' => env('MERCADOPAGO_AMBIENTE') === 'producao'
+            ? env('MERCADOPAGO_PRODUCAO_ACCESS_TOKEN')
+            : env('MERCADOPAGO_TESTE_ACCESS_TOKEN'),
+        'public_key' => env('MERCADOPAGO_AMBIENTE') === 'producao'
+            ? env('MERCADOPAGO_PRODUCAO_PUBLIC_KEY')
+            : env('MERCADOPAGO_TESTE_PUBLIC_KEY'),
+        'webhook_secret' => env('MERCADOPAGO_AMBIENTE') === 'producao'
+            ? env('MERCADOPAGO_PRODUCAO_WEBHOOK_SECRET')
+            : env('MERCADOPAGO_TESTE_WEBHOOK_SECRET'),
         'prazo_pagamento_dias' => env('MERCADOPAGO_PRAZO_PAGAMENTO_DIAS', 2),
     ],
 

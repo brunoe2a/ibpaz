@@ -206,12 +206,27 @@ ADMIN_PASSWORD=...            # troque no primeiro acesso
 
 ### Mercado Pago
 
+`MERCADOPAGO_AMBIENTE` escolhe qual conjunto de credenciais o sistema usa: `teste` ou `producao`.
+Qualquer outro valor, inclusive vazio, cai em teste, para um erro de digitação nunca cobrar dinheiro
+de verdade. Em teste, a tela de pagamento mostra um aviso.
+
 | Variável | Valor |
 |---|---|
-| `MERCADOPAGO_ACCESS_TOKEN` | Access Token da aplicação. Sem ele, evento pago não abre o link |
-| `MERCADOPAGO_PUBLIC_KEY` | Public Key da aplicação, usada pelo campo de cartão no navegador. Também obrigatória |
-| `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta do webhook. Sem ela, todo aviso é recusado |
+| `MERCADOPAGO_AMBIENTE` | `teste` na VPS de testes, `producao` na de produção |
+| `MERCADOPAGO_TESTE_ACCESS_TOKEN` | Access Token do usuário de teste |
+| `MERCADOPAGO_TESTE_PUBLIC_KEY` | Public Key do usuário de teste |
+| `MERCADOPAGO_TESTE_WEBHOOK_SECRET` | Assinatura secreta do webhook em modo Teste |
+| `MERCADOPAGO_PRODUCAO_ACCESS_TOKEN` | Access Token da conta da igreja |
+| `MERCADOPAGO_PRODUCAO_PUBLIC_KEY` | Public Key da conta da igreja |
+| `MERCADOPAGO_PRODUCAO_WEBHOOK_SECRET` | Assinatura secreta do webhook em modo Produção |
 | `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS` | Dias de reserva da vaga. Padrão: 2 |
+
+Sem as credenciais do ambiente escolhido, evento pago não abre o link, e o webhook recusa todo aviso.
+
+> [!warning] Credencial `TEST-` não funciona na API de Orders
+> Ela responde `invalid_credentials`. Para testar, crie um **usuário de teste** na aplicação, entre com
+> ele e use as credenciais de produção dele, que começam com `APP_USR-`. O log do Laravel mostra o
+> código devolvido pelo Mercado Pago, por exemplo `HTTP 401 invalid_credentials`.
 
 O webhook é configurado no painel do Mercado Pago, não no código. Em **Suas integrações**, abrir a
 aplicação, ir em **Webhooks**, escolher Teste ou Produção, informar

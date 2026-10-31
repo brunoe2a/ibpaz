@@ -7,6 +7,7 @@ use App\Enums\StatusEvento;
 use App\Enums\StatusInscricao;
 use App\Enums\StatusMembro;
 use App\Enums\StatusPagamento;
+use App\Exceptions\FalhaNoGateway;
 use App\Mail\InscricaoNoEvento;
 use App\Models\Congregacao;
 use App\Models\Evento;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Support\IdentidadeDoInscrito;
 use App\Support\Permissoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
@@ -450,6 +452,82 @@ class InscricaoPublicaTest extends TestCase
             ->assertSessionHasErrors('pagamento');
 
         Http::assertNothingSent();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function configComAmbiente(?string $ambiente): array
+    {
+        $variaveis = [
+            'MERCADOPAGO_AMBIENTE' => $ambiente,
+            'MERCADOPAGO_TESTE_ACCESS_TOKEN' => 'token-teste',
+            'MERCADOPAGO_TESTE_PUBLIC_KEY' => 'chave-teste',
+            'MERCADOPAGO_TESTE_WEBHOOK_SECRET' => 'segredo-teste',
+            'MERCADOPAGO_PRODUCAO_ACCESS_TOKEN' => 'token-producao',
+            'MERCADOPAGO_PRODUCAO_PUBLIC_KEY' => 'chave-producao',
+            'MERCADOPAGO_PRODUCAO_WEBHOOK_SECRET' => 'segredo-producao',
+        ];
+
+        foreach ($variaveis as $nome => $valor) {
+            $_ENV[$nome] = $valor;
+        }
+
+        $config = (require config_path('services.php'))['mercadopago'];
+
+        foreach (array_keys($variaveis) as $nome) {
+            unset($_ENV[$nome]);
+        }
+
+        return $config;
+    }
+
+    public function test_seletor_escolhe_o_conjunto_de_credenciais(): void
+    {
+        $producao = $this->configComAmbiente('producao');
+
+        $this->assertSame('producao', $producao['ambiente']);
+        $this->assertSame('token-producao', $producao['access_token']);
+        $this->assertSame('chave-producao', $producao['public_key']);
+        $this->assertSame('segredo-producao', $producao['webhook_secret']);
+
+        $teste = $this->configComAmbiente('teste');
+
+        $this->assertSame('teste', $teste['ambiente']);
+        $this->assertSame('token-teste', $teste['access_token']);
+        $this->assertSame('segredo-teste', $teste['webhook_secret']);
+    }
+
+    public function test_valor_errado_no_seletor_nunca_cai_em_producao(): void
+    {
+        foreach ([null, '', 'Producao', 'prod', 'production'] as $valor) {
+            $this->assertSame('token-teste', $this->configComAmbiente($valor)['access_token']);
+        }
+    }
+
+    public function test_tela_avisa_quando_o_ambiente_e_de_teste(): void
+    {
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        config(['services.mercadopago.ambiente' => 'teste']);
+        $this->get("/inscricao/{$inscricao->token}")
+            ->assertInertia(fn ($pagina) => $pagina->where('ambiente_de_teste', true));
+
+        config(['services.mercadopago.ambiente' => 'producao']);
+        $this->get("/inscricao/{$inscricao->token}")
+            ->assertInertia(fn ($pagina) => $pagina->where('ambiente_de_teste', false));
+    }
+
+    public function test_credencial_recusada_vai_para_o_log_com_o_codigo_do_mercado_pago(): void
+    {
+        Http::fake(['api.mercadopago.com/*' => Http::response(['errors' => [['code' => 'invalid_credentials']]], 401)]);
+        Exceptions::fake();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasErrors('pagamento');
+
+        Exceptions::assertReported(fn (FalhaNoGateway $erro): bool => str_contains($erro->getMessage(), 'HTTP 401 invalid_credentials'));
     }
 
     public function test_tela_de_pagamento_libera_o_sdk_e_o_restante_do_sistema_nao(): void
