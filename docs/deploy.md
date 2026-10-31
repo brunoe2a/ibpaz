@@ -222,6 +222,9 @@ de verdade. Em teste, a tela de pagamento mostra um aviso.
 | `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS` | Dias de reserva da vaga. Padrão: 2 |
 
 Sem as credenciais do ambiente escolhido, evento pago não abre o link, e o webhook recusa todo aviso.
+Sem a Public Key, a aba Cartão não aparece, mas o Pix funciona. Sem o Access Token, nenhum pagamento
+funciona, e o log diz qual variável falta. O boot guarda a configuração em cache: depois de mudar uma
+variável, refaça o deploy.
 
 > [!warning] Credencial `TEST-` não funciona na API de Orders
 > Ela responde `invalid_credentials`. Para testar, crie um **usuário de teste** na aplicação, entre com

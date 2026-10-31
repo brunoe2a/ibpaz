@@ -530,6 +530,34 @@ class InscricaoPublicaTest extends TestCase
         Exceptions::assertReported(fn (FalhaNoGateway $erro): bool => str_contains($erro->getMessage(), 'HTTP 401 invalid_credentials'));
     }
 
+    public function test_pix_funciona_sem_a_chave_publica_e_a_aba_de_cartao_some(): void
+    {
+        config(['services.mercadopago.public_key' => '']);
+        $this->fakeCriarPix();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(self::ORDEM, EventoPagamento::query()->sole()->gateway_id);
+        $this->get("/inscricao/{$inscricao->token}")
+            ->assertInertia(fn ($pagina) => $pagina->where('chave_publica', ''));
+    }
+
+    public function test_sem_access_token_o_log_diz_qual_variavel_falta(): void
+    {
+        config(['services.mercadopago.access_token' => '', 'services.mercadopago.ambiente' => 'teste']);
+        Http::fake();
+        Exceptions::fake();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasErrors('pagamento');
+
+        Http::assertNothingSent();
+        Exceptions::assertReported(fn (FalhaNoGateway $erro): bool => str_contains($erro->getMessage(), 'MERCADOPAGO_TESTE_ACCESS_TOKEN'));
+    }
+
     public function test_tela_de_pagamento_libera_o_sdk_e_o_restante_do_sistema_nao(): void
     {
         $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));

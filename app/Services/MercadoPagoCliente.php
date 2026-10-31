@@ -22,13 +22,17 @@ class MercadoPagoCliente
 
     public function configurado(): bool
     {
-        return trim((string) config('services.mercadopago.access_token')) !== ''
-            && $this->chavePublica() !== '';
+        return $this->accessToken() !== '' && $this->chavePublica() !== '';
     }
 
     public function emTeste(): bool
     {
         return config('services.mercadopago.ambiente') !== 'producao';
+    }
+
+    private function accessToken(): string
+    {
+        return trim((string) config('services.mercadopago.access_token'));
     }
 
     public function chavePublica(): string
@@ -94,12 +98,15 @@ class MercadoPagoCliente
 
     private function http(?string $chaveDeIdempotencia = null): PendingRequest
     {
-        if (! $this->configurado()) {
-            throw new FalhaNoGateway('Credenciais do Mercado Pago não configuradas.');
+        // Só o Access Token: a chave pública é do campo de cartão, e o Pix funciona sem ela.
+        if ($this->accessToken() === '') {
+            $prefixo = $this->emTeste() ? 'TESTE' : 'PRODUCAO';
+
+            throw new FalhaNoGateway("MERCADOPAGO_{$prefixo}_ACCESS_TOKEN não configurado.");
         }
 
         $requisicao = Http::baseUrl(self::BASE)
-            ->withToken((string) config('services.mercadopago.access_token'))
+            ->withToken($this->accessToken())
             ->acceptJson()
             ->connectTimeout(5)
             ->timeout(15);
