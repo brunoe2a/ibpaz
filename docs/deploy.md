@@ -204,6 +204,20 @@ ADMIN_PASSWORD=...            # troque no primeiro acesso
 > também em HTTP. Como o Traefik atende nas duas portas, o cookie pode trafegar em claro.
 > Definir `SESSION_SECURE_COOKIE=true` em todo ambiente servido por HTTPS.
 
+### Mercado Pago
+
+| Variável | Valor |
+|---|---|
+| `MERCADOPAGO_ACCESS_TOKEN` | Access Token da aplicação. Sem ele, evento pago não abre o link |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta do webhook. Sem ela, todo aviso é recusado |
+| `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS` | Dias de reserva da vaga. Padrão: 2 |
+
+O webhook é configurado no painel do Mercado Pago, não no código. Em **Suas integrações**, abrir a
+aplicação, ir em **Webhooks**, escolher Teste ou Produção, informar
+`https://{dominio}/webhooks/mercadopago` e marcar o evento **Order (Mercado Pago)**. Salvar gera a
+assinatura secreta. O teste usa usuários de teste com credenciais de produção da conta de teste:
+a API de Orders recusa as credenciais `TEST-` em algumas operações.
+
 Num ambiente de **teste** é legítimo divergir da lista acima em `FILESYSTEM_DISK=local`
 (sem bucket) e `MAIL_MAILER=log` (sem disparar e-mail de verdade). O que não é legítimo
 divergir é `APP_DEBUG` e `SESSION_SECURE_COOKIE`.
@@ -229,7 +243,9 @@ A aplicação responde em `http://localhost:8080`.
 4. `.dockerignore` não está ignorando nada necessário.
 5. PHP da imagem, do `config.platform` e do CI batendo entre si (ver acima).
 6. CI verde no branch.
-7. Push para o branch que o EasyPanel observa.
+7. Com Mercado Pago novo: variáveis cadastradas, webhook apontado para o domínio e um pagamento de
+   teste confirmado de ponta a ponta.
+8. Push para o branch que o EasyPanel observa.
 
 ## 502 em todas as páginas, menos no `/up`
 

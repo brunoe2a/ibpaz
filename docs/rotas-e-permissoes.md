@@ -139,7 +139,7 @@ vir antes de `pre-cadastros.aprovar`: invertida, o Laravel casaria `lote` como s
 `routes/publico.php` é o **único arquivo de rotas do sistema que roda sem `auth`** — tudo nele é
 alcançável por qualquer pessoa na internet. Continua dentro do grupo `web` (sessão, CSRF,
 `CabecalhosDeSeguranca`), porque o arquivo é incluído por `web.php`; o que falta é só o portão de
-login. Cinco rotas, todas do link público de pré-cadastro:
+login. São dois grupos, o link de pré-cadastro e o link de inscrição em evento:
 
 | Rota | Método | Limitador |
 |---|---|---|
@@ -148,6 +148,17 @@ login. Cinco rotas, todas do link público de pré-cadastro:
 | `pre-cadastro.ficha` | GET | — |
 | `pre-cadastro.enviar` | POST | `pre-cadastro-envio`: 3/hora por IP |
 | `pre-cadastro.recibo` | GET | — |
+| `inscricao-evento.evento` (`/inscricoes/{slug}`) | GET | — |
+| `inscricao-evento.identificar` | POST | `evento-identificacao`: 5/hora por CPF **e** 60/hora por IP |
+| `inscricao-evento.dados` | GET | — |
+| `inscricao-evento.inscrever` | POST | `evento-inscricao`: 30/hora por IP |
+| `inscricao-evento.acompanhar` (`/inscricao/{token}`) | GET | `evento-acompanhamento`: 60/min por IP |
+| `webhooks.mercadopago` | POST | nenhum, autenticado por assinatura |
+
+O grupo de eventos leva o middleware `noindex`. O webhook é a única rota fora do grupo `web`: sem
+sessão e sem CSRF, porque quem chama é o Mercado Pago.
+
+Na área autenticada entrou `eventos.inscricao-publica.atualizar` (PUT), com `eventos.editar`.
 
 Os limitadores estão em `FortifyServiceProvider::configureRateLimiting()`. Detalhe de segurança
 — por que o teto de `identificar` é chaveado por CPF, por que os cabeçalhos `X-RateLimit-*` são

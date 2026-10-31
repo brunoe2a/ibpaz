@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PublicoDoEvento;
 use App\Enums\StatusEvento;
 use App\Enums\StatusInscricao;
 use App\Enums\TipoMovimentoEvento;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -32,6 +34,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property StatusEvento $status
  * @property string $valor_inscricao
  * @property int|null $vagas
+ * @property bool $inscricao_publica
+ * @property PublicoDoEvento $publico_inscricao
+ * @property string|null $slug
  * @property int|null $inscritos_count contagem do withCount() da listagem
  * @property int|null $inscricoes_count contagem do withCount() dos relatorios
  * @property string|null $entradas soma do withSum() dos movimentos de entrada
@@ -40,6 +45,7 @@ use Spatie\Activitylog\Support\LogOptions;
 #[Fillable([
     'congregacao_id', 'nome', 'data_inicio', 'data_fim', 'local',
     'departamento_id', 'descricao', 'status', 'valor_inscricao', 'vagas',
+    'inscricao_publica', 'publico_inscricao', 'slug',
 ])]
 class Evento extends Model
 {
@@ -47,6 +53,16 @@ class Evento extends Model
     use HasFactory, LogsActivity, SoftDeletes;
 
     protected $table = 'eventos';
+
+    protected static function booted(): void
+    {
+        // O sufixo evita que dois "Retiro de jovens" disputem o mesmo link.
+        static::saving(function (self $evento): void {
+            if ($evento->inscricao_publica && $evento->slug === null) {
+                $evento->slug = Str::slug($evento->nome).'-'.Str::lower(Str::random(6));
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -58,6 +74,8 @@ class Evento extends Model
             'data_fim' => 'date',
             'status' => StatusEvento::class,
             'valor_inscricao' => 'decimal:2',
+            'inscricao_publica' => 'boolean',
+            'publico_inscricao' => PublicoDoEvento::class,
         ];
     }
 
@@ -148,6 +166,19 @@ class Evento extends Model
         }
 
         return $this->inscritosAtivos() < $this->vagas;
+    }
+
+    public function cobraInscricao(): bool
+    {
+        return (float) $this->valor_inscricao > 0;
+    }
+
+    /** O link público aceita inscrição agora? */
+    public function inscricoesPublicasAbertas(): bool
+    {
+        return $this->inscricao_publica
+            && $this->status->aceitaInscricoesPublicas()
+            && now()->startOfDay()->lessThanOrEqualTo($this->data_fim);
     }
 
     /** Saldo do evento: entradas menos saídas. */

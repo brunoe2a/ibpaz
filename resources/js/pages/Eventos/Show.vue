@@ -5,6 +5,7 @@ import {
     CalendarDays,
     FileSpreadsheet,
     FileText,
+    Link2,
     Plus,
     Trash2,
     UsersRound,
@@ -13,6 +14,7 @@ import {
 import { computed, reactive, ref } from 'vue';
 import Abas from '@/components/Abas.vue';
 import type { Aba } from '@/components/Abas.vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
@@ -35,6 +37,7 @@ import * as cantinaRoutes from '@/routes/eventos/cantina';
 import * as equipesRoutes from '@/routes/eventos/equipes';
 import * as inscritosRoutes from '@/routes/eventos/inscritos';
 import * as financeiroRoutes from '@/routes/eventos/financeiro';
+import * as inscricaoPublicaRoutes from '@/routes/eventos/inscricao-publica';
 
 type Inscricao = {
     id: number;
@@ -47,6 +50,13 @@ type Inscricao = {
     status: string;
     status_rotulo: string;
     status_tom: string;
+    pelo_link: boolean;
+    pagamento: {
+        status: string;
+        status_rotulo: string;
+        status_tom: string;
+        requer_revisao: boolean;
+    } | null;
 };
 
 type Presenca = {
@@ -117,6 +127,10 @@ const props = defineProps<{
         inscritos: number;
         tem_vaga: boolean;
         saldo: number;
+        inscricao_publica: boolean;
+        publico_inscricao: string;
+        link_publico: string | null;
+        inscricoes_publicas_abertas: boolean;
     };
     inscricoes: Inscricao[];
     presencas: Presenca[];
@@ -149,6 +163,7 @@ const props = defineProps<{
     membros: { value: string; label: string }[];
     opcoes: {
         status_inscricao: { value: string; label: string }[];
+        publicos: { value: string; label: string }[];
         tipos_movimento: { value: string; label: string }[];
         categorias_movimento: { value: string; label: string }[];
     };
@@ -164,7 +179,7 @@ defineOptions({
     },
 });
 
-const { confirmDelete, toastError } = useSwal();
+const { confirmAction, confirmDelete, toastError, toastSuccess } = useSwal();
 
 const abaAtual = ref('inscricoes');
 
@@ -237,7 +252,18 @@ function salvarInscricao(): void {
     });
 }
 
-function cancelarInscricao(inscricao: Inscricao): void {
+async function cancelarInscricao(inscricao: Inscricao): Promise<void> {
+    if (
+        inscricao.pagamento?.status === 'pago' &&
+        !(await confirmAction(
+            'Cancelar e estornar?',
+            `${moeda(inscricao.valor_pago)} voltam para a pessoa pelo Mercado Pago.`,
+            'Cancelar e estornar',
+        ))
+    ) {
+        return;
+    }
+
     router.post(
         inscricoesRoutes.cancelar.url({
             evento: props.evento.id,
@@ -246,6 +272,31 @@ function cancelarInscricao(inscricao: Inscricao): void {
         {},
         { preserveScroll: true },
     );
+}
+
+const formPublico = useForm({
+    inscricao_publica: props.evento.inscricao_publica,
+    publico_inscricao: props.evento.publico_inscricao,
+});
+
+function salvarInscricaoPublica(): void {
+    formPublico.put(
+        inscricaoPublicaRoutes.atualizar.url(props.evento.id),
+        opcoesDoPost,
+    );
+}
+
+async function copiarLink(): Promise<void> {
+    if (!props.evento.link_publico) {
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(props.evento.link_publico);
+        toastSuccess('Link copiado.');
+    } catch {
+        toastError('Não foi possível copiar. Selecione o link e copie à mão.');
+    }
 }
 
 // --------------------------------------------------------------- Presença
@@ -505,6 +556,58 @@ const opcoesDeDataDoEvento = computed(() =>
                 </button>
             </header>
 
+            <form
+                class="flex flex-col gap-3 border-b border-[color:var(--border-soft)] px-4 py-4"
+                @submit.prevent="salvarInscricaoPublica"
+            >
+                <div class="grid items-start gap-4 sm:grid-cols-2">
+                    <CheckboxField
+                        v-model="formPublico.inscricao_publica"
+                        label="Inscrição pelo link"
+                        description="A própria pessoa se inscreve, sem login."
+                        :disabled="!pode_lancar"
+                        :error="formPublico.errors.inscricao_publica"
+                    />
+                    <CampoSelect
+                        v-model="formPublico.publico_inscricao"
+                        label="Quem pode se inscrever"
+                        :opcoes="opcoes.publicos"
+                        :rotulo-vazio="null"
+                        :error="formPublico.errors.publico_inscricao"
+                    />
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <button
+                        v-if="pode_lancar"
+                        type="submit"
+                        :disabled="formPublico.processing"
+                        class="rounded-[10px] border border-border px-3 py-1.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-60"
+                    >
+                        Salvar
+                    </button>
+                    <button
+                        v-if="evento.inscricao_publica && evento.link_publico"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-primary"
+                        @click="copiarLink"
+                    >
+                        <Link2 class="size-3.5" />
+                        Copiar link de inscrição
+                    </button>
+                    <span
+                        v-if="
+                            evento.inscricao_publica &&
+                            !evento.inscricoes_publicas_abertas
+                        "
+                        class="text-[12px] text-muted-foreground"
+                    >
+                        O link só recebe inscrições com o evento em "Inscrições
+                        abertas" ou "Em andamento".
+                    </span>
+                </div>
+            </form>
+
             <div class="overflow-x-auto">
                 <table class="adm-table">
                     <thead>
@@ -531,6 +634,10 @@ const opcoesDeDataDoEvento = computed(() =>
                                             inscricao.membro_id
                                                 ? 'Membro'
                                                 : 'Visitante'
+                                        }}{{
+                                            inscricao.pelo_link
+                                                ? ' · pelo link'
+                                                : ''
                                         }}
                                     </span>
                                 </div>
@@ -545,9 +652,27 @@ const opcoesDeDataDoEvento = computed(() =>
                             </td>
                             <td>{{ moeda(inscricao.valor_pago) }}</td>
                             <td>
-                                <StatusTag :tone="inscricao.status_tom">
-                                    {{ inscricao.status_rotulo }}
-                                </StatusTag>
+                                <div
+                                    class="flex flex-wrap items-center gap-1.5"
+                                >
+                                    <StatusTag :tone="inscricao.status_tom">
+                                        {{ inscricao.status_rotulo }}
+                                    </StatusTag>
+                                    <StatusTag
+                                        v-if="inscricao.pagamento"
+                                        :tone="inscricao.pagamento.status_tom"
+                                    >
+                                        {{ inscricao.pagamento.status_rotulo }}
+                                    </StatusTag>
+                                    <StatusTag
+                                        v-if="
+                                            inscricao.pagamento?.requer_revisao
+                                        "
+                                        tone="danger"
+                                    >
+                                        Conferir no Mercado Pago
+                                    </StatusTag>
+                                </div>
                             </td>
                             <td>
                                 <div

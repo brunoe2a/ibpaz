@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CategoriaMovimentoEvento;
+use App\Enums\PublicoDoEvento;
 use App\Enums\StatusEvento;
 use App\Enums\StatusInscricao;
+use App\Enums\StatusPagamento;
 use App\Enums\TipoMovimentoEvento;
+use App\Exceptions\FalhaNoGateway;
 use App\Exports\InscritosEventoExport;
 use App\Http\Requests\EventoRequest;
 use App\Models\Congregacao;
@@ -20,6 +23,7 @@ use App\Models\EventoMovimento;
 use App\Models\EventoPresenca;
 use App\Models\Membro;
 use App\Services\FinanceiroDoEvento;
+use App\Services\MercadoPagoCliente;
 use App\Support\Permissoes;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +47,7 @@ class EventoController extends Controller
 {
     public function __construct(
         private readonly FinanceiroDoEvento $financeiro,
+        private readonly MercadoPagoCliente $mercadoPago,
     ) {}
 
     public function index(Request $request): Response
@@ -108,6 +113,7 @@ class EventoController extends Controller
             'congregacao:id,nome',
             'departamento:id,nome',
             'inscricoes.membro:id,nome,celular',
+            'inscricoes.pagamento',
             'presencas.inscricao.membro:id,nome',
             'movimentos.registradoPor:id,name',
             'cardapios',
@@ -139,6 +145,7 @@ class EventoController extends Controller
             'opcoes' => [
                 'status' => StatusEvento::paraSelect(),
                 'status_inscricao' => StatusInscricao::paraSelect(),
+                'publicos' => PublicoDoEvento::paraSelect(),
                 'tipos_movimento' => TipoMovimentoEvento::paraSelect(),
                 'categorias_movimento' => CategoriaMovimentoEvento::paraSelectManual(),
             ],
@@ -178,6 +185,28 @@ class EventoController extends Controller
     }
 
     // ---------------------------------------------------- Aba: inscrições
+
+    public function atualizarInscricaoPublica(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirEscrita($request, $evento);
+
+        $dados = $request->validate([
+            'inscricao_publica' => ['required', 'boolean'],
+            'publico_inscricao' => ['required', Rule::enum(PublicoDoEvento::class)],
+        ]);
+
+        if ($dados['inscricao_publica'] && $evento->cobraInscricao() && ! $this->mercadoPago->configurado()) {
+            return back()->withErrors([
+                'inscricao_publica' => 'Evento pago precisa do Mercado Pago configurado antes de abrir o link.',
+            ]);
+        }
+
+        $evento->update($dados);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Inscrição pública atualizada.']);
+
+        return back();
+    }
 
     public function guardarInscricao(Request $request, Evento $evento): RedirectResponse
     {
@@ -246,6 +275,15 @@ class EventoController extends Controller
             return back();
         }
 
+        if (! $this->desfazerCobranca($inscricao)) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'O Mercado Pago não aceitou o estorno. A inscrição continua ativa; tente de novo ou estorne pelo painel deles.',
+            ]);
+
+            return back();
+        }
+
         $tinhaPagamento = (float) $inscricao->valor_pago > 0;
 
         DB::transaction(function () use ($request, $inscricao, $tinhaPagamento): void {
@@ -268,6 +306,43 @@ class EventoController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Pagamento confirmado volta para a pessoa antes de a inscrição cair: sem
+     * isso, o financeiro registraria um estorno que não aconteceu. Cobrança em
+     * aberto só é fechada, e se o cancelamento falhar um pagamento tardio cai
+     * em revisão.
+     */
+    private function desfazerCobranca(EventoInscricao $inscricao): bool
+    {
+        $pagamento = $inscricao->pagamento;
+
+        if ($pagamento === null || $pagamento->gateway_id === null) {
+            $pagamento?->update(['status' => StatusPagamento::Cancelado]);
+
+            return true;
+        }
+
+        try {
+            if ($pagamento->status === StatusPagamento::Pago) {
+                $this->mercadoPago->estornarOrdem($pagamento->gateway_id);
+                $pagamento->update(['status' => StatusPagamento::Estornado]);
+            } elseif ($pagamento->status->emAberto()) {
+                $this->mercadoPago->cancelarOrdem($pagamento->gateway_id);
+                $pagamento->update(['status' => StatusPagamento::Cancelado]);
+            }
+        } catch (FalhaNoGateway $erro) {
+            report($erro);
+
+            if ($pagamento->status === StatusPagamento::Pago) {
+                return false;
+            }
+
+            $pagamento->update(['status' => StatusPagamento::Cancelado]);
+        }
+
+        return true;
     }
 
     // ------------------------------------------------------ Aba: presença
@@ -729,6 +804,10 @@ class EventoController extends Controller
             'inscritos' => $evento->inscritosAtivos(),
             'tem_vaga' => $evento->temVagaDisponivel(),
             'saldo' => $evento->saldo(),
+            'inscricao_publica' => $evento->inscricao_publica,
+            'publico_inscricao' => $evento->publico_inscricao->value,
+            'link_publico' => $evento->slug === null ? null : route('inscricao-evento.evento', $evento->slug),
+            'inscricoes_publicas_abertas' => $evento->inscricoesPublicasAbertas(),
         ];
     }
 
@@ -753,6 +832,13 @@ class EventoController extends Controller
                 'status' => $inscricao->status->value,
                 'status_rotulo' => $inscricao->status->rotulo(),
                 'status_tom' => $inscricao->status->tom(),
+                'pelo_link' => $inscricao->token !== null,
+                'pagamento' => $inscricao->pagamento === null ? null : [
+                    'status' => $inscricao->pagamento->status->value,
+                    'status_rotulo' => $inscricao->pagamento->status->rotulo(),
+                    'status_tom' => $inscricao->pagamento->status->tom(),
+                    'requer_revisao' => $inscricao->pagamento->requer_revisao,
+                ],
             ];
         }
 

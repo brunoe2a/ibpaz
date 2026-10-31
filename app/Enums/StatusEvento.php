@@ -53,6 +53,12 @@ enum StatusEvento: string
         );
     }
 
+    /** Evento em planejamento aceita inscrição da secretaria, mas não fica aberto ao público. */
+    public function aceitaInscricoesPublicas(): bool
+    {
+        return in_array($this, [self::InscricoesAbertas, self::EmAndamento], true);
+    }
+
     /**
      * @return list<array{value: string, label: string}>
      */

@@ -261,6 +261,32 @@ Para o mural: **PDF do mês**.
 
 ---
 
+### Abrir inscrições pelo link
+
+1. Abra o evento e fique na aba **Inscrições**.
+2. Marque **Inscrição pelo link** e escolha quem pode se inscrever: membros e visitantes, ou
+   somente membros.
+3. Clique em **Salvar** e depois em **Copiar link de inscrição**. É esse link que vai para o grupo
+   da igreja.
+
+O link só recebe inscrições com o evento em "Inscrições abertas" ou "Em andamento".
+
+A pessoa informa CPF e data de nascimento. Se for membro, o sistema acha a ficha sozinho e pede só
+o e-mail. Visitante preenche nome e telefone. Em evento gratuito a inscrição já sai confirmada.
+
+Em evento pago, a pessoa tem 2 dias para pagar por Pix, cartão ou boleto na página do Mercado Pago.
+Enquanto isso a vaga fica reservada e a linha aparece como **Pendente**. Quando o pagamento entra, a
+inscrição vira **Confirmada**, o valor cai no financeiro do evento e a pessoa recebe um e-mail. Se o
+prazo acabar sem pagamento, a inscrição é cancelada e a vaga volta.
+
+**Cancelar uma inscrição paga pelo link devolve o dinheiro de verdade**, e o sistema pede
+confirmação antes. Se o Mercado Pago não aceitar o estorno, a inscrição continua ativa e aparece um
+aviso.
+
+A etiqueta **Conferir no Mercado Pago** indica um pagamento que o sistema não conseguiu encaixar,
+por exemplo alguém que pagou depois de a inscrição expirar. Abra o painel do Mercado Pago e decida
+entre devolver o valor ou inscrever a pessoa à mão.
+
 ## Para o pastor
 
 Você enxerga a igreja inteira — todas as congregações — e tem acesso a todos os módulos.

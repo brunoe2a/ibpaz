@@ -14,8 +14,18 @@
  * cabeçalho dentro do slot, e este layout cuida só da moldura (cabeçalho com
  * logo/tema, área de conteúdo e rodapé).
  */
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
 import AppLogo from '@/components/AppLogo.vue';
+
+const page = usePage();
+
+const finalidade = computed(() =>
+    page.component.startsWith('Publico/Evento')
+        ? 'a inscrição neste evento'
+        : 'o cadastro de membros',
+);
 </script>
 
 <template>
@@ -38,9 +48,9 @@ import AppLogo from '@/components/AppLogo.vue';
         <footer
             class="mx-auto w-full max-w-3xl px-4 pb-10 text-xs text-muted-foreground sm:px-6"
         >
-            Seus dados são usados apenas para o cadastro de membros da Igreja
-            Batista da Paz e ficam sob responsabilidade da secretaria. Em caso
-            de dúvida, procure a secretaria da igreja.
+            Seus dados são usados apenas para {{ finalidade }} da Igreja Batista
+            da Paz e ficam sob responsabilidade da secretaria. Em caso de
+            dúvida, procure a secretaria da igreja.
         </footer>
     </div>
 </template>

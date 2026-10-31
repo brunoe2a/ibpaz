@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<body style="margin:0;padding:24px;background:#f0f4f8;color:#1e293b;font-family:Arial,sans-serif;font-size:15px;line-height:1.5">
+    <div style="max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border-radius:14px">
+        <p style="margin:0 0 4px;color:#64748b;font-size:12px">Igreja Batista da Paz</p>
+        <h1 style="margin:0 0 16px;font-size:20px">{{ $evento->nome }}</h1>
+
+        @if ($confirmada)
+            <p>Sua inscrição está confirmada.</p>
+        @else
+            <p>
+                Sua vaga está reservada até {{ $prazo?->timezone('America/Cuiaba')->format('d/m/Y \à\s H:i') }}.
+                A inscrição só é confirmada depois do pagamento.
+            </p>
+        @endif
+
+        <p>{{ $evento->data_inicio->format('d/m/Y') }}{{ $evento->local ? ', '.$evento->local : '' }}</p>
+
+        <p style="margin:24px 0">
+            <a href="{{ $link }}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#ffffff;border-radius:10px;text-decoration:none;font-weight:bold">
+                {{ $confirmada ? 'Ver minha inscrição' : 'Pagar inscrição' }}
+            </a>
+        </p>
+
+        <p style="color:#64748b;font-size:13px">
+            Guarde este e-mail: o link acima é pessoal. Em caso de dúvida, procure a secretaria da igreja.
+        </p>
+    </div>
+</body>
+</html>

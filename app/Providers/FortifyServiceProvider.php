@@ -131,6 +131,26 @@ class FortifyServiceProvider extends ServiceProvider
             ];
         });
 
+        // Link de inscrição em evento. O teto por CPF encarece adivinhar a data
+        // de nascimento; o de IP é mais folgado que o do pré-cadastro porque
+        // famílias inteiras se inscrevem pelo mesmo Wi-Fi da igreja.
+        RateLimiter::for('evento-identificacao', function (Request $request) {
+            $cpf = preg_replace('/\D/', '', (string) $request->input('cpf')) ?: 'sem-cpf';
+
+            return [
+                Limit::perHour(5)->by('cpf:'.$cpf),
+                Limit::perHour(60)->by('ip:'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('evento-inscricao', function (Request $request) {
+            return Limit::perHour(30)->by($request->ip());
+        });
+
+        RateLimiter::for('evento-acompanhamento', function (Request $request) {
+            return Limit::perMinute(60)->by($request->ip());
+        });
+
         // Envio da ficha: mais apertado ainda, porque cada envio pode carregar
         // uma foto e ocupar disco.
         RateLimiter::for('pre-cadastro-envio', function (Request $request) {
