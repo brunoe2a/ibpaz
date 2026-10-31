@@ -460,6 +460,8 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
                 ->name('inscricoes.store');
             Route::post('{evento}/inscricoes/{inscricao}/cancelar', [EventoController::class, 'cancelarInscricao'])
                 ->name('inscricoes.cancelar');
+            Route::post('{evento}/inscricoes/{inscricao}/reenviar-credencial', [EventoController::class, 'reenviarCredencial'])
+                ->name('inscricoes.reenviar-credencial');
 
             Route::post('{evento}/presencas/gerar', [EventoController::class, 'gerarListaDePresenca'])
                 ->name('presencas.gerar');

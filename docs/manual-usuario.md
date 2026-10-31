@@ -288,6 +288,15 @@ A etiqueta **Conferir no Mercado Pago** indica um pagamento que o sistema não c
 por exemplo alguém que pagou depois de a inscrição expirar. Abra o painel do Mercado Pago e decida
 entre devolver o valor ou inscrever a pessoa à mão.
 
+### Ver um inscrito e reenviar a credencial
+
+Na aba **Inscrições** do evento, clique no nome da pessoa ou no ícone de olho. A janela mostra contato,
+situação, pagamento e as entradas registradas na portaria.
+
+Em inscrição confirmada aparece **Reenviar credencial**. Confira o e-mail antes de enviar: se a pessoa
+disse que não recebeu, ele pode estar errado, e o endereço corrigido fica salvo na inscrição. Também
+funciona para quem foi inscrito pela secretaria: basta preencher o e-mail.
+
 ### Credencial e entrada no evento
 
 Quando a inscrição é confirmada, a pessoa vê o QR Code na tela da inscrição e recebe o mesmo código por
