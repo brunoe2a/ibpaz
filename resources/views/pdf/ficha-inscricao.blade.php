@@ -6,7 +6,7 @@
     @include('pdf._estilo-ficha')
     <style>
         .comprovante {
-            border: 2px solid #2563eb;
+            border: 2px solid #1d79a6;
             border-radius: 6px;
             padding: 14px;
             margin-top: 16px;
@@ -14,7 +14,7 @@
         .valor-grande {
             font-size: 16pt;
             font-weight: bold;
-            color: #2563eb;
+            color: #1d79a6;
         }
         .assinatura { margin-top: 55px; text-align: center; }
         .assinatura .linha { border-top: 1px solid #1e293b; width: 260px; margin: 0 auto 5px; }
@@ -23,7 +23,7 @@
 <body>
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $evento->congregacao?->nome ?? 'IBPaz' }}</div>
     <div class="documento">Ficha de Inscrição</div>
 </div>

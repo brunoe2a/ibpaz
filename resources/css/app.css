@@ -83,28 +83,34 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/*
+ * Cores da marca IBPaz (manual de marca): Azul Profundo #10182a, Azul Noturno
+ * #192846, Azul Celestial #1d79a6 e Azul Serenidade #7fceea. Sucesso, alerta e
+ * erro seguem os do Adminator, porque cor de status precisa significar o mesmo.
+ * Para copiar o design system para outro app, use os tokens do newe2afoods.
+ */
 /* ===== LIGHT (Adminator 2026) ===== */
 :root {
     --background: #f0f4f8;
-    --foreground: #1e293b;
+    --foreground: #10182a;
 
     --card: #ffffff;
-    --card-foreground: #1e293b;
+    --card-foreground: #10182a;
 
     --popover: #ffffff;
-    --popover-foreground: #1e293b;
+    --popover-foreground: #10182a;
 
-    --primary: #2563eb;
+    --primary: #1d79a6;
     --primary-foreground: #ffffff;
 
     --secondary: #f1f5f9;
-    --secondary-foreground: #1e293b;
+    --secondary-foreground: #10182a;
 
     --muted: #f1f5f9;
     --muted-foreground: #64748b;
 
-    --accent: #eff6ff;
-    --accent-foreground: #2563eb;
+    --accent: #e6f3f9;
+    --accent-foreground: #192846;
 
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
@@ -133,9 +139,9 @@
     --border: #e4e8ef;
     --border-soft: #eef1f5;
     --input: #e4e8ef;
-    --ring: #2563eb;
+    --ring: #1d79a6;
 
-    --chart-1: #2563eb;
+    --chart-1: #1d79a6;
     --chart-2: #10b981;
     --chart-3: #f59e0b;
     --chart-4: #8b5cf6;
@@ -145,47 +151,47 @@
 
     --sidebar-background: #ffffff;
     --sidebar-foreground: #64748b;
-    --sidebar-primary: #2563eb;
+    --sidebar-primary: #1d79a6;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #eff6ff;
-    --sidebar-accent-foreground: #2563eb;
+    --sidebar-accent: #e6f3f9;
+    --sidebar-accent-foreground: #192846;
     --sidebar-border: #eef1f5;
-    --sidebar-ring: #2563eb;
+    --sidebar-ring: #1d79a6;
 }
 
 /* ===== DARK (Adminator 2026) ===== */
 .dark {
-    --background: #0b1120;
+    --background: #10182a;
     --foreground: #f1f5f9;
 
-    --card: #141b2d;
+    --card: #192846;
     --card-foreground: #f1f5f9;
 
-    --popover: #141b2d;
+    --popover: #192846;
     --popover-foreground: #f1f5f9;
 
-    --primary: #60a5fa;
-    --primary-foreground: #0b1120;
+    --primary: #7fceea;
+    --primary-foreground: #10182a;
 
-    --secondary: #1a2237;
+    --secondary: #22345a;
     --secondary-foreground: #f1f5f9;
 
-    --muted: #1a2237;
+    --muted: #22345a;
     --muted-foreground: #94a3b8;
 
-    --accent: #0f2847;
-    --accent-foreground: #60a5fa;
+    --accent: #1c3f5c;
+    --accent-foreground: #7fceea;
 
     --destructive: #f87171;
-    --destructive-foreground: #0b1120;
+    --destructive-foreground: #10182a;
 
     --success: #34d399;
-    --success-foreground: #0b1120;
+    --success-foreground: #10182a;
     --success-soft: #0f2a20;
     --success-soft-foreground: #34d399;
 
     --warning: #fbbf24;
-    --warning-foreground: #0b1120;
+    --warning-foreground: #10182a;
     --warning-soft: #2b1f08;
     --warning-soft-foreground: #fbbf24;
 
@@ -193,32 +199,32 @@
     --danger-soft-foreground: #f87171;
 
     --info: #38bdf8;
-    --info-foreground: #0b1120;
+    --info-foreground: #10182a;
     --info-soft: #0d2232;
     --info-soft-foreground: #38bdf8;
 
     --purple: #a78bfa;
     --purple-soft: #1e1a2c;
 
-    --border: #222c42;
-    --border-soft: #1a2237;
-    --input: #222c42;
-    --ring: #60a5fa;
+    --border: #2c3e63;
+    --border-soft: #22345a;
+    --input: #2c3e63;
+    --ring: #7fceea;
 
-    --chart-1: #60a5fa;
+    --chart-1: #7fceea;
     --chart-2: #34d399;
     --chart-3: #fbbf24;
     --chart-4: #a78bfa;
     --chart-5: #f87171;
 
-    --sidebar-background: #141b2d;
+    --sidebar-background: #192846;
     --sidebar-foreground: #94a3b8;
-    --sidebar-primary: #60a5fa;
-    --sidebar-primary-foreground: #0b1120;
-    --sidebar-accent: #0f2847;
-    --sidebar-accent-foreground: #60a5fa;
-    --sidebar-border: #1a2237;
-    --sidebar-ring: #60a5fa;
+    --sidebar-primary: #7fceea;
+    --sidebar-primary-foreground: #10182a;
+    --sidebar-accent: #1c3f5c;
+    --sidebar-accent-foreground: #7fceea;
+    --sidebar-border: #22345a;
+    --sidebar-ring: #7fceea;
 }
 
 @layer base {

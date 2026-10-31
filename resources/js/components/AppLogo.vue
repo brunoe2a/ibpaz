@@ -1,12 +1,15 @@
-<script setup lang="ts">
-import { Church } from 'lucide-vue-next';
-</script>
-
 <template>
-    <div
-        class="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"
-    >
-        <Church class="size-[18px] stroke-[1.9]" />
+    <div class="flex aspect-square size-8 shrink-0 items-center justify-center">
+        <img
+            src="/marca/icone-colorida.png"
+            alt="Símbolo da Igreja Batista da Paz"
+            class="h-8 w-auto dark:hidden"
+        />
+        <img
+            src="/marca/icone-branca.png"
+            alt=""
+            class="hidden h-8 w-auto dark:block"
+        />
     </div>
     <div class="ml-1 grid flex-1 text-left">
         <span

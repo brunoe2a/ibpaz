@@ -8,7 +8,7 @@
 <body>
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $candidato->congregacao?->nome ?? 'IBPaz' }}</div>
     <div class="documento">Ficha de Batismo</div>
     @if ($candidato->turma)

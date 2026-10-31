@@ -44,7 +44,7 @@
 @endphp
 
 <div class="cabecalho">
-    <div class="igreja">Igreja Batista da Paz</div>
+    @include('pdf._marca')
     <div class="subtitulo">{{ $evento->congregacao?->nome ?? 'IBPaz' }}</div>
     <div class="documento">Entradas e Saídas — {{ $evento->nome }}</div>
     <div style="font-size: 9pt; color: #64748b; margin-top: 3px">

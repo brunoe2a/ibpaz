@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<body style="margin:0;padding:24px;background:#f0f4f8;color:#1e293b;font-family:Arial,sans-serif;font-size:15px;line-height:1.5">
+<body style="margin:0;padding:24px;background:#f0f4f8;color:#10182a;font-family:Arial,sans-serif;font-size:15px;line-height:1.5">
     <div style="max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border-radius:14px">
-        <p style="margin:0 0 4px;color:#64748b;font-size:12px">Igreja Batista da Paz</p>
+        <p style="margin:0 0 20px;text-align:center">
+            <img src="{{ $message->embedData(file_get_contents(public_path('marca/logo-colorida.png')), 'ibpaz.png', 'image/png') }}" alt="Igreja Batista da Paz" width="140">
+        </p>
         <h1 style="margin:0 0 16px;font-size:20px">{{ $evento->nome }}</h1>
 
         @if ($confirmada)
@@ -21,7 +23,7 @@
         <p>{{ $evento->data_inicio->format('d/m/Y') }}{{ $evento->local ? ', '.$evento->local : '' }}</p>
 
         <p style="margin:24px 0">
-            <a href="{{ $link }}" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#ffffff;border-radius:10px;text-decoration:none;font-weight:bold">
+            <a href="{{ $link }}" style="display:inline-block;padding:10px 20px;background:#1d79a6;color:#ffffff;border-radius:10px;text-decoration:none;font-weight:bold">
                 {{ $confirmada ? 'Ver minha inscrição' : 'Pagar inscrição' }}
             </a>
         </p>

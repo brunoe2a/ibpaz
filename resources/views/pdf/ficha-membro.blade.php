@@ -11,7 +11,7 @@
     <table style="width: 100%">
         <tr>
             <td>
-                <div class="igreja">Igreja Batista da Paz</div>
+                @include('pdf._marca')
                 <div class="subtitulo">{{ $membro->congregacao?->nome ?? 'IBPaz' }}</div>
                 <div class="documento">Ficha de Membro</div>
             </td>
