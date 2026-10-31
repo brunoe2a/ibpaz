@@ -209,13 +209,14 @@ ADMIN_PASSWORD=...            # troque no primeiro acesso
 | Variável | Valor |
 |---|---|
 | `MERCADOPAGO_ACCESS_TOKEN` | Access Token da aplicação. Sem ele, evento pago não abre o link |
+| `MERCADOPAGO_PUBLIC_KEY` | Public Key da aplicação, usada pelo campo de cartão no navegador. Também obrigatória |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta do webhook. Sem ela, todo aviso é recusado |
 | `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS` | Dias de reserva da vaga. Padrão: 2 |
 
 O webhook é configurado no painel do Mercado Pago, não no código. Em **Suas integrações**, abrir a
 aplicação, ir em **Webhooks**, escolher Teste ou Produção, informar
 `https://{dominio}/webhooks/mercadopago` e marcar o evento **Order (Mercado Pago)**. Salvar gera a
-assinatura secreta. O teste usa usuários de teste com credenciais de produção da conta de teste:
+assinatura secreta. A aplicação é do tipo **Checkout Transparente**. O teste usa usuários de teste com credenciais de produção da conta de teste:
 a API de Orders recusa as credenciais `TEST-` em algumas operações.
 
 Num ambiente de **teste** é legítimo divergir da lista acima em `FILESYSTEM_DISK=local`

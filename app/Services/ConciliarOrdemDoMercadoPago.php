@@ -27,7 +27,14 @@ class ConciliarOrdemDoMercadoPago
 
     public function executar(string $ordemId): void
     {
-        $ordem = $this->mercadoPago->consultarOrdem($ordemId);
+        $this->aplicar($this->mercadoPago->consultarOrdem($ordemId), $ordemId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $ordem  resposta da API, nunca o corpo do webhook
+     */
+    public function aplicar(array $ordem, string $ordemId): void
+    {
         $pagamentoId = EventoPagamento::idDaReferencia((string) ($ordem['external_reference'] ?? ''));
 
         if ($pagamentoId === null) {
@@ -63,18 +70,14 @@ class ConciliarOrdemDoMercadoPago
         }
     }
 
-    /** Fecha a cobrança em aberto e libera a vaga. */
+    /**
+     * Fecha só a tentativa. A inscrição continua pendente para a pessoa pagar de
+     * outro jeito; quem libera a vaga é `ibpaz:expirar-inscricoes`, no fim do prazo.
+     */
     public function encerrar(EventoPagamento $pagamento): void
     {
-        if (! $pagamento->status->emAberto()) {
-            return;
-        }
-
-        $pagamento->update(['status' => StatusPagamento::Cancelado]);
-        $inscricao = $pagamento->inscricao;
-
-        if ($inscricao->status === StatusInscricao::Pendente) {
-            $inscricao->update(['status' => StatusInscricao::Cancelada, 'pagamento_expira_em' => null]);
+        if ($pagamento->status->emAberto()) {
+            $pagamento->update(['status' => StatusPagamento::Cancelado]);
         }
     }
 

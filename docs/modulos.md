@@ -230,18 +230,24 @@ membros. O link recebe inscrição com o evento em "Inscrições abertas" ou "Em
    desligado e falecido contam como visitante, e num evento só de membros são recusados.
 2. **Evento gratuito** confirma na hora. **Evento pago** reserva a vaga como pendente por
    `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS` (2 dias, sem passar do fim do evento).
-3. **A pessoa paga na página do Mercado Pago**, por Pix, cartão ou boleto. O IBPaz não vê dado de
-   cartão, e o CPF não vai para o gateway.
-4. **O status sai sempre da API.** O webhook só avisa que a ordem mudou;
-   `ConciliarOrdemDoMercadoPago` consulta `GET /v1/orders/{id}` e decide. Pagamento confirmado
-   entra no financeiro como qualquer inscrição paga.
+3. **O pagamento acontece na tela do IBPaz** (Checkout Transparente), em `/inscricao/{token}`, com
+   Pix ou cartão à vista. O Pix mostra QR Code e copia e cola, e a tela confirma sozinha. O cartão
+   usa o Card Payment Brick: os campos são do Mercado Pago, e só o token chega ao servidor. O CPF
+   segue para o Mercado Pago e não é gravado. Boleto ficou de fora: exige endereço completo e prazo
+   de pelo menos 3 dias, maior que a reserva da vaga.
+4. **Cada tentativa é uma ordem.** Cartão recusado não derruba a inscrição, e a pessoa tenta de
+   novo. Só há uma tentativa aberta por vez: trocar de Pix para cartão cancela a ordem anterior, e
+   se o cancelamento falhar a nova não é criada, porque o Pix pode já estar pago.
+   O status sai sempre da API: o webhook só avisa que a ordem mudou, e
+   `ConciliarOrdemDoMercadoPago` consulta `GET /v1/orders/{id}` antes de decidir.
 5. **Dinheiro que não encaixa vai para revisão.** Pagamento de inscrição já cancelada, valor menor
    que o devido, estorno parcial e chargeback ficam marcados com "Conferir no Mercado Pago". Uma
    pessoa decide.
 6. **Cancelar inscrição paga pelo link estorna de verdade.** Se o Mercado Pago recusar, a
    inscrição continua ativa e o financeiro não muda.
-7. **`ibpaz:expirar-inscricoes`** roda de hora em hora. Consulta a ordem antes de cancelar, então
-   um webhook perdido não derruba quem pagou. Com o Mercado Pago fora do ar, nada é cancelado.
+7. **`ibpaz:expirar-inscricoes`** roda de hora em hora e é quem libera a vaga no fim do prazo.
+   Consulta a ordem antes de cancelar, então um webhook perdido não derruba quem pagou. Com o
+   Mercado Pago fora do ar, nada é cancelado.
 
 ## Usuários
 

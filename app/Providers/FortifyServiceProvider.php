@@ -147,6 +147,13 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perHour(30)->by($request->ip());
         });
 
+        RateLimiter::for('evento-pagamento', function (Request $request) {
+            return [
+                Limit::perHour(10)->by('inscricao:'.$request->route('token')),
+                Limit::perHour(30)->by('ip:'.$request->ip()),
+            ];
+        });
+
         RateLimiter::for('evento-acompanhamento', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
         });

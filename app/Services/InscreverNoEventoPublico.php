@@ -3,13 +3,10 @@
 namespace App\Services;
 
 use App\Enums\StatusInscricao;
-use App\Enums\StatusPagamento;
-use App\Exceptions\FalhaNoGateway;
 use App\Exceptions\InscricaoRecusada;
 use App\Mail\InscricaoNoEvento;
 use App\Models\Evento;
 use App\Models\EventoInscricao;
-use App\Models\EventoPagamento;
 use App\Support\IdentidadeDoInscrito;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,17 +17,13 @@ use Illuminate\Support\Str;
 /**
  * Inscrição feita pela própria pessoa, pelo link do evento.
  *
- * Evento pago reserva a vaga como pendente até o prazo de pagamento. O
- * `lockForUpdate()` no evento serializa as inscrições: sem ele, duas pessoas
- * disputando a última vaga leriam "tem vaga" ao mesmo tempo. A chamada ao
- * Mercado Pago fica fora da transação para a trava não esperar a rede.
+ * Evento pago reserva a vaga como pendente até o prazo de pagamento, e o
+ * pagamento acontece depois, na tela da inscrição. O `lockForUpdate()` no evento
+ * serializa as inscrições: sem ele, duas pessoas disputando a última vaga leriam
+ * "tem vaga" ao mesmo tempo.
  */
 class InscreverNoEventoPublico
 {
-    public function __construct(
-        private readonly MercadoPagoCliente $mercadoPago,
-    ) {}
-
     public function executar(
         Evento $evento,
         IdentidadeDoInscrito $identidade,
@@ -41,7 +34,7 @@ class InscreverNoEventoPublico
     ): EventoInscricao {
         $expiraEm = $this->prazoDePagamento($evento);
 
-        [$inscricao, $pagamento] = DB::transaction(function () use ($evento, $identidade, $nome, $telefone, $email, $ip, $expiraEm): array {
+        $inscricao = DB::transaction(function () use ($evento, $identidade, $nome, $telefone, $email, $ip, $expiraEm): EventoInscricao {
             $bloqueado = Evento::query()->lockForUpdate()->findOrFail($evento->id);
 
             if (! $bloqueado->inscricoesPublicasAbertas()) {
@@ -60,7 +53,7 @@ class InscreverNoEventoPublico
 
             $cobrada = $bloqueado->cobraInscricao();
 
-            $inscricao = $bloqueado->inscricoes()->create([
+            return $bloqueado->inscricoes()->create([
                 'membro_id' => $identidade->membroId,
                 'nome_visitante' => $identidade->membroId === null ? $nome : null,
                 'telefone_visitante' => $identidade->membroId === null ? $telefone : null,
@@ -75,19 +68,7 @@ class InscreverNoEventoPublico
                 'pagamento_expira_em' => $cobrada ? $expiraEm : null,
             ]);
 
-            $pagamento = $cobrada
-                ? $inscricao->pagamentos()->create([
-                    'status' => StatusPagamento::Aguardando,
-                    'valor' => $bloqueado->valor_inscricao,
-                ])
-                : null;
-
-            return [$inscricao, $pagamento];
         });
-
-        if ($pagamento !== null) {
-            $this->cobrar($evento, $inscricao, $pagamento, $nome, $email, $expiraEm);
-        }
 
         Mail::to($email)->queue(new InscricaoNoEvento($inscricao));
 
@@ -112,40 +93,5 @@ class InscreverNoEventoPublico
         $fim = CarbonImmutable::parse($evento->data_fim)->endOfDay();
 
         return $prazo->lessThan($fim) ? $prazo : $fim;
-    }
-
-    /**
-     * Sem cobrança, a inscrição não pode ficar segurando vaga: desfaz, e a
-     * pessoa tenta de novo com a identificação ainda na sessão.
-     */
-    private function cobrar(
-        Evento $evento,
-        EventoInscricao $inscricao,
-        EventoPagamento $pagamento,
-        string $nome,
-        string $email,
-        CarbonImmutable $expiraEm,
-    ): void {
-        try {
-            $ordem = $this->mercadoPago->criarOrdem(
-                $pagamento,
-                Str::limit('Inscrição: '.$evento->nome, 120, ''),
-                $nome,
-                $email,
-                max(1, (int) ceil(now()->diffInHours($expiraEm))),
-                route('inscricao-evento.acompanhar', $inscricao->token),
-            );
-        } catch (FalhaNoGateway $erro) {
-            report($erro);
-
-            DB::transaction(function () use ($inscricao, $pagamento): void {
-                $pagamento->update(['status' => StatusPagamento::Cancelado]);
-                $inscricao->update(['status' => StatusInscricao::Cancelada, 'pagamento_expira_em' => null]);
-            });
-
-            throw new InscricaoRecusada('Não conseguimos gerar o pagamento agora. Tente de novo em alguns minutos.');
-        }
-
-        $pagamento->update(['gateway_id' => $ordem['id'], 'url_pagamento' => $ordem['url_pagamento']]);
     }
 }

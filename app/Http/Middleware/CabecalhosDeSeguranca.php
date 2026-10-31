@@ -73,30 +73,39 @@ class CabecalhosDeSeguranca
         $vite = $this->origemDoVite();
         $extra = $vite === null ? '' : ' '.$vite;
 
+        // Só nas telas de inscrição, todas elas: o Inertia troca de página sem
+        // recarregar o documento, então vale a política da primeira tela aberta.
+        $pagamento = $request->routeIs('inscricao-evento.*');
+        $estaticos = $pagamento ? ' https://*.mlstatic.com' : '';
+
         $diretivas = [
             "default-src 'self'{$extra}",
 
             // Scripts: so os do proprio build, marcados com o nonce da
             // requisicao. Sem `unsafe-inline` e sem `unsafe-eval`.
-            "script-src 'self' 'nonce-{$nonce}'{$extra}",
+            "script-src 'self' 'nonce-{$nonce}'{$extra}".($pagamento ? ' https://sdk.mercadopago.com https://*.mlstatic.com' : ''),
 
             // Estilos precisam de `unsafe-inline`: o Vue aplica `:style` nos
             // componentes (cor do evento no calendario, altura do grafico) e o
             // Blade tem o `<style>` que evita o flash de tema claro. Como nao
             // ha nonce nesta diretiva, o `unsafe-inline` continua valendo.
-            "style-src 'self' 'unsafe-inline'{$extra}",
+            "style-src 'self' 'unsafe-inline'{$extra}{$estaticos}",
 
             // `data:` para os PDFs e icones embutidos; `https:` para as fotos
             // de membro servidas pelo S3.
             "img-src 'self' data: blob: https:{$extra}",
 
-            "font-src 'self' data:{$extra}",
+            "font-src 'self' data:{$extra}{$estaticos}",
 
             // Em desenvolvimento, o HMR do Vite conversa por WebSocket — sem
             // `ws:` a tela nao recarrega sozinha ao salvar um arquivo.
             'connect-src '.($vite === null
                 ? "'self'"
-                : "'self' {$vite} ".str_replace('http', 'ws', $vite)),
+                : "'self' {$vite} ".str_replace('http', 'ws', $vite))
+                .($pagamento ? ' https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com' : ''),
+
+            // Os campos do cartão são iframes do Mercado Pago.
+            ...($pagamento ? ['frame-src https://*.mercadopago.com https://*.mercadolibre.com'] : []),
 
             // Nada de plugin, nada de <base> trocado, e o formulario so posta
             // para o proprio sistema.

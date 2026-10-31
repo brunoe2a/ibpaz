@@ -274,10 +274,11 @@ O link só recebe inscrições com o evento em "Inscrições abertas" ou "Em and
 A pessoa informa CPF e data de nascimento. Se for membro, o sistema acha a ficha sozinho e pede só
 o e-mail. Visitante preenche nome e telefone. Em evento gratuito a inscrição já sai confirmada.
 
-Em evento pago, a pessoa tem 2 dias para pagar por Pix, cartão ou boleto na página do Mercado Pago.
-Enquanto isso a vaga fica reservada e a linha aparece como **Pendente**. Quando o pagamento entra, a
-inscrição vira **Confirmada**, o valor cai no financeiro do evento e a pessoa recebe um e-mail. Se o
-prazo acabar sem pagamento, a inscrição é cancelada e a vaga volta.
+Em evento pago, a pessoa tem 2 dias para pagar ali mesmo, na tela do sistema, com Pix ou cartão à
+vista. Boleto não está disponível. Enquanto isso a vaga fica reservada e a linha aparece como
+**Pendente**. Quando o pagamento entra, a inscrição vira **Confirmada**, o valor cai no financeiro do
+evento e a pessoa recebe um e-mail. Cartão recusado não perde a vaga: dá para tentar de novo até o
+fim do prazo. Se o prazo acabar sem pagamento, a inscrição é cancelada e a vaga volta.
 
 **Cancelar uma inscrição paga pelo link devolve o dinheiro de verdade**, e o sistema pede
 confirmação antes. Se o Mercado Pago não aceitar o estorno, a inscrição continua ativa e aparece um

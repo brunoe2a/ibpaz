@@ -10,11 +10,11 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Transporte para a API de Orders do Mercado Pago (Checkout Pro).
+ * Transporte para a API de Orders do Mercado Pago.
  *
- * A pessoa paga na página do próprio Mercado Pago: cartão e CPF não passam pelo
- * IBPaz. Cada operação que mexe em dinheiro leva uma chave de idempotência fixa
- * por cobrança, para que clique duplo ou repetição não duplique nada.
+ * Checkout Transparente: o cartão vira token no navegador, pelo SDK do Mercado
+ * Pago, e só o token chega aqui. Cada operação que mexe em dinheiro leva uma
+ * chave de idempotência fixa, para que repetição não duplique nada.
  */
 class MercadoPagoCliente
 {
@@ -22,62 +22,46 @@ class MercadoPagoCliente
 
     public function configurado(): bool
     {
-        return trim((string) config('services.mercadopago.access_token')) !== '';
+        return trim((string) config('services.mercadopago.access_token')) !== ''
+            && $this->chavePublica() !== '';
+    }
+
+    public function chavePublica(): string
+    {
+        return trim((string) config('services.mercadopago.public_key'));
     }
 
     /**
-     * @return array{id: string, url_pagamento: string}
+     * Modo automático: o pagamento é processado já na criação da ordem. Recusa
+     * de cartão volta como 402 com a ordem criada, e isso é resposta de negócio,
+     * não falha de transporte: o chamador lê `status` e `errors`.
+     *
+     * @param  array<string, mixed>  $transacao
+     * @return array<string, mixed>
      */
     public function criarOrdem(
         EventoPagamento $pagamento,
-        string $descricao,
+        array $transacao,
         string $nome,
         string $email,
-        int $horasDeValidade,
-        string $urlDeRetorno,
+        string $cpf,
     ): array {
         $valor = number_format((float) $pagamento->valor, 2, '.', '');
         [$primeiroNome, $sobrenome] = array_pad(explode(' ', trim($nome), 2), 2, '');
 
-        $online = [
-            'success_url' => $urlDeRetorno,
-            'failure_url' => $urlDeRetorno,
-            'pending_url' => $urlDeRetorno,
-        ];
-
-        // O retorno automático só faz sentido com o site em HTTPS público.
-        if (str_starts_with($urlDeRetorno, 'https://')) {
-            $online['auto_return'] = 'approved';
-        }
-
-        $ordem = $this->resultado(fn (): Response => $this->http('ibpaz-cobranca-'.$pagamento->id)->post('/v1/orders', [
+        return $this->resultado(fn (): Response => $this->http('ibpaz-cobranca-'.$pagamento->id)->post('/v1/orders', [
             'type' => 'online',
-            'processing_mode' => 'manual',
+            'processing_mode' => 'automatic',
             'external_reference' => $pagamento->referenciaExterna(),
             'total_amount' => $valor,
-            'description' => $descricao,
-            'expiration_time' => 'PT'.$horasDeValidade.'H',
             'payer' => array_filter([
                 'email' => $email,
                 'first_name' => $primeiroNome,
                 'last_name' => $sobrenome,
-            ], fn (string $valor): bool => $valor !== ''),
-            'items' => [[
-                'title' => $descricao,
-                'quantity' => 1,
-                'unit_price' => $valor,
-            ]],
-            'config' => [
-                'statement_descriptor' => 'IBPAZ',
-                'online' => $online,
-            ],
-        ]));
-
-        if (! isset($ordem['id'], $ordem['checkout_url'])) {
-            throw new FalhaNoGateway('Mercado Pago não devolveu a ordem completa.');
-        }
-
-        return ['id' => (string) $ordem['id'], 'url_pagamento' => (string) $ordem['checkout_url']];
+                'identification' => ['type' => 'CPF', 'number' => $cpf],
+            ], fn (mixed $campo): bool => $campo !== ''),
+            'transactions' => ['payments' => [['amount' => $valor, ...$transacao]]],
+        ]), aceitaRecusa: true);
     }
 
     /**
@@ -106,7 +90,7 @@ class MercadoPagoCliente
     private function http(?string $chaveDeIdempotencia = null): PendingRequest
     {
         if (! $this->configurado()) {
-            throw new FalhaNoGateway('MERCADOPAGO_ACCESS_TOKEN não configurado.');
+            throw new FalhaNoGateway('Credenciais do Mercado Pago não configuradas.');
         }
 
         $requisicao = Http::baseUrl(self::BASE)
@@ -124,12 +108,16 @@ class MercadoPagoCliente
      * @param  callable(): Response  $chamada
      * @return array<string, mixed>
      */
-    private function resultado(callable $chamada): array
+    private function resultado(callable $chamada, bool $aceitaRecusa = false): array
     {
         try {
             $resposta = $chamada();
         } catch (ConnectionException $erro) {
             throw new FalhaNoGateway('Mercado Pago fora do ar: '.$erro->getMessage(), previous: $erro);
+        }
+
+        if ($aceitaRecusa && $resposta->status() === 402) {
+            return (array) $resposta->json();
         }
 
         if ($resposta->failed()) {

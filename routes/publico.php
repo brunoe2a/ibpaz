@@ -63,6 +63,13 @@ Route::middleware('noindex')->name('inscricao-evento.')->group(function (): void
         ->where('token', '[A-Za-z0-9]{48}')
         ->middleware('throttle:evento-acompanhamento')
         ->name('acompanhar');
+
+    // Aceita token de cartão sem login: o teto por inscrição é o que impede usar
+    // a tela para testar cartões roubados.
+    Route::post('inscricao/{token}/pagar', [InscricaoEventoPublicaController::class, 'pagar'])
+        ->where('token', '[A-Za-z0-9]{48}')
+        ->middleware('throttle:evento-pagamento')
+        ->name('pagar');
 });
 
 // Sem sessão e sem CSRF: quem chama é o Mercado Pago. Sem throttle também, para
