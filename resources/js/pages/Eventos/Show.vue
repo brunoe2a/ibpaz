@@ -3,10 +3,12 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     CalendarDays,
+    Eye,
     FileSpreadsheet,
     FileText,
     Link2,
     Plus,
+    Send,
     Trash2,
     UsersRound,
     Wallet,
@@ -51,11 +53,17 @@ type Inscricao = {
     status_rotulo: string;
     status_tom: string;
     pelo_link: boolean;
+    email: string | null;
+    observacoes: string | null;
+    entradas: string[];
     pagamento: {
         status: string;
         status_rotulo: string;
         status_tom: string;
         requer_revisao: boolean;
+        metodo: string;
+        valor: string;
+        pago_em: string | null;
     } | null;
 };
 
@@ -168,6 +176,7 @@ const props = defineProps<{
         categorias_movimento: { value: string; label: string }[];
     };
     pode_lancar: boolean;
+    pode_reenviar: boolean;
 }>();
 
 defineOptions({
@@ -271,6 +280,35 @@ async function cancelarInscricao(inscricao: Inscricao): Promise<void> {
         }),
         {},
         { preserveScroll: true },
+    );
+}
+
+const inscritoAberto = ref<Inscricao | null>(null);
+
+const formCredencial = useForm({ email: '' });
+
+function abrirInscrito(inscricao: Inscricao): void {
+    formCredencial.clearErrors();
+    formCredencial.email = inscricao.email ?? '';
+    inscritoAberto.value = inscricao;
+}
+
+function reenviarCredencial(): void {
+    if (!inscritoAberto.value) {
+        return;
+    }
+
+    formCredencial.post(
+        inscricoesRoutes.reenviarCredencial.url({
+            evento: props.evento.id,
+            inscricao: inscritoAberto.value.id,
+        }),
+        {
+            ...opcoesDoPost,
+            onSuccess: () => {
+                inscritoAberto.value = null;
+            },
+        },
     );
 }
 
@@ -624,9 +662,13 @@ const opcoesDeDataDoEvento = computed(() =>
                         <tr v-for="inscricao in inscricoes" :key="inscricao.id">
                             <td>
                                 <div class="flex flex-col">
-                                    <span class="font-medium">{{
-                                        inscricao.nome
-                                    }}</span>
+                                    <button
+                                        type="button"
+                                        class="text-left font-medium hover:text-primary"
+                                        @click="abrirInscrito(inscricao)"
+                                    >
+                                        {{ inscricao.nome }}
+                                    </button>
                                     <span
                                         class="text-[11.5px] text-muted-foreground"
                                     >
@@ -678,6 +720,14 @@ const opcoesDeDataDoEvento = computed(() =>
                                 <div
                                     class="flex items-center justify-end gap-2"
                                 >
+                                    <button
+                                        type="button"
+                                        title="Ver inscrito"
+                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                                        @click="abrirInscrito(inscricao)"
+                                    >
+                                        <Eye class="size-4" />
+                                    </button>
                                     <a
                                         :href="
                                             inscricoesRoutes.ficha.url({
@@ -1455,6 +1505,126 @@ const opcoesDeDataDoEvento = computed(() =>
             </div>
         </section>
     </div>
+
+    <!-- Modal: detalhes do inscrito -->
+    <Modal
+        :open="inscritoAberto !== null"
+        :title="inscritoAberto?.nome ?? ''"
+        :eyebrow="evento.nome"
+        max-width="lg"
+        @close="inscritoAberto = null"
+    >
+        <div v-if="inscritoAberto" class="flex flex-col gap-4">
+            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                    <dt class="field-label">Tipo</dt>
+                    <dd>
+                        {{ inscritoAberto.membro_id ? 'Membro' : 'Visitante' }}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="field-label">Situação</dt>
+                    <dd>
+                        <StatusTag :tone="inscritoAberto.status_tom">
+                            {{ inscritoAberto.status_rotulo }}
+                        </StatusTag>
+                    </dd>
+                </div>
+                <div>
+                    <dt class="field-label">Telefone</dt>
+                    <dd>
+                        {{ formatarTelefone(inscritoAberto.telefone) || '—' }}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="field-label">Inscrição</dt>
+                    <dd>
+                        {{ formatarData(inscritoAberto.data_inscricao) }}
+                        {{ inscritoAberto.pelo_link ? '(pelo link)' : '' }}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="field-label">Valor pago</dt>
+                    <dd>
+                        {{ moeda(inscritoAberto.valor_pago) }}
+                        <span
+                            v-if="inscritoAberto.forma_pagamento"
+                            class="text-muted-foreground"
+                        >
+                            · {{ inscritoAberto.forma_pagamento }}
+                        </span>
+                    </dd>
+                </div>
+                <div v-if="inscritoAberto.pagamento">
+                    <dt class="field-label">Pagamento</dt>
+                    <dd>
+                        <StatusTag :tone="inscritoAberto.pagamento.status_tom">
+                            {{ inscritoAberto.pagamento.status_rotulo }}
+                        </StatusTag>
+                        <span
+                            v-if="inscritoAberto.pagamento.pago_em"
+                            class="ml-1 text-muted-foreground"
+                        >
+                            {{ inscritoAberto.pagamento.pago_em }}
+                        </span>
+                    </dd>
+                </div>
+                <div class="sm:col-span-2">
+                    <dt class="field-label">Entradas na portaria</dt>
+                    <dd>
+                        {{
+                            inscritoAberto.entradas.length
+                                ? inscritoAberto.entradas.join(', ')
+                                : 'Nenhuma entrada registrada.'
+                        }}
+                    </dd>
+                </div>
+                <div v-if="inscritoAberto.observacoes" class="sm:col-span-2">
+                    <dt class="field-label">Observações</dt>
+                    <dd class="whitespace-pre-line">
+                        {{ inscritoAberto.observacoes }}
+                    </dd>
+                </div>
+            </dl>
+
+            <form
+                v-if="pode_reenviar && inscritoAberto.status === 'confirmada'"
+                class="border-t border-[color:var(--border-soft)] pt-4"
+                @submit.prevent="reenviarCredencial"
+            >
+                <CampoTexto
+                    v-model="formCredencial.email"
+                    label="E-mail para receber a credencial"
+                    type="email"
+                    :error="formCredencial.errors.email"
+                />
+            </form>
+        </div>
+
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="inscritoAberto = null"
+            >
+                Fechar
+            </button>
+            <button
+                v-if="pode_reenviar && inscritoAberto?.status === 'confirmada'"
+                type="button"
+                :disabled="formCredencial.processing"
+                class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                @click="reenviarCredencial"
+            >
+                <Send class="size-4" />
+                {{
+                    formCredencial.processing
+                        ? 'Enviando...'
+                        : 'Reenviar credencial'
+                }}
+            </button>
+        </template>
+    </Modal>
 
     <!-- Modal: nova inscrição -->
     <Modal

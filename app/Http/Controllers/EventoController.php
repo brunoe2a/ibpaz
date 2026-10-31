@@ -11,6 +11,7 @@ use App\Enums\TipoMovimentoEvento;
 use App\Exceptions\FalhaNoGateway;
 use App\Exports\InscritosEventoExport;
 use App\Http\Requests\EventoRequest;
+use App\Mail\InscricaoNoEvento;
 use App\Models\Congregacao;
 use App\Models\Departamento;
 use App\Models\Evento;
@@ -33,6 +34,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -114,7 +117,7 @@ class EventoController extends Controller
         $evento->load([
             'congregacao:id,nome',
             'departamento:id,nome',
-            'inscricoes.membro:id,nome,celular',
+            'inscricoes.membro:id,nome,celular,email',
             'inscricoes.pagamento',
             'inscricoes.pagamentos',
             'presencas.inscricao.membro:id,nome',
@@ -153,6 +156,7 @@ class EventoController extends Controller
                 'categorias_movimento' => CategoriaMovimentoEvento::paraSelectManual(),
             ],
             'pode_lancar' => $this->podeLancar($request, $evento),
+            'pode_reenviar' => $request->user()->can('eventos.editar'),
         ]);
     }
 
@@ -307,6 +311,43 @@ class EventoController extends Controller
                 ? 'Inscrição cancelada e valor estornado no financeiro.'
                 : 'Inscrição cancelada.',
         ]);
+
+        return back();
+    }
+
+    /**
+     * O e-mail pode ser corrigido aqui, porque "não recebi" costuma ser endereço
+     * digitado errado. Inscrição lançada pela secretaria não tem link: ganha um
+     * agora, senão o e-mail não teria para onde apontar.
+     */
+    public function reenviarCredencial(Request $request, Evento $evento, EventoInscricao $inscricao): RedirectResponse
+    {
+        $this->garantirAcesso($request, $evento);
+        abort_if($inscricao->evento_id !== $evento->id, 404);
+
+        $dados = $request->validate(
+            ['email' => ['required', 'email:rfc', 'max:255']],
+            [],
+            ['email' => 'e-mail'],
+        );
+
+        if ($inscricao->status !== StatusInscricao::Confirmada) {
+            return back()->withErrors(['email' => 'Só inscrição confirmada tem credencial.']);
+        }
+
+        $inscricao->update([
+            'email' => $dados['email'],
+            'token' => $inscricao->token ?? Str::random(48),
+        ]);
+
+        Mail::to($dados['email'])->queue(new InscricaoNoEvento($inscricao));
+
+        activity('evento')
+            ->performedOn($inscricao)
+            ->causedBy($request->user())
+            ->log('Credencial reenviada por e-mail');
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Credencial reenviada para '.$dados['email'].'.']);
 
         return back();
     }
@@ -823,6 +864,7 @@ class EventoController extends Controller
     private function inscricoesParaTela(Evento $evento): array
     {
         $lista = [];
+        $presencas = $evento->presencas->whereNotNull('entrada_em')->groupBy('evento_inscricao_id');
 
         foreach ($evento->inscricoes as $inscricao) {
             $lista[] = [
@@ -838,11 +880,17 @@ class EventoController extends Controller
                 'status' => $inscricao->status->value,
                 'status_rotulo' => $inscricao->status->rotulo(),
                 'status_tom' => $inscricao->status->tom(),
-                'pelo_link' => $inscricao->token !== null,
+                'pelo_link' => $inscricao->consentimento_em !== null,
+                'email' => $inscricao->email ?? $inscricao->membro?->email,
+                'observacoes' => $inscricao->observacoes,
+                'entradas' => $this->entradasDoInscrito($presencas->get($inscricao->id)),
                 'pagamento' => $inscricao->pagamento === null ? null : [
                     'status' => $inscricao->pagamento->status->value,
                     'status_rotulo' => $inscricao->pagamento->status->rotulo(),
                     'status_tom' => $inscricao->pagamento->status->tom(),
+                    'metodo' => $inscricao->pagamento->metodo === 'pix' ? 'Pix' : 'Cartão',
+                    'valor' => $inscricao->pagamento->valor,
+                    'pago_em' => $inscricao->pagamento->pago_em?->setTimezone('America/Cuiaba')->format('d/m/Y H:i'),
                     // Olha todas as tentativas: um Pix pago depois da troca por
                     // cartão fica numa tentativa que já não é a última.
                     'requer_revisao' => $inscricao->pagamentos->contains('requer_revisao', true),
@@ -851,6 +899,21 @@ class EventoController extends Controller
         }
 
         return $lista;
+    }
+
+    /**
+     * @param  Collection<int, EventoPresenca>|null  $presencas
+     * @return list<string>
+     */
+    private function entradasDoInscrito(?Collection $presencas): array
+    {
+        $entradas = [];
+
+        foreach ($presencas ?? [] as $presenca) {
+            $entradas[] = (string) $presenca->entrada_em?->setTimezone('America/Cuiaba')->format('d/m/Y H:i');
+        }
+
+        return $entradas;
     }
 
     /**

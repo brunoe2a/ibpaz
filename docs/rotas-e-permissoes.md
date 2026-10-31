@@ -134,6 +134,11 @@ vir antes de `pre-cadastros.aprovar`: invertida, o Laravel casaria `lote` como s
 ### Dashboard
 `dashboard` (aceita `?congregacao_id=` para quem vê todas)
 
+## Reenvio de credencial
+
+`eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para
+inscrição confirmada. Salva o e-mail informado e registra o reenvio no Activity Log.
+
 ## Portaria
 
 | Rota | Método | Permissão |
