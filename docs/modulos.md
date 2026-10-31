@@ -249,6 +249,26 @@ membros. O link recebe inscrição com o evento em "Inscrições abertas" ou "Em
    Consulta a ordem antes de cancelar, então um webhook perdido não derruba quem pagou. Com o
    Mercado Pago fora do ar, nada é cancelado.
 
+### Credencial e portaria
+
+Inscrição confirmada ganha um QR Code: `IBP1.{evento}.{inscricao}.{assinatura}`, assinado com chave
+por evento (`CredencialDoEvento`). Não há tabela de credenciais: o código é derivado da inscrição, e
+quem decide se ele vale é o status dela. Cancelou, o QR para de abrir a porta. O QR aparece em
+`/inscricao/{token}`, vai no e-mail de confirmação como PNG incorporado e sai na ficha em PDF, o que
+cobre também quem foi inscrito pela secretaria.
+
+Em **Agenda > Portaria** (`/portaria`) o operador escolhe o evento e confere as credenciais pela
+câmera, por leitor USB ou pela busca por nome.
+
+1. **Verde:** inscrição confirmada, primeira entrada do dia. A presença é registrada.
+2. **Amarelo:** já entrou hoje. Mostra a hora e quem registrou, e não grava nada.
+3. **Vermelho:** QR inválido ou de outro evento, inscrição pendente ou cancelada, evento cancelado ou
+   fora da data.
+4. A entrada grava em `evento_presencas`, a mesma lista da aba Presença, para não existirem duas
+   contagens. Evento de vários dias aceita uma entrada por dia, no fuso de Cuiabá.
+5. Ficou de fora do que o `app-eventos-crecimt` tem: modo offline, liberação manual com motivo,
+   2ª via e revogação de credencial.
+
 ## Usuários
 
 Quem entra no sistema. Cada usuário tem **um papel** e, opcionalmente, uma congregação.

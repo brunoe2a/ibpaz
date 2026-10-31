@@ -16,8 +16,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $nome_avulso
  * @property CarbonInterface $data
  * @property bool $presente
+ * @property CarbonInterface|null $entrada_em
+ * @property int|null $entrada_por
+ * @property string|null $entrada_origem
  */
-#[Fillable(['evento_id', 'evento_inscricao_id', 'nome_avulso', 'data', 'presente'])]
+#[Fillable([
+    'evento_id', 'evento_inscricao_id', 'nome_avulso', 'data', 'presente',
+    'entrada_em', 'entrada_por', 'entrada_origem',
+])]
 class EventoPresenca extends Model
 {
     protected $table = 'evento_presencas';
@@ -27,7 +33,7 @@ class EventoPresenca extends Model
      */
     protected function casts(): array
     {
-        return ['data' => 'date', 'presente' => 'boolean'];
+        return ['data' => 'date', 'presente' => 'boolean', 'entrada_em' => 'datetime'];
     }
 
     /** @return BelongsTo<Evento, $this> */

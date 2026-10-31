@@ -288,6 +288,24 @@ A etiqueta **Conferir no Mercado Pago** indica um pagamento que o sistema não c
 por exemplo alguém que pagou depois de a inscrição expirar. Abra o painel do Mercado Pago e decida
 entre devolver o valor ou inscrever a pessoa à mão.
 
+### Credencial e entrada no evento
+
+Quando a inscrição é confirmada, a pessoa vê o QR Code na tela da inscrição e recebe o mesmo código por
+e-mail. Quem foi inscrito pela secretaria recebe o QR impresso na ficha de inscrição em PDF.
+
+No dia do evento, abra **Agenda > Portaria** e escolha o evento. Pelo celular, toque em **Ligar
+câmera** e aponte para o QR. Com leitor USB, é só ler: o campo já fica selecionado. Quem esqueceu a
+credencial é encontrado em **Buscar por nome**.
+
+- **Verde:** pode entrar. A presença já foi marcada.
+- **Amarelo:** a credencial já foi usada hoje. A tela mostra a hora e quem registrou. Veja se é a
+  mesma pessoa.
+- **Vermelho:** não entra por aqui. A tela diz o motivo, como pagamento pendente ou inscrição
+  cancelada. Encaminhe para a secretaria.
+
+Para um voluntário cuidar da porta, crie um usuário com o papel **Portaria**. Ele só enxerga essa tela.
+A câmera exige o sistema em HTTPS.
+
 ## Para o pastor
 
 Você enxerga a igreja inteira — todas as congregações — e tem acesso a todos os módulos.

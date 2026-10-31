@@ -29,10 +29,12 @@ class CabecalhosDeSeguranca
         $resposta->headers->set('X-Frame-Options', 'DENY');
         $resposta->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
-        // O sistema nao usa camera, microfone nem geolocalizacao.
+        // So a tela da portaria usa camera. Nenhuma usa microfone ou geolocalizacao.
+        $camera = $request->routeIs('portaria.show') ? 'camera=(self)' : 'camera=()';
+
         $resposta->headers->set(
             'Permissions-Policy',
-            'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+            $camera.', microphone=(), geolocation=(), interest-cohort=()',
         );
 
         // HSTS so faz sentido — e so e valido — sobre HTTPS.
@@ -106,6 +108,9 @@ class CabecalhosDeSeguranca
 
             // Os campos do cartão são iframes do Mercado Pago.
             ...($pagamento ? ['frame-src https://*.mercadopago.com https://*.mercadolibre.com'] : []),
+
+            // O decodificador de QR roda num worker criado a partir de um blob.
+            ...($request->routeIs('portaria.show') ? ["worker-src 'self' blob:"] : []),
 
             // Nada de plugin, nada de <base> trocado, e o formulario so posta
             // para o proprio sistema.

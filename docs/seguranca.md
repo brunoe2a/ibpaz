@@ -340,6 +340,17 @@ do teste no navegador e de relatos de terceiros, já que o Mercado Pago não pub
 > se paga. Fica bloqueado até um teste com credencial real mostrar se isso impede o pagamento ou
 > reduz a aprovação.
 
+### Credencial e câmera
+
+O QR não contém token nem dado pessoal, só ids e a assinatura, que usa chave derivada da `APP_KEY` por
+evento: QR de um evento não abre outro, e trocar a `APP_KEY` invalida os QR já enviados. Como não há
+registro de credencial, um QR copiado não pode ser revogado sozinho: a defesa é a leitura repetida
+aparecer em amarelo, com a hora da primeira entrada.
+
+A câmera continua bloqueada no sistema inteiro (`camera=()`) e só é liberada em `portaria.show`, junto
+de `worker-src 'self' blob:` para o decodificador. Esse cabeçalho vale para o documento, por isso a
+lista de eventos abre a portaria com link comum e não com navegação do Inertia.
+
 ### Webhook do Mercado Pago
 
 O aviso é validado por HMAC-SHA256 sobre `id:{id em minúsculas};request-id:{x-request-id};ts:{ts};`.

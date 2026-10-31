@@ -28,6 +28,7 @@ final class Permissoes
         'cozinha',
         'calendario',
         'eventos',
+        'portaria',
         'relatorios',
     ];
 
@@ -40,11 +41,14 @@ final class Permissoes
 
     public const PAPEL_LIDER_DEPARTAMENTO = 'lider-departamento';
 
+    public const PAPEL_PORTARIA = 'portaria';
+
     public const PAPEIS = [
         self::PAPEL_ADMINISTRADOR,
         self::PAPEL_PASTOR,
         self::PAPEL_SECRETARIA,
         self::PAPEL_LIDER_DEPARTAMENTO,
+        self::PAPEL_PORTARIA,
     ];
 
     /** Rotulos amigaveis para exibicao em telas e selects. */
@@ -53,6 +57,7 @@ final class Permissoes
         self::PAPEL_PASTOR => 'Pastor',
         self::PAPEL_SECRETARIA => 'Secretaria',
         self::PAPEL_LIDER_DEPARTAMENTO => 'Líder de departamento',
+        self::PAPEL_PORTARIA => 'Portaria',
     ];
 
     /**
@@ -98,7 +103,7 @@ final class Permissoes
         // Secretaria: CRUD completo do que e trabalho de secretaria; o resto so leitura.
         // Pre-cadastro entra aqui porque aprovar ficha nova e, literalmente, o
         // trabalho dela — o Administrador aprova tambem, por herdar tudo.
-        $modulosSecretaria = ['membros', 'pre-cadastros', 'batismo', 'transferencias', 'calendario', 'eventos'];
+        $modulosSecretaria = ['membros', 'pre-cadastros', 'batismo', 'transferencias', 'calendario', 'eventos', 'portaria'];
         $secretaria = [];
 
         foreach ($modulosSecretaria as $modulo) {
@@ -123,6 +128,8 @@ final class Permissoes
             self::PAPEL_PASTOR => $pastor,
             self::PAPEL_SECRETARIA => array_values(array_unique($secretaria)),
             self::PAPEL_LIDER_DEPARTAMENTO => $lider,
+            // Voluntário da porta: confere credencial e mais nada.
+            self::PAPEL_PORTARIA => ['portaria.visualizar', 'portaria.cadastrar'],
         ];
     }
 }

@@ -30,6 +30,7 @@ import * as congregacoes from '@/routes/congregacoes';
 import * as cozinha from '@/routes/cozinha';
 import * as departamentos from '@/routes/departamentos';
 import * as eventos from '@/routes/eventos';
+import * as portaria from '@/routes/portaria';
 import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
 import * as preCadastros from '@/routes/pre-cadastros';
@@ -93,6 +94,11 @@ const mainNavItems: NavItem[] = [
                 title: 'Eventos',
                 href: eventos.index(),
                 permission: 'eventos.visualizar',
+            },
+            {
+                title: 'Portaria',
+                href: portaria.index(),
+                permission: 'portaria.visualizar',
             },
         ],
     },

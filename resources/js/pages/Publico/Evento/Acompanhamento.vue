@@ -26,6 +26,7 @@ const props = defineProps<{
         prazo: string | null;
         pix: { copia_e_cola: string; qr_base64: string } | null;
     };
+    credencial_qr: string | null;
     chave_publica: string | null;
     ambiente_de_teste: boolean;
 }>();
@@ -69,12 +70,19 @@ const valor = computed(() =>
             </StatusTag>
         </div>
 
-        <p
-            v-if="inscricao.status === 'confirmada'"
-            class="text-sm text-muted-foreground"
-        >
-            Sua inscrição está confirmada. Até lá!
-        </p>
+        <template v-if="inscricao.status === 'confirmada'">
+            <p class="text-sm text-muted-foreground">
+                Sua inscrição está confirmada. Apresente este QR Code na entrada
+                do evento. Ele também foi para o seu e-mail.
+            </p>
+
+            <img
+                v-if="credencial_qr"
+                :src="credencial_qr"
+                alt="QR Code da credencial"
+                class="mx-auto size-64 rounded-[10px] bg-white p-2"
+            />
+        </template>
 
         <template v-else-if="inscricao.pode_pagar">
             <p class="text-sm text-muted-foreground">
