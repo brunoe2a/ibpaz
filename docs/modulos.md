@@ -307,3 +307,25 @@ rodapé.
 Quatro indicadores, quatro gráficos e três listas rápidas. **Cada bloco só é calculado para quem
 pode vê-lo** — quem não tem `manutencao.visualizar` não paga a consulta dos chamados nem recebe
 o dado. Cache de 5 minutos por bloco, com a congregação na chave.
+
+## Galeria de fotos
+
+Álbuns por congregação, privados até alguém publicar. O envio é em lote: o navegador comprime cada foto para no máximo 2000 px e 900 KB, no mesmo desenho do site do CRECI-MT, e o servidor recodifica para 2000 px e gera miniatura de 480 px. Formatos aceitos: JPG, PNG e WebP. HEIC só abre no Safari.
+
+Cada evento pode ter um álbum, criado na aba Fotos. Ele nasce com o nome e a data do evento.
+
+## Reconhecimento facial
+
+Roda no navegador de quem opera, com `@vladmandic/face-api` (MIT, última versão de fevereiro de 2025) e os modelos em `public/modelos-faciais/` (12 MB, cacheados pelo navegador). A foto não vai para serviço de terceiros.
+
+1. A secretaria registra a autorização na ficha, ou o próprio adulto no portal.
+2. Em Galeria > Reconhecimento facial, **Preparar rostos** calcula o descritor da foto da ficha, que precisa ter um rosto só.
+3. Cada foto enviada é analisada ali mesmo. O servidor compara com os membros autorizados da congregação do álbum.
+4. Distância até 0,5 e pelo menos 0,05 de folga para o segundo colocado viram sugestão. Quase empate não sugere nada.
+5. Alguém da equipe confirma ou recusa. O portal só mostra o que foi confirmado.
+
+Trocar a foto da ficha descarta o descritor. Marcação manual continua disponível para quem não autorizou.
+
+## Portal do membro
+
+Em `/portal`, a pessoa vê os departamentos em que lidera ou participa, os próximos compromissos ligados a eles ou aos seus eventos, as inscrições e equipes de eventos, as escalas da cozinha e as fotos em que foi confirmada. A secretaria libera na ficha, que precisa ter e-mail, e recebe uma senha temporária para entregar. Quem já tem conta com o mesmo e-mail só ganha o vínculo.

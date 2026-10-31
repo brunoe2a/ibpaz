@@ -101,6 +101,12 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Galeria: uma tela de album pede dezenas de fotos de uma vez, e a fila de
+        // envio faz dois POSTs por foto. Segura script, nao quem esta navegando.
+        RateLimiter::for('galeria', function (Request $request) {
+            return Limit::perMinute(1200)->by($request->user()?->id ?: $request->ip());
+        });
+
         // Relatorios e PDFs sao as rotas mais caras do sistema — cada uma monta
         // o documento inteiro na memoria. Um F5 preso aqui derruba o container.
         RateLimiter::for('relatorios', function (Request $request) {

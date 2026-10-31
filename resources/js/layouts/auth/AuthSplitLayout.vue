@@ -58,25 +58,23 @@ const ano = new Date().getFullYear();
             <div
                 class="relative z-10 flex h-full flex-col justify-between p-12 xl:p-16"
             >
-                <!-- Marca -->
-                <div class="flex items-center gap-3 self-start">
+                <!--
+                    Marca. O manual pede o logo com pelo menos 100 px de largura
+                    na tela: aqui sobra espaço, então o símbolo entra em
+                    h-32 (cerca de 105 px de largura). O logo completo só existe
+                    em fundo branco, por isso não entra sobre o painel azul.
+                -->
+                <div class="flex flex-col items-start gap-4 self-start">
                     <img
                         src="/marca/icone-branca.png"
                         alt="Símbolo da Igreja Batista da Paz"
-                        class="h-14 w-auto"
+                        class="h-32 w-auto"
                     />
-                    <div class="leading-tight">
-                        <p
-                            class="font-display text-base font-bold tracking-[-0.01em]"
-                        >
-                            IBPaz
-                        </p>
-                        <p
-                            class="adm-eyebrow text-primary-foreground/75 dark:text-card-foreground/75"
-                        >
-                            Igreja Batista da Paz
-                        </p>
-                    </div>
+                    <p
+                        class="font-display text-lg font-bold tracking-[-0.01em]"
+                    >
+                        Igreja Batista da Paz
+                    </p>
                 </div>
 
                 <!-- Mensagem -->
@@ -101,9 +99,9 @@ const ano = new Date().getFullYear();
                     <p
                         class="text-base leading-relaxed text-primary-foreground/80 dark:text-card-foreground/80"
                     >
-                        Membros, congregações, batismos, eventos e escalas — o
-                        que vivia espalhado em planilhas passa a ter um lugar
-                        só, com histórico e acesso controlado por permissão.
+                        Membros, congregações, batismos, eventos e escalas. O
+                        que antes vivia em planilhas agora fica num lugar só,
+                        com histórico e acesso por permissão.
                     </p>
 
                     <ul class="space-y-3 pt-2 text-sm">
@@ -142,32 +140,28 @@ const ano = new Date().getFullYear();
         <main
             class="relative flex min-h-svh flex-col px-6 py-8 sm:px-10 md:px-12"
         >
-            <!-- Marca compacta: só aparece onde o painel não cabe. -->
-            <div class="flex items-center gap-2.5 self-start lg:hidden">
-                <img
-                    src="/marca/icone-colorida.png"
-                    alt="Símbolo da Igreja Batista da Paz"
-                    class="h-9 w-auto dark:hidden"
-                />
-                <img
-                    src="/marca/icone-branca.png"
-                    alt=""
-                    class="hidden h-9 w-auto dark:block"
-                />
-                <div class="leading-tight">
-                    <p
-                        class="font-display text-sm font-bold tracking-[-0.01em]"
-                    >
-                        IBPaz
-                    </p>
-                    <p class="adm-eyebrow">Igreja Batista da Paz</p>
-                </div>
+            <!--
+                Marca no celular: o logo completo (100 px ou mais de largura,
+                como pede o manual) sobre um fundo branco, que é onde ele
+                existe. Serve nos dois temas.
+            -->
+            <div class="self-start lg:hidden">
+                <span
+                    class="inline-flex rounded-xl bg-white p-3 ring-1 ring-border"
+                >
+                    <img
+                        src="/marca/logo-colorida.png"
+                        alt="Igreja Batista da Paz"
+                        class="h-auto w-36"
+                    />
+                </span>
             </div>
 
-            <div class="flex flex-1 items-center justify-center">
-                <div class="w-full max-w-[380px]">
-                    <div v-if="title || description" class="mb-7">
-                        <h1 v-if="title" class="adm-title text-2xl">
+            <div class="flex flex-1 items-center justify-center py-8">
+                <div class="adm-card w-full max-w-[420px] p-6 sm:p-8">
+                    <div v-if="title || description" class="mb-6">
+                        <span class="adm-eyebrow">Acesso ao sistema</span>
+                        <h1 v-if="title" class="adm-title mt-1.5 text-2xl">
                             {{ title }}
                         </h1>
                         <p
@@ -182,7 +176,7 @@ const ano = new Date().getFullYear();
                 </div>
             </div>
 
-            <p class="mt-8 text-center text-xs text-muted-foreground lg:hidden">
+            <p class="text-center text-xs text-muted-foreground lg:hidden">
                 © {{ ano }} IBPaz · Igreja Batista da Paz
             </p>
         </main>

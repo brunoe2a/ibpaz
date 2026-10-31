@@ -6,6 +6,8 @@ import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -299,7 +301,7 @@ function excluirChamado(): void {
                                 <figure
                                     v-for="anexo in grupo.itens"
                                     :key="anexo.id"
-                                    class="group relative"
+                                    class="relative"
                                 >
                                     <a
                                         :href="anexo.url ?? '#'"
@@ -312,15 +314,25 @@ function excluirChamado(): void {
                                             class="size-28 rounded-[10px] border border-border object-cover"
                                         />
                                     </a>
-                                    <button
+                                    <!--
+                                        Sempre visível: com a ação só no hover,
+                                        quem usa toque ou teclado não a alcança.
+                                    -->
+                                    <div
                                         v-if="pode('manutencao.editar')"
-                                        type="button"
-                                        title="Remover foto"
-                                        class="absolute top-1 right-1 grid size-6 place-items-center rounded-md bg-card/90 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
-                                        @click="removerAnexo(anexo)"
+                                        class="absolute top-1 right-1 rounded-lg bg-card/90 shadow-sm"
                                     >
-                                        <Trash2 class="size-3.5" />
-                                    </button>
+                                        <MenuDeAcoes>
+                                            <ItemDeAcao
+                                                :icone="Trash2"
+                                                rotulo="Remover foto"
+                                                destrutivo
+                                                @selecionar="
+                                                    removerAnexo(anexo)
+                                                "
+                                            />
+                                        </MenuDeAcoes>
+                                    </div>
                                 </figure>
                             </div>
                         </div>
@@ -481,7 +493,7 @@ function excluirChamado(): void {
                     type="file"
                     accept="image/*"
                     multiple
-                    class="mt-1 text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
+                    class="mt-1 block w-full text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
                     @change="selecionarFotos"
                 />
                 <InputError :message="formFotos.errors.fotos" />

@@ -185,6 +185,50 @@ Os limitadores estão em `FortifyServiceProvider::configureRateLimiting()`. Deta
 escondidos nessa rota, e os riscos residuais aceitos — está em
 [Segurança — Superfície pública](seguranca.md#superfície-pública).
 
+## Galeria
+
+Módulo `galeria`, com as quatro ações. Secretaria tem tudo; líder de departamento e portaria não têm nada.
+
+| Rota | Método | Permissão |
+|---|---|---|
+| `albuns.index`, `albuns.show` | GET | `galeria.visualizar` |
+| `albuns.fotos.arquivo` (`/albuns/{album}/fotos/{foto}/arquivo/{tamanho}`) | GET | `galeria.visualizar` |
+| `albuns.store`, `albuns.fotos.store`, `albuns.fotos.rostos` | POST | `galeria.cadastrar` |
+| `albuns.update` | PUT | `galeria.editar` |
+| `albuns.sugestoes.confirmar`, `albuns.fotos.capa`, `albuns.fotos.vinculos.store` | POST | `galeria.editar` |
+| `albuns.fotos.vinculos.update` | PATCH | `galeria.editar` |
+| `albuns.destroy`, `albuns.fotos.destroy` | DELETE | `galeria.deletar` |
+| `reconhecimento-facial.index`, `.foto`, `.rosto` | GET, GET, POST | `galeria.editar` |
+| `eventos.album` | POST | `galeria.cadastrar` |
+| `membros.portal`, `membros.reconhecimento-facial` | POST | `membros.editar` |
+
+Foto, envio e análise saem do limite `escrita` e usam `galeria` (1.200/min por usuário ou IP): uma tela de álbum pede dezenas de miniaturas, e cada foto da fila faz dois POSTs. Toda rota confere a congregação do álbum, e foto de outro álbum dá 404 por `scopeBindings`.
+
+## Portal do membro
+
+Papel `membro`, sem nenhuma permissão de módulo. O acesso vale pelo `users.membro_id`, conferido no middleware `membro.vinculado`, e por isso um pastor com ficha também tem portal. Nenhuma rota recebe id de membro.
+
+| Rota | Método |
+|---|---|
+| `portal.index` (`/portal`) | GET |
+| `portal.reconhecimento-facial` | PUT |
+| `portal.fotos.arquivo` (`/portal/fotos/{foto}/{tamanho}`) | GET |
+| `portal.fotos.nao-sou-eu` | POST |
+
+Quem é só membro cai no portal ao abrir o dashboard.
+
+## Galeria pública
+
+Em `routes/publico.php`, com `noindex`. Pública por link, fora do sitemap.
+
+| Rota | Observação |
+|---|---|
+| `galeria.index` (`/galeria`) | Link para colocar no site. Lista álbuns publicados com foto |
+| `galeria.album` (`/galeria/{slug}`) | Link de um álbum, com preview no WhatsApp |
+| `galeria.foto` (`/galeria/{slug}/fotos/{foto}/{tamanho}`) | Fora do grupo `web`, sem sessão. Só álbum publicado |
+
+O `X-Frame-Options: DENY` continua valendo: o site da igreja usa link, não `iframe`.
+
 ## No frontend
 
 As rotas chegam tipadas pelo Wayfinder:

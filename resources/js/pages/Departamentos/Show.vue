@@ -13,6 +13,8 @@ import { computed, ref } from 'vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -271,18 +273,14 @@ function excluirDepartamento(): void {
                                     {{ participante.status_membro ?? '—' }}
                                 </StatusTag>
                             </td>
-                            <td>
-                                <div class="flex items-center justify-end">
-                                    <button
-                                        v-if="pode_gerenciar"
-                                        type="button"
-                                        title="Registrar saída"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-warning-soft hover:text-warning"
-                                        @click="abrirSaida(participante)"
-                                    >
-                                        <LogOut class="size-4" />
-                                    </button>
-                                </div>
+                            <td class="text-right">
+                                <MenuDeAcoes v-if="pode_gerenciar">
+                                    <ItemDeAcao
+                                        :icone="LogOut"
+                                        rotulo="Registrar saída"
+                                        @selecionar="abrirSaida(participante)"
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 

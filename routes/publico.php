@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\GaleriaPublicaController;
 use App\Http\Controllers\InscricaoEventoPublicaController;
 use App\Http\Controllers\PreCadastroPublicoController;
 use App\Http\Controllers\WebhookMercadoPagoController;
+use App\Services\FotosDoAlbum;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -70,6 +72,22 @@ Route::middleware('noindex')->name('inscricao-evento.')->group(function (): void
         ->where('token', '[A-Za-z0-9]{48}')
         ->middleware('throttle:evento-pagamento')
         ->name('pagar');
+});
+
+// Link que vai para o site da igreja. Mostra só álbum publicado e nunca quem está
+// na foto. Sem lugar no Google, pelo mesmo motivo do link de inscrição.
+Route::middleware('noindex')->prefix('galeria')->name('galeria.')->group(function (): void {
+    Route::get('/', [GaleriaPublicaController::class, 'index'])->name('index');
+
+    Route::get('{album:slug}', [GaleriaPublicaController::class, 'album'])->name('album');
+
+    // Sem sessão: a página pede dezenas de miniaturas, e nenhuma precisa dela.
+    Route::get('{slug}/fotos/{foto}/{tamanho}', [GaleriaPublicaController::class, 'foto'])
+        ->whereNumber('foto')
+        ->whereIn('tamanho', FotosDoAlbum::TAMANHOS)
+        ->withoutMiddleware(['web'])
+        ->middleware('throttle:galeria')
+        ->name('foto');
 });
 
 // Sem sessão e sem CSRF: quem chama é o Mercado Pago. Sem throttle também, para

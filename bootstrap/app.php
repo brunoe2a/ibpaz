@@ -3,6 +3,7 @@
 use App\Http\Middleware\CabecalhosDeSeguranca;
 use App\Http\Middleware\EsconderCabecalhosDeLimite;
 use App\Http\Middleware\GarantirUsuarioAtivo;
+use App\Http\Middleware\GarantirVinculoDeMembro;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoIndex;
@@ -48,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'usuario.ativo' => GarantirUsuarioAtivo::class,
             'sem-cabecalhos-limite' => EsconderCabecalhosDeLimite::class,
             'noindex' => NoIndex::class,
+            'membro.vinculado' => GarantirVinculoDeMembro::class,
         ]);
 
         // O Kernel tem uma lista de prioridade fixa (nao a lista vazia que

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -73,6 +74,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $pg_qual
  * @property string|null $motivo_escolha_ibpaz
  * @property string|null $observacoes
+ * @property CarbonInterface|null $consentimento_facial_em
+ * @property int|null $consentimento_facial_por
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
@@ -115,6 +118,7 @@ class Membro extends Model
             'batismo_data' => 'date',
             'data_casamento' => 'date',
             'pertence_pg' => 'boolean',
+            'consentimento_facial_em' => 'datetime',
         ];
     }
 
@@ -214,6 +218,24 @@ class Membro extends Model
             ->all();
     }
 
+    /** @return HasOne<MembroRosto, $this> */
+    public function rosto(): HasOne
+    {
+        return $this->hasOne(MembroRosto::class);
+    }
+
+    /** @return HasOne<User, $this> */
+    public function usuario(): HasOne
+    {
+        return $this->hasOne(User::class);
+    }
+
+    /** @return HasMany<AlbumFotoMembro, $this> */
+    public function vinculosEmFotos(): HasMany
+    {
+        return $this->hasMany(AlbumFotoMembro::class);
+    }
+
     /** Nome do cônjuge: o do cadastro vinculado ou o texto escrito à mão. */
     public function nomeDoConjuge(): ?string
     {
@@ -226,6 +248,15 @@ class Membro extends Model
     public function idade(): ?int
     {
         return $this->data_nascimento?->age;
+    }
+
+    /**
+     * Sem data de nascimento não dá para saber se é adulto, e no reconhecimento
+     * facial a dúvida conta como menor (LGPD, art. 14).
+     */
+    public function ehAdulto(): bool
+    {
+        return ($this->idade() ?? 0) >= 18;
     }
 
     /**

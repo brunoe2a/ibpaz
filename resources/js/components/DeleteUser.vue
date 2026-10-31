@@ -1,119 +1,105 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
-import { useTemplateRef } from 'vue';
+import { TriangleAlert } from 'lucide-vue-next';
+import { ref, useTemplateRef } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import Modal from '@/components/Modal.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import SecaoConfig from '@/components/SecaoConfig.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { useSwal } from '@/composables/useSwal';
 
 const passwordInput = useTemplateRef('passwordInput');
+const aberto = ref(false);
+const { toastError } = useSwal();
+
+const aoFalhar = () => {
+    passwordInput.value?.focus();
+    toastError('Senha incorreta. A conta não foi excluída.');
+};
 </script>
 
 <template>
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Excluir conta"
-            description="Apaga sua conta e todos os dados ligados a ela"
-        />
-
-        <!--
-            Zona de perigo: usa o token `destructive` do design system, não uma
-            cor da paleta do Tailwind, para acompanhar os dois temas.
-        -->
+    <SecaoConfig
+        title="Excluir conta"
+        description="Apaga seu acesso ao sistema e os dados ligados a ele."
+        :icon="TriangleAlert"
+        tone="danger"
+    >
         <div
-            class="space-y-4 rounded-[10px] border border-destructive/20 bg-destructive/10 p-4"
+            class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
-            <div class="space-y-0.5 text-destructive">
-                <p class="font-medium">Atenção</p>
-                <p class="text-sm">Esta ação não pode ser desfeita.</p>
-            </div>
-
-            <Dialog>
-                <DialogTrigger as-child>
-                    <Button
-                        variant="destructive"
-                        data-test="delete-user-button"
-                    >
-                        Excluir conta
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <Form
-                        v-bind="ProfileController.destroy.form()"
-                        reset-on-success
-                        @error="() => passwordInput?.focus()"
-                        :options="{
-                            preserveScroll: true,
-                        }"
-                        class="space-y-6"
-                        v-slot="{ errors, processing, reset, clearErrors }"
-                    >
-                        <DialogHeader class="space-y-3">
-                            <DialogTitle>
-                                Tem certeza que deseja excluir sua conta?
-                            </DialogTitle>
-                            <DialogDescription>
-                                Ao excluir a conta, todos os dados ligados a ela
-                                são apagados permanentemente. Informe sua senha
-                                para confirmar.
-                            </DialogDescription>
-                        </DialogHeader>
-
-                        <div>
-                            <!--
-                                O rótulo fica só para leitor de tela: o próprio
-                                título e a descrição do diálogo já dizem o que o
-                                campo é, e repetir na tela seria ruído.
-                            -->
-                            <label for="password" class="sr-only">Senha</label>
-                            <PasswordInput
-                                id="password"
-                                name="password"
-                                ref="passwordInput"
-                                placeholder="Sua senha"
-                            />
-                            <InputError :message="errors.password" />
-                        </div>
-
-                        <DialogFooter class="gap-2">
-                            <DialogClose as-child>
-                                <Button
-                                    variant="secondary"
-                                    @click="
-                                        () => {
-                                            clearErrors();
-                                            reset();
-                                        }
-                                    "
-                                >
-                                    Cancelar
-                                </Button>
-                            </DialogClose>
-
-                            <Button
-                                type="submit"
-                                variant="destructive"
-                                :disabled="processing"
-                                data-test="confirm-delete-user-button"
-                            >
-                                Excluir conta
-                            </Button>
-                        </DialogFooter>
-                    </Form>
-                </DialogContent>
-            </Dialog>
+            <p class="text-sm text-muted-foreground">
+                Esta ação não pode ser desfeita. Antes de excluir, confirme que
+                você não precisa mais entrar no sistema.
+            </p>
+            <Button
+                variant="destructive"
+                class="h-10 shrink-0 rounded-[10px] font-semibold"
+                data-test="delete-user-button"
+                @click="aberto = true"
+            >
+                Excluir conta
+            </Button>
         </div>
-    </div>
+
+        <Modal
+            :open="aberto"
+            eyebrow="Zona de perigo"
+            title="Excluir sua conta?"
+            max-width="md"
+            @close="aberto = false"
+        >
+            <Form
+                id="form-excluir-conta"
+                v-bind="ProfileController.destroy.form()"
+                reset-on-success
+                :options="{ preserveScroll: true }"
+                class="space-y-4"
+                v-slot="{ errors }"
+                @error="aoFalhar"
+            >
+                <p class="text-sm text-muted-foreground">
+                    Seus dados de acesso são apagados de forma permanente.
+                    Digite sua senha para confirmar.
+                </p>
+
+                <div>
+                    <label class="field-label" for="password-excluir">
+                        Senha
+                    </label>
+                    <PasswordInput
+                        id="password-excluir"
+                        name="password"
+                        ref="passwordInput"
+                        class="mt-1"
+                        autocomplete="current-password"
+                        placeholder="Sua senha"
+                    />
+                    <InputError :message="errors.password" />
+                </div>
+            </Form>
+
+            <template #footer>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    class="h-10 rounded-[10px] font-semibold"
+                    @click="aberto = false"
+                >
+                    Cancelar
+                </Button>
+                <Button
+                    type="submit"
+                    form="form-excluir-conta"
+                    variant="destructive"
+                    class="h-10 rounded-[10px] font-semibold"
+                    data-test="confirm-delete-user-button"
+                >
+                    Excluir conta
+                </Button>
+            </template>
+        </Modal>
+    </SecaoConfig>
 </template>

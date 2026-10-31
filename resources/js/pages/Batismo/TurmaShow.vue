@@ -12,6 +12,8 @@ import {
 import { computed, reactive, ref } from 'vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -330,15 +332,14 @@ const quantosViramMembros = computed(
                             {{ formatarData(aula.data) }}
                         </span>
                     </button>
-                    <button
-                        v-if="pode('batismo.editar')"
-                        type="button"
-                        title="Remover aula"
-                        class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                        @click="removerAula(aula)"
-                    >
-                        <Trash2 class="size-3.5" />
-                    </button>
+                    <MenuDeAcoes v-if="pode('batismo.editar')">
+                        <ItemDeAcao
+                            :icone="Trash2"
+                            rotulo="Remover aula"
+                            destrutivo
+                            @selecionar="removerAula(aula)"
+                        />
+                    </MenuDeAcoes>
                 </div>
             </div>
 

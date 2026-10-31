@@ -6,6 +6,7 @@ import {
     Church,
     FileText,
     Link2,
+    Pencil,
     Plus,
     Trash2,
 } from 'lucide-vue-next';
@@ -16,6 +17,8 @@ import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -428,24 +431,28 @@ const opcoesDeMes = computed(() =>
                         </span>
                     </div>
 
-                    <div class="flex shrink-0 items-center gap-1">
-                        <button
-                            v-if="pode('calendario.editar')"
-                            type="button"
-                            class="text-[12px] font-medium text-primary"
-                            @click="abrirEdicao(programacao)"
-                        >
-                            Editar
-                        </button>
-                        <button
-                            v-if="pode('calendario.deletar')"
-                            type="button"
-                            title="Remover"
-                            class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                            @click="excluir(programacao)"
-                        >
-                            <Trash2 class="size-3.5" />
-                        </button>
+                    <div
+                        v-if="
+                            pode('calendario.editar') ||
+                            pode('calendario.deletar')
+                        "
+                        class="shrink-0"
+                    >
+                        <MenuDeAcoes>
+                            <ItemDeAcao
+                                v-if="pode('calendario.editar')"
+                                :icone="Pencil"
+                                rotulo="Editar programação"
+                                @selecionar="abrirEdicao(programacao)"
+                            />
+                            <ItemDeAcao
+                                v-if="pode('calendario.deletar')"
+                                :icone="Trash2"
+                                rotulo="Remover programação"
+                                destrutivo
+                                @selecionar="excluir(programacao)"
+                            />
+                        </MenuDeAcoes>
                     </div>
                 </li>
             </ul>

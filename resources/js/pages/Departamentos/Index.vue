@@ -14,6 +14,8 @@ import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -301,17 +303,20 @@ function salvar(): void {
                         </StatusTag>
                         <!--
                             O card inteiro é um link para o departamento; o
-                            botão precisa impedir a navegação para abrir o modal.
+                            invólucro impede a navegação ao abrir o menu.
                         -->
-                        <button
+                        <div
                             v-if="pode('departamentos.editar')"
-                            type="button"
-                            title="Editar departamento"
-                            class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                            @click.prevent.stop="abrirEdicao(departamento)"
+                            @click.prevent.stop
                         >
-                            <Pencil class="size-3.5" />
-                        </button>
+                            <MenuDeAcoes>
+                                <ItemDeAcao
+                                    :icone="Pencil"
+                                    rotulo="Editar departamento"
+                                    @selecionar="abrirEdicao(departamento)"
+                                />
+                            </MenuDeAcoes>
+                        </div>
                     </div>
                 </div>
 

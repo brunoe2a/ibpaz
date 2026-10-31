@@ -114,10 +114,17 @@ class ArquivoDoSistema
         return $destino;
     }
 
-    /** URL publica do arquivo, ou null. */
+    /**
+     * URL assinada e temporaria do arquivo, ou null.
+     *
+     * Nunca `Storage::url()`: o bucket e privado e o disco `local` so serve por
+     * assinatura, entao a URL crua devolve 403 e a foto aparece quebrada.
+     */
     public function url(?string $caminho): ?string
     {
-        return $caminho === null || $caminho === '' ? null : Storage::url($caminho);
+        return $caminho === null || $caminho === ''
+            ? null
+            : Storage::temporaryUrl($caminho, now()->addHours(2));
     }
 
     private function disco(): string

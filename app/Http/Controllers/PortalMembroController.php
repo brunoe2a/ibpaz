@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\OrigemVinculoFoto;
+use App\Enums\StatusVinculoFoto;
+use App\Models\AlbumFoto;
+use App\Models\Membro;
+use App\Services\ArquivoDoSistema;
+use App\Services\FotosDoAlbum;
+use App\Services\ReconhecimentoFacial;
+use App\Services\VidaDoMembro;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Portal do membro. A ficha vem sempre do usuário logado (middleware
+ * `membro.vinculado`), então não há id de membro em nenhuma rota daqui.
+ */
+class PortalMembroController extends Controller
+{
+    public function __construct(
+        private readonly VidaDoMembro $vida,
+        private readonly FotosDoAlbum $fotos,
+        private readonly ReconhecimentoFacial $reconhecimento,
+        private readonly ArquivoDoSistema $arquivos,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        $membro = $this->fichaDe($request);
+        $membro->load('congregacao:id,nome');
+
+        return Inertia::render('Portal/Index', [
+            'membro' => [
+                'nome' => $membro->nome,
+                'foto_url' => $this->arquivos->url($membro->foto),
+                'congregacao_nome' => $membro->congregacao?->nome,
+                'status_rotulo' => $membro->status->rotulo(),
+                'status_tom' => $membro->status->tom(),
+            ],
+            'departamentos' => $this->vida->departamentos($membro),
+            'compromissos' => $this->vida->compromissos($membro),
+            'eventos' => $this->vida->eventos($membro),
+            'escalas' => $this->vida->escalas($membro),
+            'fotos' => $this->vida->fotos($membro),
+            'reconhecimento' => [
+                'autorizado' => $membro->consentimento_facial_em !== null,
+                'autorizado_em' => $membro->consentimento_facial_em?->format('Y-m-d'),
+                'pode_autorizar' => $membro->ehAdulto(),
+            ],
+        ]);
+    }
+
+    public function arquivo(Request $request, AlbumFoto $foto, string $tamanho): StreamedResponse
+    {
+        $this->garantirQueEstaNaFoto($request, $foto);
+
+        return $this->fotos->responder($foto, $tamanho, false);
+    }
+
+    /**
+     * "Não sou eu": a foto sai do portal e o reconhecimento não sugere de novo.
+     * A foto em si continua no álbum, porque quem responde por ela é a equipe.
+     */
+    public function naoSouEu(Request $request, AlbumFoto $foto): RedirectResponse
+    {
+        $this->garantirQueEstaNaFoto($request, $foto);
+
+        $foto->vinculos()
+            ->where('membro_id', $request->user()->membro_id)
+            ->update([
+                'status' => StatusVinculoFoto::Recusado->value,
+                'revisado_por' => $request->user()->id,
+                'revisado_em' => now(),
+            ]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'A foto saiu do seu portal.']);
+
+        return back();
+    }
+
+    /** Menor pode retirar a autorização, mas dar é com o responsável, na secretaria. */
+    public function reconhecimentoFacial(Request $request): RedirectResponse
+    {
+        $membro = $this->fichaDe($request);
+
+        $dados = $request->validate(['autorizado' => ['required', 'boolean']]);
+
+        if (! $dados['autorizado']) {
+            $this->reconhecimento->revogarConsentimento($membro, $request->user());
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Autorização retirada. Seus dados de reconhecimento foram apagados.']);
+
+            return back();
+        }
+
+        abort_unless($membro->ehAdulto(), 403);
+
+        $this->reconhecimento->registrarConsentimento($membro, $request->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Autorização registrada.']);
+
+        return back();
+    }
+
+    private function fichaDe(Request $request): Membro
+    {
+        /** @var Membro $membro */
+        $membro = $request->user()->membro;
+
+        return $membro;
+    }
+
+    /** Sugestão ainda não revisada não dá acesso: pode ser outra pessoa na foto. */
+    private function garantirQueEstaNaFoto(Request $request, AlbumFoto $foto): void
+    {
+        $estaNaFoto = $foto->vinculos()
+            ->where('membro_id', $request->user()->membro_id)
+            ->where('status', StatusVinculoFoto::Confirmado->value)
+            ->whereIn('origem', [OrigemVinculoFoto::Facial->value, OrigemVinculoFoto::Manual->value])
+            ->exists();
+
+        abort_unless($estaNaFoto, 404);
+    }
+}

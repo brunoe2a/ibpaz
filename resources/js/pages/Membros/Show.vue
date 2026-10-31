@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Briefcase,
@@ -11,6 +11,7 @@ import {
     Link2,
     Pencil,
     Repeat,
+    ScanFace,
     Send,
     Sparkles,
     Trash2,
@@ -23,10 +24,13 @@ import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
+import { useSenhaTemporaria } from '@/composables/useSenhaTemporaria';
 import { useSwal } from '@/composables/useSwal';
 import {
     enderecoResumido,
@@ -97,6 +101,13 @@ const props = defineProps<{
     batismos: CandidaturaAoBatismo[];
     transferencias: TransferenciaDeSaida[];
     opcoes: { status: { value: string; label: string }[] };
+    portal: { liberado: boolean; tem_email: boolean };
+    reconhecimento: {
+        autorizado: boolean;
+        autorizado_em: string | null;
+        adulto: boolean;
+        preparado: boolean;
+    };
 }>();
 
 defineOptions({
@@ -109,7 +120,45 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
-const { confirmDelete, toastError } = useSwal();
+const { confirmDelete, confirmAction, toastError } = useSwal();
+
+useSenhaTemporaria();
+
+async function liberarPortal(): Promise<void> {
+    const texto = props.portal.liberado
+        ? 'Uma nova senha temporária substitui a atual, se esta pessoa entrar só pelo portal.'
+        : 'Esta pessoa passa a entrar no sistema para ver o próprio portal.';
+
+    if (await confirmAction('Liberar portal?', texto, 'Liberar')) {
+        router.post(
+            membrosRoutes.portal.url(props.membro.id),
+            {},
+            { preserveScroll: true },
+        );
+    }
+}
+
+async function alterarConsentimento(autorizado: boolean): Promise<void> {
+    const texto = autorizado
+        ? props.reconhecimento.adulto
+            ? 'Confirme que a pessoa autorizou o uso da foto da ficha para reconhecimento nas fotos da galeria.'
+            : 'Menor de idade ou sem data de nascimento: confirme que o responsável autorizou.'
+        : 'O descritor do rosto e as marcações feitas pelo reconhecimento serão apagados.';
+
+    if (
+        await confirmAction(
+            autorizado ? 'Registrar autorização?' : 'Revogar autorização?',
+            texto,
+            autorizado ? 'Registrar' : 'Revogar',
+        )
+    ) {
+        router.post(
+            membrosRoutes.reconhecimentoFacial.url(props.membro.id),
+            { autorizado },
+            { preserveScroll: true },
+        );
+    }
+}
 
 /** Lê um campo da ficha como texto, com traço para o que não foi preenchido. */
 function texto(campo: string): string {
@@ -322,6 +371,71 @@ function excluir(): void {
                         <Trash2 class="size-3.5" />
                         Remover do cadastro
                     </button>
+                </div>
+
+                <!-- Portal e reconhecimento facial -->
+                <div
+                    v-if="pode('membros.editar')"
+                    class="adm-card flex flex-col gap-4 p-5"
+                >
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center gap-2">
+                            <UserRound class="size-4 text-muted-foreground" />
+                            <h3 class="adm-title text-sm">Portal do membro</h3>
+                        </div>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                portal.liberado
+                                    ? 'Acesso liberado.'
+                                    : portal.tem_email
+                                      ? 'Ainda sem acesso.'
+                                      : 'Cadastre o e-mail na ficha para liberar.'
+                            }}
+                        </p>
+                        <button
+                            type="button"
+                            :disabled="!portal.tem_email"
+                            class="self-start rounded-[10px] border border-border px-3 py-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                            @click="liberarPortal"
+                        >
+                            {{
+                                portal.liberado
+                                    ? 'Gerar nova senha'
+                                    : 'Liberar portal'
+                            }}
+                        </button>
+                    </div>
+
+                    <div
+                        class="flex flex-col gap-2 border-t border-[color:var(--border-soft)] pt-4"
+                    >
+                        <div class="flex items-center gap-2">
+                            <ScanFace class="size-4 text-muted-foreground" />
+                            <h3 class="adm-title text-sm">
+                                Reconhecimento facial
+                            </h3>
+                        </div>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                reconhecimento.autorizado
+                                    ? `Autorizado em ${formatarData(reconhecimento.autorizado_em)}${reconhecimento.preparado ? '.' : ', rosto ainda não preparado.'}`
+                                    : 'Sem autorização: esta pessoa fica de fora da comparação.'
+                            }}
+                        </p>
+                        <button
+                            type="button"
+                            class="self-start rounded-[10px] border border-border px-3 py-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                            @click="
+                                alterarConsentimento(!reconhecimento.autorizado)
+                            "
+                        >
+                            {{
+                                reconhecimento.autorizado
+                                    ? 'Revogar autorização'
+                                    : 'Registrar autorização'
+                            }}
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Histórico de status -->
@@ -752,14 +866,18 @@ function excluir(): void {
                                         </template>
                                     </span>
                                 </div>
-                                <a
-                                    :href="
-                                        transferenciasRoutes.carta.url(saida.id)
-                                    "
-                                    class="shrink-0 text-[12px] font-medium text-primary"
-                                >
-                                    Carta em PDF
-                                </a>
+                                <MenuDeAcoes>
+                                    <ItemDeAcao
+                                        :icone="FileText"
+                                        rotulo="Baixar carta em PDF"
+                                        :href="
+                                            transferenciasRoutes.carta.url(
+                                                saida.id,
+                                            )
+                                        "
+                                        externo
+                                    />
+                                </MenuDeAcoes>
                             </li>
                         </ul>
                     </div>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { KeyRound } from 'lucide-vue-next';
+import { Fingerprint, KeyRound } from 'lucide-vue-next';
 import type { Passkey } from '@/types/auth';
-import Heading from '@/components/Heading.vue';
 import PasskeyItem from '@/components/PasskeyItem.vue';
 import PasskeyRegister from '@/components/PasskeyRegister.vue';
+import SecaoConfig from '@/components/SecaoConfig.vue';
+import { useSwal } from '@/composables/useSwal';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
 
 export type Props = {
@@ -17,49 +18,62 @@ withDefaults(defineProps<Props>(), {
     passkeys: () => [],
 });
 
-const handleDelete = (id: number, onError: () => void) => {
-    router.delete(destroy.url(id), {
-        preserveScroll: true,
-        onError,
-    });
+const { confirmDelete, toastError, toastSuccess } = useSwal();
+
+const handleDelete = (passkey: Passkey) => {
+    confirmDelete(
+        `Remover a passkey "${passkey.name}"? Você não poderá mais usá-la para entrar.`,
+        destroy.url(passkey.id),
+        {
+            onSuccess: () => toastSuccess('Passkey removida.'),
+            onError: () =>
+                toastError(
+                    'Não foi possível remover a passkey. Tente de novo.',
+                ),
+        },
+    );
 };
 
 const handleRegisterSuccess = () => {
+    toastSuccess('Passkey cadastrada.');
     router.reload();
 };
 </script>
 
 <template>
-    <div v-if="canManagePasskeys" class="space-y-6">
-        <Heading
-            variant="small"
-            title="Passkeys"
-            description="Manage your passkeys for passwordless sign-in"
-        />
+    <SecaoConfig
+        v-if="canManagePasskeys"
+        title="Passkeys"
+        description="Entre sem digitar senha, usando a biometria ou o bloqueio de tela do seu aparelho."
+        :icon="Fingerprint"
+    >
+        <div class="space-y-4">
+            <div
+                class="overflow-hidden rounded-xl border border-border bg-card"
+            >
+                <template v-if="passkeys.length">
+                    <PasskeyItem
+                        v-for="passkey in passkeys"
+                        :key="passkey.id"
+                        :passkey="passkey"
+                        @remove="handleDelete"
+                    />
+                </template>
 
-        <div class="overflow-hidden rounded-lg border border-border">
-            <template v-if="passkeys.length">
-                <PasskeyItem
-                    v-for="passkey in passkeys"
-                    :key="passkey.id"
-                    :passkey="passkey"
-                    @remove="handleDelete"
-                />
-            </template>
-
-            <div v-else class="p-8 text-center">
-                <div
-                    class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted"
-                >
-                    <KeyRound class="h-7 w-7 text-muted-foreground" />
+                <div v-else class="p-8 text-center">
+                    <div
+                        class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-secondary"
+                    >
+                        <KeyRound class="size-6 text-muted-foreground" />
+                    </div>
+                    <p class="font-medium">Nenhuma passkey cadastrada</p>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Cadastre uma para entrar no sistema sem senha.
+                    </p>
                 </div>
-                <p class="font-medium">No passkeys yet</p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Add a passkey to sign in without a password
-                </p>
             </div>
-        </div>
 
-        <PasskeyRegister @success="handleRegisterSuccess" />
-    </div>
+            <PasskeyRegister @success="handleRegisterSuccess" />
+        </div>
+    </SecaoConfig>
 </template>

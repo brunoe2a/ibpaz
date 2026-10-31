@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import AvisoDeStatus from '@/components/AvisoDeStatus.vue';
 import InputError from '@/components/InputError.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
@@ -22,9 +23,7 @@ defineProps<{
 <template>
     <Head title="Esqueci minha senha" />
 
-    <div v-if="status" class="mb-4 text-sm font-medium text-success">
-        {{ status }}
-    </div>
+    <AvisoDeStatus :message="status" class="mb-5" />
 
     <div class="space-y-6">
         <Form v-bind="email.form()" v-slot="{ errors, processing }">
@@ -43,7 +42,7 @@ defineProps<{
             </div>
 
             <Button
-                class="mt-6 w-full"
+                class="mt-6 h-10 w-full rounded-[10px] font-semibold"
                 :disabled="processing"
                 data-test="email-password-reset-link-button"
             >

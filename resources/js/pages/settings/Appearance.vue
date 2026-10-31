@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import { Palette } from 'lucide-vue-next';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
-import Heading from '@/components/Heading.vue';
+import SecaoConfig from '@/components/SecaoConfig.vue';
 import { edit } from '@/routes/appearance';
 
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Appearance settings',
+                title: 'Aparência',
                 href: edit(),
             },
         ],
@@ -17,16 +18,13 @@ defineOptions({
 </script>
 
 <template>
-    <Head title="Appearance settings" />
+    <Head title="Aparência" />
 
-    <h1 class="sr-only">Appearance settings</h1>
-
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Appearance settings"
-            description="Update the appearance settings for your account"
-        />
+    <SecaoConfig
+        title="Tema do sistema"
+        description="Escolha entre o tema claro, o escuro ou o que o seu aparelho estiver usando. A escolha vale só para este navegador."
+        :icon="Palette"
+    >
         <AppearanceTabs />
-    </div>
+    </SecaoConfig>
 </template>

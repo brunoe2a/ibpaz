@@ -20,6 +20,8 @@ export type Auth = {
     /** Mapa `modulo.acao => bool` para esconder botoes e itens de menu. */
     can: Record<string, boolean>;
     papel: string | null;
+    /** O usuário está ligado a uma ficha de membro. */
+    tem_portal: boolean;
     congregacao_id: number | null;
     ve_todas_congregacoes: boolean;
 };

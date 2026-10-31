@@ -7,6 +7,7 @@ use App\Enums\StatusPreCadastro;
 use App\Models\EventoInscricao;
 use App\Models\Membro;
 use App\Models\PreCadastro;
+use App\Models\User;
 use App\Services\AprovarPreCadastro;
 use App\Services\ArquivoDoSistema;
 use Illuminate\Console\Command;
@@ -77,6 +78,17 @@ class AnonimizarMembro extends Command
             // A foto sai do S3 junto — um arquivo com o rosto da pessoa
             // identifica tanto quanto o nome.
             $this->arquivos->apagar($membro->foto);
+
+            // O descritor facial e dado biometrico, e as marcacoes em fotos dizem
+            // que esta pessoa esteve ali. Aqui nao sobra nem a manual.
+            $membro->rosto()->delete();
+            $membro->vinculosEmFotos()->delete();
+
+            // Sem isto a conta continuaria entrando, agora numa ficha sem dono.
+            User::query()->where('membro_id', $membro->id)->update([
+                'ativo' => false,
+                'membro_id' => null,
+            ]);
 
             // Os filhos sao dados de terceiros (muitas vezes menores) que so
             // existem por causa desta ficha: saem junto.
@@ -157,6 +169,8 @@ class AnonimizarMembro extends Command
             'nome' => "Membro anonimizado #{$membro->id}",
             'foto' => null,
             'status' => StatusMembro::Desligado,
+            'consentimento_facial_em' => null,
+            'consentimento_facial_por' => null,
 
             // CPF e o identificador mais forte da ficha — a Task 2 (migration
             // `add_cpf_cargo_cidade_e_estado`) entrou depois deste comando

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\BatismoController;
 use App\Http\Controllers\CalendarioController;
 use App\Http\Controllers\CongregacaoController;
@@ -8,12 +9,15 @@ use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
+use App\Http\Controllers\ReconhecimentoFacialController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
 use App\Http\Controllers\UsuarioController;
+use App\Services\FotosDoAlbum;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -144,6 +148,14 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         Route::post('{membro}/status', [MembroController::class, 'alterarStatus'])
             ->middleware('permission:membros.editar')
             ->name('status');
+
+        Route::post('{membro}/portal', [MembroController::class, 'liberarPortal'])
+            ->middleware('permission:membros.editar')
+            ->name('portal');
+
+        Route::post('{membro}/reconhecimento-facial', [ReconhecimentoFacialController::class, 'registrarConsentimento'])
+            ->middleware('permission:membros.editar')
+            ->name('reconhecimento-facial');
 
         Route::delete('{membro}', [MembroController::class, 'destroy'])
             ->middleware('permission:membros.deletar')
@@ -430,6 +442,102 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->name('registrar');
     });
 
+    // ----------------------------------------------------------------- Galeria
+    // As rotas de arquivo e de envio trocam o limite de escrita por um próprio:
+    // uma página de álbum pede dezenas de miniaturas de uma vez, e cada foto da
+    // fila gera dois POSTs. Com o teto de 120/min, a tela travaria sozinha.
+    Route::prefix('albuns')->name('albuns.')->group(function (): void {
+        Route::get('/', [AlbumController::class, 'index'])
+            ->middleware('permission:galeria.visualizar')
+            ->name('index');
+
+        Route::post('/', [AlbumController::class, 'store'])
+            ->middleware('permission:galeria.cadastrar')
+            ->name('store');
+
+        Route::get('{album}', [AlbumController::class, 'show'])
+            ->middleware('permission:galeria.visualizar')
+            ->name('show');
+
+        Route::put('{album}', [AlbumController::class, 'update'])
+            ->middleware('permission:galeria.editar')
+            ->name('update');
+
+        Route::delete('{album}', [AlbumController::class, 'destroy'])
+            ->middleware('permission:galeria.deletar')
+            ->name('destroy');
+
+        Route::post('{album}/sugestoes/confirmar', [AlbumController::class, 'confirmarSugestoes'])
+            ->middleware('permission:galeria.editar')
+            ->name('sugestoes.confirmar');
+
+        Route::post('{album}/fotos', [AlbumController::class, 'enviarFoto'])
+            ->withoutMiddleware('throttle:escrita')
+            ->middleware(['permission:galeria.cadastrar', 'throttle:galeria'])
+            ->name('fotos.store');
+
+        Route::scopeBindings()->prefix('{album}/fotos/{foto}')->name('fotos.')->group(function (): void {
+            Route::get('arquivo/{tamanho}', [AlbumController::class, 'arquivo'])
+                ->whereIn('tamanho', FotosDoAlbum::TAMANHOS)
+                ->withoutMiddleware('throttle:escrita')
+                ->middleware(['permission:galeria.visualizar', 'throttle:galeria'])
+                ->name('arquivo');
+
+            Route::post('rostos', [AlbumController::class, 'analisarRostos'])
+                ->withoutMiddleware('throttle:escrita')
+                ->middleware(['permission:galeria.cadastrar', 'throttle:galeria'])
+                ->name('rostos');
+
+            Route::post('capa', [AlbumController::class, 'definirCapa'])
+                ->middleware('permission:galeria.editar')
+                ->name('capa');
+
+            Route::post('vinculos', [AlbumController::class, 'marcarMembro'])
+                ->middleware('permission:galeria.editar')
+                ->name('vinculos.store');
+
+            Route::patch('vinculos/{vinculo}', [AlbumController::class, 'revisarVinculo'])
+                ->middleware('permission:galeria.editar')
+                ->name('vinculos.update');
+
+            Route::delete('/', [AlbumController::class, 'removerFoto'])
+                ->middleware('permission:galeria.deletar')
+                ->name('destroy');
+        });
+    });
+
+    // ---------------------------------------------------- Reconhecimento facial
+    Route::prefix('reconhecimento-facial')->name('reconhecimento-facial.')
+        ->middleware('permission:galeria.editar')
+        ->group(function (): void {
+            Route::get('/', [ReconhecimentoFacialController::class, 'index'])->name('index');
+            Route::get('membros/{membro}/foto', [ReconhecimentoFacialController::class, 'foto'])
+                ->withoutMiddleware('throttle:escrita')
+                ->middleware('throttle:galeria')
+                ->name('foto');
+            Route::post('membros/{membro}/rosto', [ReconhecimentoFacialController::class, 'guardarRosto'])
+                ->withoutMiddleware('throttle:escrita')
+                ->middleware('throttle:galeria')
+                ->name('rosto');
+        });
+
+    // ---------------------------------------------------------- Portal do membro
+    Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
+        Route::get('/', [PortalMembroController::class, 'index'])->name('index');
+
+        Route::put('reconhecimento-facial', [PortalMembroController::class, 'reconhecimentoFacial'])
+            ->name('reconhecimento-facial');
+
+        Route::get('fotos/{foto}/{tamanho}', [PortalMembroController::class, 'arquivo'])
+            ->whereIn('tamanho', FotosDoAlbum::TAMANHOS)
+            ->withoutMiddleware('throttle:escrita')
+            ->middleware('throttle:galeria')
+            ->name('fotos.arquivo');
+
+        Route::post('fotos/{foto}/nao-sou-eu', [PortalMembroController::class, 'naoSouEu'])
+            ->name('fotos.nao-sou-eu');
+    });
+
     // ----------------------------------------------------------------- Eventos
     Route::prefix('eventos')->name('eventos.')->group(function (): void {
         Route::get('/', [EventoController::class, 'index'])
@@ -451,6 +559,10 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         Route::delete('{evento}', [EventoController::class, 'destroy'])
             ->middleware('permission:eventos.deletar')
             ->name('destroy');
+
+        Route::post('{evento}/album', [EventoController::class, 'abrirAlbum'])
+            ->middleware('permission:galeria.cadastrar')
+            ->name('album');
 
         // ---------------------------------------------------------- Abas
         Route::middleware('permission:eventos.editar')->group(function (): void {

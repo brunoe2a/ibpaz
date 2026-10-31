@@ -8,6 +8,7 @@ import {
     Paperclip,
     Plus,
     Search,
+    Trash2,
     Wrench,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -18,6 +19,8 @@ import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
@@ -582,7 +585,7 @@ const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
                     type="file"
                     accept="image/*"
                     multiple
-                    class="mt-1 text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
+                    class="mt-1 block w-full text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
                     @change="selecionarFotos"
                 />
                 <InputError :message="formChamado.errors.fotos" />
@@ -663,14 +666,14 @@ const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
                     <StatusTag :tone="setor.ativo ? 'success' : 'neutral'">
                         {{ setor.ativo ? 'Ativo' : 'Inativo' }}
                     </StatusTag>
-                    <button
-                        v-if="pode('manutencao.deletar')"
-                        type="button"
-                        class="text-[12px] font-medium text-destructive"
-                        @click="removerSetor(setor)"
-                    >
-                        Remover
-                    </button>
+                    <MenuDeAcoes v-if="pode('manutencao.deletar')">
+                        <ItemDeAcao
+                            :icone="Trash2"
+                            rotulo="Remover setor"
+                            destrutivo
+                            @selecionar="removerSetor(setor)"
+                        />
+                    </MenuDeAcoes>
                 </div>
             </li>
 

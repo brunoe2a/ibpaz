@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
                 // verdade continua nas rotas e policies; isto e so a fachada.
                 'can' => $user === null ? (object) [] : $this->permissoes($user),
                 'papel' => $user?->papel(),
+                'tem_portal' => $user?->membro_id !== null,
                 'congregacao_id' => $user?->congregacao_id,
                 've_todas_congregacoes' => $user?->veTodasCongregacoes() ?? false,
             ],

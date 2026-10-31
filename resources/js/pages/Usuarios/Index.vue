@@ -12,11 +12,13 @@ import {
     UserX,
     UsersRound,
 } from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
@@ -27,6 +29,7 @@ import { SimpleSelect } from '@/components/ui/searchable-select';
 import { OPCOES_DE_SITUACAO } from '@/lib/opcoes';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
+import { useSenhaTemporaria } from '@/composables/useSenhaTemporaria';
 import { useSwal } from '@/composables/useSwal';
 import * as usuariosRoutes from '@/routes/usuarios';
 
@@ -71,12 +74,7 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
-const {
-    confirmDelete,
-    confirmAction,
-    toastError,
-    alertInfo: alertaSenha,
-} = useSwal();
+const { confirmDelete, confirmAction, toastError } = useSwal();
 
 const { filtros, carregando, limpar } = useFiltrosListagem(
     usuariosRoutes.index.url(),
@@ -213,29 +211,7 @@ function excluir(usuario: Usuario): void {
     );
 }
 
-// A senha temporária chega por flash e é mostrada uma única vez: depois disso
-// ela não existe em lugar nenhum além da anotação de quem a recebeu.
-// (O flash `toast` genérico é tratado globalmente em lib/flashToast.ts.)
-let pararDeOuvirFlash: (() => void) | undefined;
-
-onMounted(() => {
-    pararDeOuvirFlash = router.on('flash', (evento) => {
-        const flash = (evento as CustomEvent).detail?.flash;
-        const dados = flash?.senha_temporaria as
-            { usuario: string; senha: string } | undefined;
-
-        if (!dados) {
-            return;
-        }
-
-        alertaSenha(
-            `Senha temporária de ${dados.usuario}`,
-            `${dados.senha} — anote agora, ela não será exibida novamente.`,
-        );
-    });
-});
-
-onUnmounted(() => pararDeOuvirFlash?.());
+useSenhaTemporaria();
 </script>
 
 <template>
@@ -391,51 +367,46 @@ onUnmounted(() => pararDeOuvirFlash?.());
                             <td class="text-muted-foreground">
                                 {{ usuario.criado_em ?? '—' }}
                             </td>
-                            <td>
-                                <div
-                                    class="flex items-center justify-end gap-1"
+                            <td class="text-right">
+                                <MenuDeAcoes
+                                    v-if="
+                                        pode('usuarios.editar') ||
+                                        pode('usuarios.deletar')
+                                    "
                                 >
-                                    <button
-                                        v-if="pode('usuarios.editar')"
-                                        type="button"
-                                        title="Editar"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                        @click="abrirEdicao(usuario)"
-                                    >
-                                        <Pencil class="size-4" />
-                                    </button>
-                                    <button
-                                        v-if="pode('usuarios.editar')"
-                                        type="button"
-                                        :title="
-                                            usuario.ativo
-                                                ? 'Desativar'
-                                                : 'Ativar'
-                                        "
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                        @click="alternarStatus(usuario)"
-                                    >
-                                        <Power class="size-4" />
-                                    </button>
-                                    <button
-                                        v-if="pode('usuarios.editar')"
-                                        type="button"
-                                        title="Redefinir senha"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                        @click="redefinirSenha(usuario)"
-                                    >
-                                        <KeyRound class="size-4" />
-                                    </button>
-                                    <button
+                                    <template v-if="pode('usuarios.editar')">
+                                        <ItemDeAcao
+                                            :icone="Pencil"
+                                            rotulo="Editar usuário"
+                                            @selecionar="abrirEdicao(usuario)"
+                                        />
+                                        <ItemDeAcao
+                                            :icone="Power"
+                                            :rotulo="
+                                                usuario.ativo
+                                                    ? 'Desativar usuário'
+                                                    : 'Ativar usuário'
+                                            "
+                                            @selecionar="
+                                                alternarStatus(usuario)
+                                            "
+                                        />
+                                        <ItemDeAcao
+                                            :icone="KeyRound"
+                                            rotulo="Redefinir senha"
+                                            @selecionar="
+                                                redefinirSenha(usuario)
+                                            "
+                                        />
+                                    </template>
+                                    <ItemDeAcao
                                         v-if="pode('usuarios.deletar')"
-                                        type="button"
-                                        title="Excluir"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                        @click="excluir(usuario)"
-                                    >
-                                        <Trash2 class="size-4" />
-                                    </button>
-                                </div>
+                                        :icone="Trash2"
+                                        rotulo="Excluir usuário"
+                                        destrutivo
+                                        @selecionar="excluir(usuario)"
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 

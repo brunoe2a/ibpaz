@@ -21,6 +21,8 @@ import AppLogo from '@/components/AppLogo.vue';
 
 const page = usePage();
 
+const ehGaleria = computed(() => page.component.startsWith('Publico/Galeria'));
+
 const finalidade = computed(() =>
     page.component.startsWith('Publico/Evento')
         ? 'a inscrição neste evento'
@@ -32,7 +34,8 @@ const finalidade = computed(() =>
     <div class="flex min-h-svh flex-col bg-background">
         <header class="border-b border-border">
             <div
-                class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6"
+                class="mx-auto flex items-center justify-between px-4 py-4 sm:px-6"
+                :class="ehGaleria ? 'max-w-6xl' : 'max-w-3xl'"
             >
                 <div class="flex items-center gap-2.5">
                     <AppLogo />
@@ -41,11 +44,15 @@ const finalidade = computed(() =>
             </div>
         </header>
 
-        <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+        <main
+            class="mx-auto w-full flex-1 px-4 py-10 sm:px-6"
+            :class="ehGaleria ? 'max-w-6xl' : 'max-w-3xl'"
+        >
             <slot />
         </main>
 
         <footer
+            v-if="!ehGaleria"
             class="mx-auto w-full max-w-3xl px-4 pb-10 text-xs text-muted-foreground sm:px-6"
         >
             Seus dados são usados apenas para {{ finalidade }} da Igreja Batista

@@ -7,6 +7,7 @@ import {
     ChevronRight,
     CircleAlert,
     FileText,
+    Pencil,
     Plus,
     Trash2,
     UtensilsCrossed,
@@ -17,6 +18,8 @@ import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -510,25 +513,29 @@ function excluir(escala: Escala): void {
                                         {{ escala.status_rotulo }}
                                     </StatusTag>
                                     <div
-                                        class="ml-auto flex items-center gap-1"
+                                        v-if="
+                                            pode('cozinha.editar') ||
+                                            pode('cozinha.deletar')
+                                        "
+                                        class="ml-auto"
                                     >
-                                        <button
-                                            v-if="pode('cozinha.editar')"
-                                            type="button"
-                                            class="text-[12px] font-medium text-primary"
-                                            @click="abrirEdicao(escala)"
-                                        >
-                                            Editar
-                                        </button>
-                                        <button
-                                            v-if="pode('cozinha.deletar')"
-                                            type="button"
-                                            title="Remover"
-                                            class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                            @click="excluir(escala)"
-                                        >
-                                            <Trash2 class="size-3.5" />
-                                        </button>
+                                        <MenuDeAcoes>
+                                            <ItemDeAcao
+                                                v-if="pode('cozinha.editar')"
+                                                :icone="Pencil"
+                                                rotulo="Editar escala"
+                                                @selecionar="
+                                                    abrirEdicao(escala)
+                                                "
+                                            />
+                                            <ItemDeAcao
+                                                v-if="pode('cozinha.deletar')"
+                                                :icone="Trash2"
+                                                rotulo="Remover escala"
+                                                destrutivo
+                                                @selecionar="excluir(escala)"
+                                            />
+                                        </MenuDeAcoes>
                                     </div>
                                 </div>
 
