@@ -93,6 +93,13 @@ class EventoInscricao extends Model
         return $this->morphMany(EventoMovimento::class, 'origem');
     }
 
+    /** Inscrição pelo link, pendente e dentro do prazo. */
+    public function aguardandoPagamento(): bool
+    {
+        return $this->status === StatusInscricao::Pendente
+            && $this->pagamento_expira_em?->isFuture() === true;
+    }
+
     /** Nome de quem se inscreveu: o membro ou o visitante. */
     public function nome(): string
     {

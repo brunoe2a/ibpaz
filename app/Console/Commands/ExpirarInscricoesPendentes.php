@@ -3,9 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Enums\StatusInscricao;
+use App\Enums\StatusPagamento;
 use App\Exceptions\FalhaNoGateway;
 use App\Models\EventoInscricao;
-use App\Models\EventoPagamento;
 use App\Services\ConciliarOrdemDoMercadoPago;
 use App\Services\MercadoPagoCliente;
 use Illuminate\Console\Command;
@@ -32,18 +32,17 @@ class ExpirarInscricoesPendentes extends Command
             ->get();
 
         foreach ($vencidas as $inscricao) {
-            $pagamento = $inscricao->pagamentos()->latest('id')->first();
-
-            if ($pagamento === null) {
-                continue;
-            }
+            $aberto = $inscricao->pagamentos()
+                ->where('status', StatusPagamento::Aguardando->value)
+                ->latest('id')
+                ->first();
 
             try {
-                if ($pagamento->gateway_id !== null) {
-                    $conciliar->executar($pagamento->gateway_id);
+                if ($aberto?->gateway_id !== null) {
+                    $conciliar->executar($aberto->gateway_id);
 
-                    if ($pagamento->fresh()?->status->emAberto() === true) {
-                        $mercadoPago->cancelarOrdem($pagamento->gateway_id);
+                    if ($aberto->fresh()?->status->emAberto() === true) {
+                        $mercadoPago->cancelarOrdem($aberto->gateway_id);
                     }
                 }
             } catch (FalhaNoGateway $erro) {
@@ -54,12 +53,19 @@ class ExpirarInscricoesPendentes extends Command
                 continue;
             }
 
-            DB::transaction(function () use ($conciliar, $pagamento): void {
-                $bloqueado = EventoPagamento::query()->lockForUpdate()->find($pagamento->id);
+            DB::transaction(function () use ($inscricao): void {
+                $bloqueada = EventoInscricao::query()->lockForUpdate()->find($inscricao->id);
 
-                if ($bloqueado instanceof EventoPagamento) {
-                    $conciliar->encerrar($bloqueado);
+                if ($bloqueada?->status !== StatusInscricao::Pendente) {
+                    return;
                 }
+
+                $bloqueada->pagamentos()
+                    ->where('status', StatusPagamento::Aguardando->value)
+                    ->get()
+                    ->each->update(['status' => StatusPagamento::Cancelado]);
+
+                $bloqueada->update(['status' => StatusInscricao::Cancelada, 'pagamento_expira_em' => null]);
             });
         }
 

@@ -114,6 +114,7 @@ class EventoController extends Controller
             'departamento:id,nome',
             'inscricoes.membro:id,nome,celular',
             'inscricoes.pagamento',
+            'inscricoes.pagamentos',
             'presencas.inscricao.membro:id,nome',
             'movimentos.registradoPor:id,name',
             'cardapios',
@@ -197,7 +198,7 @@ class EventoController extends Controller
 
         if ($dados['inscricao_publica'] && $evento->cobraInscricao() && ! $this->mercadoPago->configurado()) {
             return back()->withErrors([
-                'inscricao_publica' => 'Evento pago precisa do Mercado Pago configurado antes de abrir o link.',
+                'inscricao_publica' => 'Evento pago precisa das credenciais do Mercado Pago antes de abrir o link.',
             ]);
         }
 
@@ -837,7 +838,9 @@ class EventoController extends Controller
                     'status' => $inscricao->pagamento->status->value,
                     'status_rotulo' => $inscricao->pagamento->status->rotulo(),
                     'status_tom' => $inscricao->pagamento->status->tom(),
-                    'requer_revisao' => $inscricao->pagamento->requer_revisao,
+                    // Olha todas as tentativas: um Pix pago depois da troca por
+                    // cartão fica numa tentativa que já não é a última.
+                    'requer_revisao' => $inscricao->pagamentos->contains('requer_revisao', true),
                 ],
             ];
         }

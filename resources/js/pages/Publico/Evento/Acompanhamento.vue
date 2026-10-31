@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import Abas from '@/components/Abas.vue';
+import type { Aba } from '@/components/Abas.vue';
+import PagamentoComCartao from '@/components/pagamento/PagamentoComCartao.vue';
+import PagamentoComPix from '@/components/pagamento/PagamentoComPix.vue';
 import ResumoDoEvento from '@/components/ResumoDoEvento.vue';
 import type { EventoPublico } from '@/components/ResumoDoEvento.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -11,16 +15,26 @@ defineOptions({ layout: PublicoLayout });
 
 const props = defineProps<{
     evento: EventoPublico;
+    token: string;
     inscricao: {
         nome: string;
         status: string;
         status_rotulo: string;
         status_tom: string;
-        valor: string | null;
-        url_pagamento: string | null;
+        valor: string;
+        pode_pagar: boolean;
         prazo: string | null;
+        pix: { copia_e_cola: string; qr_base64: string } | null;
     };
+    chave_publica: string | null;
 }>();
+
+const abaAtual = ref('pix');
+
+const abas = computed<Aba[]>(() => [
+    { id: 'pix', rotulo: 'Pix' },
+    ...(props.chave_publica ? [{ id: 'cartao', rotulo: 'Cartão' }] : []),
+]);
 
 const prazo = computed(() =>
     props.inscricao.prazo
@@ -32,7 +46,7 @@ const prazo = computed(() =>
 );
 
 const valor = computed(() =>
-    Number(props.inscricao.valor ?? 0).toLocaleString('pt-BR', {
+    Number(props.inscricao.valor).toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL',
     }),
@@ -61,36 +75,33 @@ const valor = computed(() =>
             Sua inscrição está confirmada. Até lá!
         </p>
 
-        <template v-else-if="inscricao.status === 'pendente'">
+        <template v-else-if="inscricao.pode_pagar">
             <p class="text-sm text-muted-foreground">
-                <template v-if="inscricao.url_pagamento">
-                    Sua vaga fica reservada até {{ prazo }}. Você paga
-                    {{ valor }} na página do Mercado Pago, por Pix, cartão ou
-                    boleto.
-                </template>
-                <template v-else>
-                    Sua inscrição está em análise. A secretaria da igreja avisa
-                    você.
-                </template>
+                Sua vaga fica reservada até {{ prazo }}. Pague {{ valor }} aqui
+                mesmo, com Pix ou cartão.
             </p>
 
-            <a
-                v-if="inscricao.url_pagamento"
-                :href="inscricao.url_pagamento"
-                rel="noopener noreferrer"
-                class="inline-flex w-full items-center justify-center rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-            >
-                Pagar {{ valor }}
-            </a>
+            <Abas v-model="abaAtual" :abas="abas" />
 
-            <p
-                v-if="inscricao.url_pagamento"
-                class="text-xs text-muted-foreground"
-            >
-                Já pagou? A confirmação chega por e-mail assim que o Mercado
-                Pago avisar. Boleto pode levar até três dias úteis.
-            </p>
+            <PagamentoComPix
+                v-if="abaAtual === 'pix'"
+                :token="token"
+                :pix="inscricao.pix"
+            />
+            <PagamentoComCartao
+                v-else-if="chave_publica"
+                :token="token"
+                :valor="Number(inscricao.valor)"
+                :chave-publica="chave_publica"
+            />
         </template>
+
+        <p
+            v-else-if="inscricao.status === 'pendente'"
+            class="text-sm text-muted-foreground"
+        >
+            Sua inscrição está em análise. A secretaria da igreja avisa você.
+        </p>
 
         <template v-else>
             <p class="text-sm text-muted-foreground">

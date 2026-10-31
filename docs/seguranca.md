@@ -321,7 +321,24 @@ descubra a inscrição de um visitante só digitando o CPF dele: com data errada
 Quem já está inscrito não vê o link na tela, ele é reenviado ao e-mail usado na inscrição.
 
 O `lockForUpdate()` no evento impede duas pessoas de ocuparem a última vaga. O token do link tem
-48 caracteres aleatórios, a tela leva `noindex` e o link de pagamento abre com `noreferrer`.
+48 caracteres aleatórios e a tela leva `noindex`.
+
+### Pagamento na tela do IBPaz
+
+Os campos do cartão são iframes do Mercado Pago, e só o token de uso único chega ao servidor. O valor
+nunca vem do cliente. A rota `pagar` aceita token de cartão sem login, e o limitador por inscrição é
+a defesa contra quem usaria a tela para testar cartões roubados.
+
+A CSP só libera o Mercado Pago nas rotas `inscricao-evento.*`, todas elas, porque o Inertia troca de
+tela sem recarregar o documento: vale a política da primeira tela aberta. As origens liberadas vêm
+do teste no navegador e de relatos de terceiros, já que o Mercado Pago não publica a lista.
+
+> [!warning] Script inline do SDK bloqueado de propósito
+> O SDK injeta um script inline de 57 KB (`sendCookies`), provavelmente ligado à prevenção de fraude.
+> A CSP o bloqueia, e liberar por hash não funciona: o conteúdo muda a cada carregamento. A saída
+> seria `unsafe-inline`, o que exige tirar o nonce e enfraquece a proteção contra XSS justamente onde
+> se paga. Fica bloqueado até um teste com credencial real mostrar se isso impede o pagamento ou
+> reduz a aprovação.
 
 ### Webhook do Mercado Pago
 
@@ -380,9 +397,8 @@ Isso é processo, não código — mas sem isso a conformidade fica incompleta.
 
 ### Inscrição em evento
 
-Base legal: consentimento, com data e IP gravados. Pagamento é feito no Mercado Pago, que passa a
-ser operador do dado de quem paga (nome e e-mail vêm do IBPaz, CPF e meio de pagamento são digitados
-lá). `ibpaz:anonimizar-membro` apaga e-mail, IP, hash e token das inscrições do membro; a contagem
+Base legal: consentimento, com data e IP gravados. O Mercado Pago passa a ser operador do dado de
+quem paga: nome, e-mail e CPF seguem para ele, e o CPF não fica gravado no IBPaz. `ibpaz:anonimizar-membro` apaga e-mail, IP, hash e token das inscrições do membro; a contagem
 fica. Inscrição de visitante ainda não tem rotina de anonimização, e o dado que ficou no Mercado
 Pago precisa ser tratado no painel deles.
 

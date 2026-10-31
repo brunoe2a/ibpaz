@@ -154,7 +154,7 @@ turno do mesmo dia.
 | `eventos` | nome, período, local, vagas, status, `inscricao_publica`, `publico_inscricao`, `slug` |
 | `evento_equipes` / `evento_equipe_membros` | equipes do evento e quem está em cada uma |
 | `evento_inscricoes` | membro **ou** visitante, valor, status; pelo link público guarda também token, e-mail, `documento_hash`, aceite LGPD e prazo de pagamento |
-| `evento_pagamentos` | cobrança no Mercado Pago: id da ordem, status, valor, URL de pagamento, `requer_revisao` |
+| `evento_pagamentos` | uma linha por tentativa de pagamento: id da ordem, método (Pix ou cartão), status, valor, dados do Pix, `requer_revisao` |
 | `evento_cardapios` | cardápio por dia do evento |
 | `evento_compras` | compras do evento (item, quantidade, valor) |
 | `evento_cantina_itens` | itens vendidos na cantina |

@@ -153,9 +153,11 @@ login. São dois grupos, o link de pré-cadastro e o link de inscrição em even
 | `inscricao-evento.dados` | GET | — |
 | `inscricao-evento.inscrever` | POST | `evento-inscricao`: 30/hora por IP |
 | `inscricao-evento.acompanhar` (`/inscricao/{token}`) | GET | `evento-acompanhamento`: 60/min por IP |
+| `inscricao-evento.pagar` (`/inscricao/{token}/pagar`) | POST | `evento-pagamento`: 10/hora por inscrição **e** 30/hora por IP |
 | `webhooks.mercadopago` | POST | nenhum, autenticado por assinatura |
 
-O grupo de eventos leva o middleware `noindex`. O webhook é a única rota fora do grupo `web`: sem
+O teto de `pagar` existe porque a rota aceita token de cartão sem login: sem ele, a tela serviria
+para testar cartões roubados. O grupo de eventos leva o middleware `noindex`. O webhook é a única rota fora do grupo `web`: sem
 sessão e sem CSRF, porque quem chama é o Mercado Pago.
 
 Na área autenticada entrou `eventos.inscricao-publica.atualizar` (PUT), com `eventos.editar`.

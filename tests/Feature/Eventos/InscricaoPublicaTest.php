@@ -44,7 +44,8 @@ class InscricaoPublicaTest extends TestCase
         Mail::fake();
         Http::preventStrayRequests();
         config([
-            'services.mercadopago.access_token' => 'TEST-token',
+            'services.mercadopago.access_token' => 'APP_USR-token',
+            'services.mercadopago.public_key' => 'APP_USR-chave-publica',
             'services.mercadopago.webhook_secret' => self::SEGREDO,
             'services.mercadopago.prazo_pagamento_dias' => 2,
         ]);
@@ -90,13 +91,45 @@ class InscricaoPublicaTest extends TestCase
         ]]);
     }
 
-    private function fakeCriarOrdem(): void
+    private function fakeCriarPix(): void
     {
         Http::fake(['api.mercadopago.com/v1/orders' => Http::response([
             'id' => self::ORDEM,
-            'status' => 'created',
-            'checkout_url' => 'https://www.mercadopago.com.br/checkout/v1/redirect?order_id='.self::ORDEM,
+            'status' => 'action_required',
+            'status_detail' => 'waiting_transfer',
+            'transactions' => ['payments' => [['payment_method' => [
+                'qr_code' => '00020126-pix-copia-e-cola',
+                'qr_code_base64' => 'aW1hZ2Vt',
+            ]]]],
         ], 201)]);
+    }
+
+    private function inscricaoSemPagamento(Evento $evento): EventoInscricao
+    {
+        return $evento->inscricoes()->create([
+            'nome_visitante' => 'João Visitante',
+            'data_inscricao' => now()->toDateString(),
+            'valor_pago' => 0,
+            'status' => StatusInscricao::Pendente,
+            'token' => str_repeat('a', 48),
+            'email' => 'joao@exemplo.com',
+            'pagamento_expira_em' => now()->addDay(),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function dadosDoCartao(): array
+    {
+        return [
+            'metodo' => 'cartao',
+            'cpf' => self::CPF,
+            'token' => 'token-do-cartao',
+            'payment_method_id' => 'visa',
+            'payment_type' => 'credit_card',
+            'email' => 'joao@exemplo.com',
+        ];
     }
 
     /**
@@ -109,21 +142,12 @@ class InscricaoPublicaTest extends TestCase
 
     private function inscricaoPendente(Evento $evento): EventoPagamento
     {
-        $inscricao = $evento->inscricoes()->create([
-            'nome_visitante' => 'João Visitante',
-            'data_inscricao' => now()->toDateString(),
-            'valor_pago' => 0,
-            'status' => StatusInscricao::Pendente,
-            'token' => str_repeat('a', 48),
-            'email' => 'joao@exemplo.com',
-            'pagamento_expira_em' => now()->addDay(),
-        ]);
-
-        return $inscricao->pagamentos()->create([
+        return $this->inscricaoSemPagamento($evento)->pagamentos()->create([
             'gateway_id' => self::ORDEM,
             'status' => StatusPagamento::Aguardando,
             'valor' => '50.00',
-            'url_pagamento' => 'https://www.mercadopago.com.br/checkout',
+            'pix_copia_e_cola' => '00020126-pix-copia-e-cola',
+            'pix_qr_base64' => 'aW1hZ2Vt',
         ]);
     }
 
@@ -265,9 +289,9 @@ class InscricaoPublicaTest extends TestCase
         $this->assertSame(0, EventoInscricao::query()->count());
     }
 
-    public function test_evento_pago_cria_a_ordem_sem_mandar_cpf_ao_gateway(): void
+    public function test_evento_pago_reserva_a_vaga_sem_cobrar_ainda(): void
     {
-        $this->fakeCriarOrdem();
+        Http::fake();
         $evento = $this->evento(['valor_inscricao' => 50]);
         $this->identificado($evento);
 
@@ -279,35 +303,164 @@ class InscricaoPublicaTest extends TestCase
         ]);
 
         $inscricao = EventoInscricao::query()->sole();
-        $pagamento = EventoPagamento::query()->sole();
 
         $this->assertSame(StatusInscricao::Pendente, $inscricao->status);
         $this->assertNotNull($inscricao->pagamento_expira_em);
+        $this->assertSame(0, EventoPagamento::query()->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_pix_gera_o_qr_code_na_tela_e_nao_grava_o_cpf(): void
+    {
+        $this->fakeCriarPix();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasNoErrors();
+
+        $pagamento = EventoPagamento::query()->sole();
+
         $this->assertSame(self::ORDEM, $pagamento->gateway_id);
+        $this->assertSame('00020126-pix-copia-e-cola', $pagamento->pix_copia_e_cola);
+        $this->assertStringNotContainsString(self::CPF, (string) json_encode($pagamento->getAttributes()));
+        $this->assertStringNotContainsString(self::CPF, (string) json_encode($inscricao->fresh()?->getAttributes()));
 
         Http::assertSent(function ($requisicao) use ($pagamento): bool {
-            return $requisicao['external_reference'] === $pagamento->referenciaExterna()
+            return $requisicao['processing_mode'] === 'automatic'
+                && $requisicao['external_reference'] === $pagamento->referenciaExterna()
                 && $requisicao['total_amount'] === '50.00'
-                && $requisicao->hasHeader('X-Idempotency-Key', 'ibpaz-cobranca-'.$pagamento->id)
-                && ! str_contains($requisicao->body(), self::CPF);
+                && data_get($requisicao->data(), 'transactions.payments.0.payment_method.id') === 'pix'
+                && data_get($requisicao->data(), 'payer.identification.number') === self::CPF
+                && $requisicao->hasHeader('X-Idempotency-Key', 'ibpaz-cobranca-'.$pagamento->id);
         });
     }
 
-    public function test_falha_no_gateway_devolve_a_vaga(): void
+    public function test_pedir_o_pix_de_novo_reaproveita_o_mesmo(): void
+    {
+        $this->fakeCriarPix();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF]);
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF]);
+
+        $this->assertSame(1, EventoPagamento::query()->count());
+        Http::assertSentCount(1);
+    }
+
+    public function test_valor_mandado_pelo_cliente_e_ignorado(): void
+    {
+        $this->fakeCriarPix();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF, 'total_amount' => '0.01']);
+
+        Http::assertSent(fn ($requisicao): bool => $requisicao['total_amount'] === '50.00');
+    }
+
+    public function test_cartao_aprovado_confirma_na_hora_com_o_token_e_a_vista(): void
+    {
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+        Http::fake(['api.mercadopago.com/v1/orders' => fn ($requisicao) => Http::response([
+            'id' => self::ORDEM,
+            'status' => 'processed',
+            'status_detail' => 'accredited',
+            'external_reference' => $requisicao['external_reference'],
+            'total_paid_amount' => '50.00',
+            'transactions' => ['payments' => [['payment_method' => ['id' => 'visa', 'type' => 'credit_card']]]],
+        ], 201)]);
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", $this->dadosDoCartao())->assertSessionHasNoErrors();
+
+        $inscricao->refresh();
+        $this->assertSame(StatusInscricao::Confirmada, $inscricao->status);
+        $this->assertSame('Cartão de crédito', $inscricao->forma_pagamento);
+        $this->assertSame(1, $inscricao->movimentos()->count());
+
+        Http::assertSent(fn ($requisicao): bool => data_get($requisicao->data(), 'transactions.payments.0.payment_method.token') === 'token-do-cartao'
+            && data_get($requisicao->data(), 'transactions.payments.0.payment_method.installments') === 1);
+    }
+
+    public function test_cartao_recusado_mantem_a_vaga_e_permite_tentar_de_novo(): void
+    {
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+        Http::fake(['api.mercadopago.com/v1/orders' => fn ($requisicao) => Http::response([
+            'id' => 'ORD-'.$requisicao['external_reference'],
+            'status' => 'failed',
+            'status_detail' => 'failed',
+            'external_reference' => $requisicao['external_reference'],
+            'errors' => [['code' => 'failed_transaction']],
+        ], 402)]);
+
+        $this->post("/inscricao/{$inscricao->token}/pagar", $this->dadosDoCartao())->assertSessionHasErrors('pagamento');
+        $this->post("/inscricao/{$inscricao->token}/pagar", $this->dadosDoCartao())->assertSessionHasErrors('pagamento');
+
+        $this->assertSame(StatusInscricao::Pendente, $inscricao->fresh()?->status);
+        $this->assertSame(2, EventoPagamento::query()->where('status', StatusPagamento::Cancelado->value)->count());
+    }
+
+    public function test_trocar_o_pix_por_cartao_cancela_a_ordem_antiga(): void
+    {
+        $pagamento = $this->inscricaoPendente($this->evento(['valor_inscricao' => 50]));
+        Http::fake([
+            'api.mercadopago.com/v1/orders/*/cancel' => Http::response(['status' => 'canceled']),
+            'api.mercadopago.com/v1/orders' => Http::response(['id' => 'ORD2', 'status' => 'processing'], 201),
+        ]);
+
+        $this->post("/inscricao/{$pagamento->inscricao->token}/pagar", $this->dadosDoCartao())->assertSessionHasNoErrors();
+
+        $this->assertSame(StatusPagamento::Cancelado, $pagamento->fresh()?->status);
+        $this->assertSame(1, EventoPagamento::query()->where('status', StatusPagamento::Aguardando->value)->count());
+    }
+
+    public function test_sem_cancelar_a_ordem_antiga_nao_abre_outra(): void
+    {
+        $pagamento = $this->inscricaoPendente($this->evento(['valor_inscricao' => 50]));
+        Http::fake(['api.mercadopago.com/v1/orders/*/cancel' => Http::response(['message' => 'ja paga'], 409)]);
+
+        $this->post("/inscricao/{$pagamento->inscricao->token}/pagar", $this->dadosDoCartao())
+            ->assertSessionHasErrors('pagamento');
+
+        $this->assertSame(StatusPagamento::Aguardando, $pagamento->fresh()?->status);
+        $this->assertSame(1, EventoPagamento::query()->count());
+    }
+
+    public function test_falha_no_gateway_nao_derruba_a_inscricao(): void
     {
         Http::fake(['api.mercadopago.com/*' => Http::response(['message' => 'erro'], 500)]);
-        $evento = $this->evento(['valor_inscricao' => 50, 'vagas' => 1]);
-        $this->identificado($evento);
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
 
-        $this->post("/inscricoes/{$evento->slug}/dados", [
-            'nome' => 'João Visitante',
-            'telefone' => '65999998888',
-            'email' => 'joao@exemplo.com',
-            'consentimento' => true,
-        ])->assertSessionHasErrors('inscricao');
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasErrors('pagamento');
 
-        $this->assertSame(StatusInscricao::Cancelada, EventoInscricao::query()->sole()->status);
-        $this->assertTrue($evento->fresh()?->temVagaDisponivel());
+        $this->assertSame(StatusInscricao::Pendente, $inscricao->fresh()?->status);
+        $this->assertSame(StatusPagamento::Cancelado, EventoPagamento::query()->sole()->status);
+    }
+
+    public function test_inscricao_fora_do_prazo_ou_ja_paga_nao_recebe_pagamento(): void
+    {
+        Http::fake();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $inscricao->update(['pagamento_expira_em' => now()->subMinute()]);
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasErrors('pagamento');
+
+        $inscricao->update(['pagamento_expira_em' => now()->addDay(), 'status' => StatusInscricao::Confirmada]);
+        $this->post("/inscricao/{$inscricao->token}/pagar", ['metodo' => 'pix', 'cpf' => self::CPF])
+            ->assertSessionHasErrors('pagamento');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_tela_de_pagamento_libera_o_sdk_e_o_restante_do_sistema_nao(): void
+    {
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+
+        $tela = $this->get("/inscricao/{$inscricao->token}")->assertOk();
+        $this->assertStringContainsString('https://sdk.mercadopago.com', (string) $tela->headers->get('Content-Security-Policy'));
+
+        $login = $this->get('/login');
+        $this->assertStringNotContainsString('mercadopago', (string) $login->headers->get('Content-Security-Policy'));
     }
 
     public function test_quem_ja_esta_inscrito_nao_duplica_e_recebe_o_link_por_email(): void
@@ -430,7 +583,7 @@ class InscricaoPublicaTest extends TestCase
         $this->assertTrue($pagamento->fresh()?->requer_revisao);
     }
 
-    public function test_ordem_cancelada_libera_a_vaga(): void
+    public function test_ordem_expirada_fecha_a_tentativa_e_a_pessoa_ainda_pode_pagar(): void
     {
         $pagamento = $this->inscricaoPendente($this->evento(['valor_inscricao' => 50]));
         $this->fakeConsultarOrdem([
@@ -441,7 +594,8 @@ class InscricaoPublicaTest extends TestCase
 
         $this->webhook()->assertOk();
 
-        $this->assertSame(StatusInscricao::Cancelada, $pagamento->inscricao->fresh()?->status);
+        $this->assertSame(StatusPagamento::Cancelado, $pagamento->fresh()?->status);
+        $this->assertSame(StatusInscricao::Pendente, $pagamento->inscricao->fresh()?->status);
     }
 
     public function test_estorno_feito_no_painel_do_gateway_cancela_e_lanca_a_saida(): void
@@ -498,7 +652,7 @@ class InscricaoPublicaTest extends TestCase
 
     public function test_abrir_link_de_evento_pago_exige_mercado_pago_configurado(): void
     {
-        config(['services.mercadopago.access_token' => '']);
+        config(['services.mercadopago.public_key' => '']);
         $evento = $this->evento(['valor_inscricao' => 50, 'inscricao_publica' => false]);
 
         $this->actingAs($this->administrador())
@@ -565,6 +719,18 @@ class InscricaoPublicaTest extends TestCase
         $this->artisan('ibpaz:expirar-inscricoes')->assertSuccessful();
 
         $this->assertSame(StatusInscricao::Confirmada, $pagamento->inscricao->fresh()?->status);
+    }
+
+    public function test_expiracao_libera_a_vaga_de_quem_nunca_tentou_pagar(): void
+    {
+        Http::fake();
+        $inscricao = $this->inscricaoSemPagamento($this->evento(['valor_inscricao' => 50]));
+        $inscricao->update(['pagamento_expira_em' => now()->subHour()]);
+
+        $this->artisan('ibpaz:expirar-inscricoes')->assertSuccessful();
+
+        $this->assertSame(StatusInscricao::Cancelada, $inscricao->fresh()?->status);
+        Http::assertNothingSent();
     }
 
     public function test_mercado_pago_fora_do_ar_nao_derruba_a_inscricao_na_expiracao(): void

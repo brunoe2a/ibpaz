@@ -3,15 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PublicoDoEvento;
-use App\Enums\StatusInscricao;
 use App\Exceptions\InscricaoRecusada;
 use App\Http\Requests\IdentificacaoPublicaRequest;
 use App\Http\Requests\InscricaoEventoPublicaRequest;
+use App\Http\Requests\PagamentoEventoRequest;
 use App\Mail\InscricaoNoEvento;
 use App\Models\Evento;
 use App\Models\EventoInscricao;
 use App\Models\Membro;
 use App\Services\InscreverNoEventoPublico;
+use App\Services\MercadoPagoCliente;
+use App\Services\PagarInscricaoDoEvento;
 use App\Support\IdentidadeDoInscrito;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -123,26 +125,59 @@ class InscricaoEventoPublicaController extends Controller
         return redirect()->route('inscricao-evento.acompanhar', $inscricao->token);
     }
 
-    public function acompanhar(string $token): Response
+    public function acompanhar(string $token, MercadoPagoCliente $mercadoPago): Response
     {
         $inscricao = EventoInscricao::query()->where('token', $token)->firstOrFail();
         $inscricao->load(['evento.congregacao:id,nome', 'pagamento']);
 
+        $podePagar = $inscricao->aguardandoPagamento();
         $pagamento = $inscricao->pagamento;
-        $aberto = $pagamento?->status->emAberto() === true && $inscricao->status === StatusInscricao::Pendente;
+        $pix = $podePagar && $pagamento?->status->emAberto() === true && $pagamento->pix_copia_e_cola !== null;
 
         return Inertia::render('Publico/Evento/Acompanhamento', [
             'evento' => $this->resumo($inscricao->evento),
+            'token' => $token,
             'inscricao' => [
                 'nome' => $inscricao->nome(),
                 'status' => $inscricao->status->value,
                 'status_rotulo' => $inscricao->status->rotulo(),
                 'status_tom' => $inscricao->status->tom(),
-                'valor' => $pagamento?->valor,
-                'url_pagamento' => $aberto ? $pagamento->url_pagamento : null,
-                'prazo' => $aberto ? $inscricao->pagamento_expira_em?->toIso8601String() : null,
+                'valor' => $inscricao->evento->valor_inscricao,
+                'pode_pagar' => $podePagar,
+                'prazo' => $podePagar ? $inscricao->pagamento_expira_em?->toIso8601String() : null,
+                'pix' => $pix ? [
+                    'copia_e_cola' => $pagamento->pix_copia_e_cola,
+                    'qr_base64' => $pagamento->pix_qr_base64,
+                ] : null,
             ],
+            'chave_publica' => $podePagar ? $mercadoPago->chavePublica() : null,
         ]);
+    }
+
+    public function pagar(PagamentoEventoRequest $request, string $token, PagarInscricaoDoEvento $pagar): RedirectResponse
+    {
+        $inscricao = EventoInscricao::query()->where('token', $token)->firstOrFail();
+
+        /** @var array{metodo: string, cpf: string, token?: string|null, payment_method_id?: string|null, payment_type?: string|null, email?: string|null} $dados */
+        $dados = $request->validated();
+
+        try {
+            if ($dados['metodo'] === 'pix') {
+                $pagar->comPix($inscricao, $dados['cpf']);
+            } else {
+                $pagar->comCartao($inscricao, [
+                    'token' => (string) ($dados['token'] ?? ''),
+                    'payment_method_id' => (string) ($dados['payment_method_id'] ?? ''),
+                    'payment_type' => (string) ($dados['payment_type'] ?? ''),
+                    'email' => (string) ($dados['email'] ?? ''),
+                    'documento' => $dados['cpf'],
+                ]);
+            }
+        } catch (InscricaoRecusada $recusa) {
+            return back()->withErrors(['pagamento' => $recusa->getMessage()]);
+        }
+
+        return back();
     }
 
     /** Reenvia o link em vez de mostrá-lo: quem chegou aqui pode não ser o dono da inscrição. */

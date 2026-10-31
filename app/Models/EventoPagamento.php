@@ -19,13 +19,15 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $gateway_id
  * @property StatusPagamento $status
  * @property string $valor
- * @property string|null $url_pagamento
+ * @property string $metodo
+ * @property string|null $pix_copia_e_cola
+ * @property string|null $pix_qr_base64
  * @property CarbonInterface|null $pago_em
  * @property bool $requer_revisao
  */
 #[Fillable([
-    'evento_inscricao_id', 'gateway', 'gateway_id', 'status', 'valor',
-    'url_pagamento', 'pago_em', 'requer_revisao',
+    'evento_inscricao_id', 'gateway', 'gateway_id', 'metodo', 'status', 'valor',
+    'pix_copia_e_cola', 'pix_qr_base64', 'pago_em', 'requer_revisao',
 ])]
 class EventoPagamento extends Model
 {
