@@ -310,6 +310,27 @@ surpresa:
 
 ---
 
+### Link de inscrição em evento
+
+Segue a regra do pré-cadastro: CPF inexistente e data errada têm a mesma resposta, e a consulta à
+ficha roda nos dois casos para não abrir canal de tempo. A tela de dados mostra só o primeiro nome
+do membro.
+
+A sessão guarda o HMAC de CPF + nascimento, nunca o CPF. Incluir a data no hash impede que alguém
+descubra a inscrição de um visitante só digitando o CPF dele: com data errada o hash é outro.
+Quem já está inscrito não vê o link na tela, ele é reenviado ao e-mail usado na inscrição.
+
+O `lockForUpdate()` no evento impede duas pessoas de ocuparem a última vaga. O token do link tem
+48 caracteres aleatórios, a tela leva `noindex` e o link de pagamento abre com `noreferrer`.
+
+### Webhook do Mercado Pago
+
+O aviso é validado por HMAC-SHA256 sobre `id:{id em minúsculas};request-id:{x-request-id};ts:{ts};`.
+Segredo vazio recusa tudo, sem exceção de desenvolvimento. A assinatura é a segunda barreira: a
+primeira é que o conteúdo do aviso nunca decide nada, porque o status sai de
+`GET /v1/orders/{id}` com o token da conta. Por isso repetir um aviso antigo não causa dano, e não
+há janela de tempo sobre o `ts`.
+
 ## LGPD
 
 ### Dados pessoais tratados
@@ -356,6 +377,14 @@ surpresa:
 Isso é processo, não código — mas sem isso a conformidade fica incompleta.
 
 ---
+
+### Inscrição em evento
+
+Base legal: consentimento, com data e IP gravados. Pagamento é feito no Mercado Pago, que passa a
+ser operador do dado de quem paga (nome e e-mail vêm do IBPaz, CPF e meio de pagamento são digitados
+lá). `ibpaz:anonimizar-membro` apaga e-mail, IP, hash e token das inscrições do membro; a contagem
+fica. Inscrição de visitante ainda não tem rotina de anonimização, e o dado que ficou no Mercado
+Pago precisa ser tratado no painel deles.
 
 ## Como repetir a auditoria
 

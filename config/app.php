@@ -69,6 +69,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Versão
+    |--------------------------------------------------------------------------
+    |
+    | Mostrada no rodapé. Mora no código, nunca em .env, e sobe no mesmo commit
+    | da mudança. Regra em Obsidian/Desenvolvimento/politica-de-versionamento.md.
+    |
+    */
+
+    'versao' => '1.0.0',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

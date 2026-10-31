@@ -220,6 +220,29 @@ em PDF.
 
 ---
 
+### Inscrição pelo link e pagamento
+
+Na aba Inscrições o evento pode abrir um link público, para membros e visitantes ou só para
+membros. O link recebe inscrição com o evento em "Inscrições abertas" ou "Em andamento".
+
+1. **Membro é conferido na ficha.** CPF e data de nascimento são comparados com `membros`, sem
+   API externa. Vale para status ativo ou inativo, de qualquer congregação. Transferido,
+   desligado e falecido contam como visitante, e num evento só de membros são recusados.
+2. **Evento gratuito** confirma na hora. **Evento pago** reserva a vaga como pendente por
+   `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS` (2 dias, sem passar do fim do evento).
+3. **A pessoa paga na página do Mercado Pago**, por Pix, cartão ou boleto. O IBPaz não vê dado de
+   cartão, e o CPF não vai para o gateway.
+4. **O status sai sempre da API.** O webhook só avisa que a ordem mudou;
+   `ConciliarOrdemDoMercadoPago` consulta `GET /v1/orders/{id}` e decide. Pagamento confirmado
+   entra no financeiro como qualquer inscrição paga.
+5. **Dinheiro que não encaixa vai para revisão.** Pagamento de inscrição já cancelada, valor menor
+   que o devido, estorno parcial e chargeback ficam marcados com "Conferir no Mercado Pago". Uma
+   pessoa decide.
+6. **Cancelar inscrição paga pelo link estorna de verdade.** Se o Mercado Pago recusar, a
+   inscrição continua ativa e o financeiro não muda.
+7. **`ibpaz:expirar-inscricoes`** roda de hora em hora. Consulta a ordem antes de cancelar, então
+   um webhook perdido não derruba quem pagou. Com o Mercado Pago fora do ar, nada é cancelado.
+
 ## Usuários
 
 Quem entra no sistema. Cada usuário tem **um papel** e, opcionalmente, uma congregação.

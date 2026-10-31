@@ -151,9 +151,10 @@ turno do mesmo dia.
 | Tabela | O que guarda |
 |---|---|
 | `programacoes` | agenda anual: título, tipo, cor, período, local, `evento_id` opcional |
-| `eventos` | nome, período, local, vagas, status |
+| `eventos` | nome, período, local, vagas, status, `inscricao_publica`, `publico_inscricao`, `slug` |
 | `evento_equipes` / `evento_equipe_membros` | equipes do evento e quem está em cada uma |
-| `evento_inscricoes` | membro **ou** visitante, valor, status |
+| `evento_inscricoes` | membro **ou** visitante, valor, status; pelo link público guarda também token, e-mail, `documento_hash`, aceite LGPD e prazo de pagamento |
+| `evento_pagamentos` | cobrança no Mercado Pago: id da ordem, status, valor, URL de pagamento, `requer_revisao` |
 | `evento_cardapios` | cardápio por dia do evento |
 | `evento_compras` | compras do evento (item, quantidade, valor) |
 | `evento_cantina_itens` | itens vendidos na cantina |
@@ -163,3 +164,10 @@ turno do mesmo dia.
 `evento_movimentos.origem_type` + `origem_id` é o que liga o lançamento à inscrição, à compra ou
 ao item de cantina que o gerou. É por isso que cancelar uma inscrição encontra o lançamento
 certo sem procurar texto na descrição.
+
+`evento_inscricoes.documento_hash` é um HMAC de CPF + data de nascimento com a `APP_KEY`. Serve
+só para barrar inscrição repetida: o CPF de quem se inscreve pelo link não é gravado. Trocar a
+`APP_KEY` não quebra nada além disso, a pessoa conseguiria se inscrever de novo no mesmo evento.
+
+`evento_pagamentos.evento_inscricao_id` usa `restrictOnDelete`, porque registro de dinheiro não
+some junto com a inscrição.

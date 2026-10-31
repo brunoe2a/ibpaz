@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\InscricaoEventoPublicaController;
 use App\Http\Controllers\PreCadastroPublicoController;
+use App\Http\Controllers\WebhookMercadoPagoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -39,3 +41,32 @@ Route::prefix('pre-cadastro')->name('pre-cadastro.')->group(function (): void {
 
     Route::get('recibo', [PreCadastroPublicoController::class, 'recibo'])->name('recibo');
 });
+
+// Link compartilhado pela igreja, sem lugar no Google: o preview no WhatsApp
+// vem das metatags do servidor, e o `noindex` vale para todas as telas.
+Route::middleware('noindex')->name('inscricao-evento.')->group(function (): void {
+    Route::prefix('inscricoes/{evento:slug}')->group(function (): void {
+        Route::get('/', [InscricaoEventoPublicaController::class, 'evento'])->name('evento');
+
+        Route::post('identificar', [InscricaoEventoPublicaController::class, 'identificar'])
+            ->middleware(['sem-cabecalhos-limite', 'throttle:evento-identificacao'])
+            ->name('identificar');
+
+        Route::get('dados', [InscricaoEventoPublicaController::class, 'dados'])->name('dados');
+
+        Route::post('dados', [InscricaoEventoPublicaController::class, 'inscrever'])
+            ->middleware('throttle:evento-inscricao')
+            ->name('inscrever');
+    });
+
+    Route::get('inscricao/{token}', [InscricaoEventoPublicaController::class, 'acompanhar'])
+        ->where('token', '[A-Za-z0-9]{48}')
+        ->middleware('throttle:evento-acompanhamento')
+        ->name('acompanhar');
+});
+
+// Sem sessão e sem CSRF: quem chama é o Mercado Pago. Sem throttle também, para
+// um pico de vendas não virar 429 e atrasar a confirmação dos pagamentos.
+Route::post('webhooks/mercadopago', WebhookMercadoPagoController::class)
+    ->withoutMiddleware(['web'])
+    ->name('webhooks.mercadopago');

@@ -42,6 +42,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'versao' => config('app.versao'),
             'auth' => [
                 'user' => $user,
                 // Mapa `modulo.acao => bool` consumido pelo `usePermissoes()`. Ele

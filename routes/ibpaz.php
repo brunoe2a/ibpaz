@@ -434,6 +434,8 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
         // ---------------------------------------------------------- Abas
         Route::middleware('permission:eventos.editar')->group(function (): void {
+            Route::put('{evento}/inscricao-publica', [EventoController::class, 'atualizarInscricaoPublica'])
+                ->name('inscricao-publica.atualizar');
             Route::post('{evento}/inscricoes', [EventoController::class, 'guardarInscricao'])
                 ->name('inscricoes.store');
             Route::post('{evento}/inscricoes/{inscricao}/cancelar', [EventoController::class, 'cancelarInscricao'])

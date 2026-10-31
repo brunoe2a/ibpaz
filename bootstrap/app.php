@@ -5,6 +5,7 @@ use App\Http\Middleware\EsconderCabecalhosDeLimite;
 use App\Http\Middleware\GarantirUsuarioAtivo;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NoIndex;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -39,12 +40,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->validateCsrfTokens(except: ['webhooks/mercadopago']);
 
         $middleware->alias([
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
             'usuario.ativo' => GarantirUsuarioAtivo::class,
             'sem-cabecalhos-limite' => EsconderCabecalhosDeLimite::class,
+            'noindex' => NoIndex::class,
         ]);
 
         // O Kernel tem uma lista de prioridade fixa (nao a lista vazia que

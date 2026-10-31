@@ -7,6 +7,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
@@ -22,14 +24,26 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property string|null $forma_pagamento
  * @property StatusInscricao $status
  * @property string|null $observacoes
+ * @property string|null $token
+ * @property string|null $email
+ * @property string|null $documento_hash
+ * @property CarbonInterface|null $consentimento_em
+ * @property string|null $consentimento_ip
+ * @property CarbonInterface|null $pagamento_expira_em
+ * @property-read EventoPagamento|null $pagamento
  */
 #[Fillable([
     'evento_id', 'membro_id', 'nome_visitante', 'telefone_visitante',
     'data_inscricao', 'valor_pago', 'forma_pagamento', 'status', 'observacoes',
+    'token', 'email', 'documento_hash', 'consentimento_em', 'consentimento_ip',
+    'pagamento_expira_em',
 ])]
 class EventoInscricao extends Model
 {
     protected $table = 'evento_inscricoes';
+
+    /** @var list<string> */
+    protected $hidden = ['token', 'documento_hash', 'consentimento_ip'];
 
     /**
      * @return array<string, string>
@@ -40,6 +54,8 @@ class EventoInscricao extends Model
             'data_inscricao' => 'date',
             'valor_pago' => 'decimal:2',
             'status' => StatusInscricao::class,
+            'consentimento_em' => 'datetime',
+            'pagamento_expira_em' => 'datetime',
         ];
     }
 
@@ -53,6 +69,18 @@ class EventoInscricao extends Model
     public function membro(): BelongsTo
     {
         return $this->belongsTo(Membro::class);
+    }
+
+    /** @return HasMany<EventoPagamento, $this> */
+    public function pagamentos(): HasMany
+    {
+        return $this->hasMany(EventoPagamento::class);
+    }
+
+    /** @return HasOne<EventoPagamento, $this> */
+    public function pagamento(): HasOne
+    {
+        return $this->hasOne(EventoPagamento::class)->latestOfMany();
     }
 
     /**
