@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Congregacao;
 use App\Models\User;
 use App\Services\PainelDaIgreja;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
 
@@ -20,9 +21,14 @@ class DashboardController extends Controller
         private readonly PainelDaIgreja $painel,
     ) {}
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|RedirectResponse
     {
         $usuario = $request->user();
+
+        if ($usuario->ehSomenteMembro()) {
+            return redirect()->route('portal.index');
+        }
+
         $congregacaoId = $this->congregacaoDoFiltro($request, $usuario);
 
         $blocos = [

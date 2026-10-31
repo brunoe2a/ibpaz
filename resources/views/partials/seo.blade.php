@@ -6,8 +6,8 @@
 <meta property="og:description" content="{{ $seo['descricao'] }}">
 <meta property="og:url" content="{{ $seo['url'] }}">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:image" content="{{ asset('marca/logo-colorida.png') }}">
-<meta property="og:image:alt" content="Logo da Igreja Batista da Paz">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{{ $seo['imagem'] ?? asset('marca/logo-colorida.png') }}">
+<meta property="og:image:alt" content="{{ isset($seo['imagem']) ? $seo['titulo'] : 'Logo da Igreja Batista da Paz' }}">
+<meta name="twitter:card" content="{{ isset($seo['imagem']) ? 'summary_large_image' : 'summary' }}">
 <meta name="twitter:title" content="{{ $seo['titulo'] }}">
 <meta name="twitter:description" content="{{ $seo['descricao'] }}">

@@ -57,7 +57,7 @@ defineOptions({
             </div>
 
             <Button
-                class="w-full"
+                class="h-10 w-full rounded-[10px] font-semibold"
                 :disabled="processing"
                 data-test="confirm-password-button"
             >

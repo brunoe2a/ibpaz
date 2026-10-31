@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     Building2,
     CalendarDays,
     FileBarChart,
     HeartHandshake,
+    Images,
     LayoutGrid,
     NotebookPen,
+    UserRound,
     UsersRound,
     Wrench,
 } from 'lucide-vue-next';
+import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -24,6 +27,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import * as albuns from '@/routes/albuns';
 import * as batismo from '@/routes/batismo';
 import * as calendario from '@/routes/calendario';
 import * as congregacoes from '@/routes/congregacoes';
@@ -33,7 +37,9 @@ import * as eventos from '@/routes/eventos';
 import * as portaria from '@/routes/portaria';
 import * as manutencao from '@/routes/manutencao';
 import * as membros from '@/routes/membros';
+import * as portal from '@/routes/portal';
 import * as preCadastros from '@/routes/pre-cadastros';
+import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
@@ -43,7 +49,7 @@ import type { NavItem } from '@/types';
  * Menu do IBPaz. Os `href: '#'` sao modulos ainda nao entregues (Etapas 03-10);
  * cada etapa troca o `#` pela rota gerada pelo Wayfinder.
  */
-const mainNavItems: NavItem[] = [
+const itensDeGestao: NavItem[] = [
     {
         title: 'Dashboard',
         href: dashboard(),
@@ -103,6 +109,22 @@ const mainNavItems: NavItem[] = [
         ],
     },
     {
+        title: 'Galeria',
+        icon: Images,
+        items: [
+            {
+                title: 'Álbuns',
+                href: albuns.index(),
+                permission: 'galeria.visualizar',
+            },
+            {
+                title: 'Reconhecimento facial',
+                href: reconhecimentoFacial.index(),
+                permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
         title: 'Serviços',
         icon: Wrench,
         items: [
@@ -119,6 +141,22 @@ const mainNavItems: NavItem[] = [
         ],
     },
 ];
+
+const page = usePage();
+
+/** Quem entra só pelo portal não tem dashboard: ele redireciona para cá. */
+const mainNavItems = computed<NavItem[]>(() => {
+    const itens = page.props.auth?.tem_portal
+        ? [
+              { title: 'Meu portal', href: portal.index(), icon: UserRound },
+              ...itensDeGestao,
+          ]
+        : itensDeGestao;
+
+    return page.props.auth?.papel === 'membro'
+        ? itens.filter((item) => item.title !== 'Dashboard')
+        : itens;
+});
 
 const footerNavItems: NavItem[] = [
     {
@@ -157,7 +195,14 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" label="Gestão da igreja" />
+            <NavMain
+                :items="mainNavItems"
+                :label="
+                    page.props.auth?.papel === 'membro'
+                        ? 'Minha igreja'
+                        : 'Gestão da igreja'
+                "
+            />
         </SidebarContent>
 
         <SidebarFooter>

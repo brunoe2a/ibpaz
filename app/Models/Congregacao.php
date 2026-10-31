@@ -103,7 +103,8 @@ class Congregacao extends Model
     {
         return $this->usuarios()->exists()
             || $this->membros()->exists()
-            || $this->departamentos()->exists();
+            || $this->departamentos()->exists()
+            || Album::query()->where('congregacao_id', $this->id)->exists();
     }
 
     /** A sede da igreja (usada como padrao nos formularios). */

@@ -12,6 +12,7 @@ use App\Exceptions\FalhaNoGateway;
 use App\Exports\InscritosEventoExport;
 use App\Http\Requests\EventoRequest;
 use App\Mail\InscricaoNoEvento;
+use App\Models\Album;
 use App\Models\Congregacao;
 use App\Models\Departamento;
 use App\Models\Evento;
@@ -157,7 +158,25 @@ class EventoController extends Controller
             ],
             'pode_lancar' => $this->podeLancar($request, $evento),
             'pode_reenviar' => $request->user()->can('eventos.editar'),
+            'album' => $this->albumParaTela($evento),
         ]);
+    }
+
+    /** Um álbum por evento: abrir de novo leva ao que já existe. */
+    public function abrirAlbum(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->garantirAcesso($request, $evento);
+
+        $album = Album::query()->firstOrCreate(
+            ['evento_id' => $evento->id],
+            [
+                'congregacao_id' => $evento->congregacao_id,
+                'titulo' => $evento->nome,
+                'data' => $evento->data_inicio,
+            ],
+        );
+
+        return redirect()->route('albuns.show', $album);
     }
 
     public function store(EventoRequest $request): RedirectResponse
@@ -1120,6 +1139,21 @@ class EventoController extends Controller
      * Evento concluído ou cancelado é somente leitura — exceto para o
      * administrador, que precisa poder corrigir um lançamento errado depois.
      */
+    /**
+     * @return array{id: int, titulo: string, publico: bool, total_fotos: int}|null
+     */
+    private function albumParaTela(Evento $evento): ?array
+    {
+        $album = Album::query()->where('evento_id', $evento->id)->withCount('fotos')->first();
+
+        return $album === null ? null : [
+            'id' => $album->id,
+            'titulo' => $album->titulo,
+            'publico' => $album->publico,
+            'total_fotos' => (int) $album->fotos_count,
+        ];
+    }
+
     private function podeLancar(Request $request, Evento $evento): bool
     {
         $usuario = $request->user();

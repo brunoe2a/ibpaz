@@ -6,6 +6,7 @@ use App\Http\Requests\StoreUsuarioRequest;
 use App\Http\Requests\UpdateUsuarioRequest;
 use App\Models\Congregacao;
 use App\Models\User;
+use App\Services\ArquivoDoSistema;
 use App\Support\Permissoes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,10 @@ use Inertia\Response;
 
 class UsuarioController extends Controller
 {
+    public function __construct(
+        private readonly ArquivoDoSistema $arquivos,
+    ) {}
+
     public function index(Request $request): Response
     {
         $filtros = [
@@ -46,7 +51,7 @@ class UsuarioController extends Controller
                 'name' => $usuario->name,
                 'email' => $usuario->email,
                 'ativo' => $usuario->ativo,
-                'foto_url' => $usuario->foto === null ? null : Storage::url($usuario->foto),
+                'foto_url' => $this->arquivos->url($usuario->foto),
                 'papel' => $usuario->papel(),
                 'papel_rotulo' => Permissoes::ROTULOS_PAPEIS[$usuario->papel()] ?? '—',
                 'congregacao_id' => $usuario->congregacao_id,

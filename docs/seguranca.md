@@ -406,12 +406,35 @@ Isso é processo, não código — mas sem isso a conformidade fica incompleta.
 
 ---
 
+### Pendências da igreja sobre biometria
+
+Antes de ligar o reconhecimento em produção: termo de consentimento específico, inclusive o do responsável pelo menor, relatório de impacto (RIPD, art. 38) e aviso no local de que as fotos podem ir para a galeria.
+
 ### Inscrição em evento
 
 Base legal: consentimento, com data e IP gravados. O Mercado Pago passa a ser operador do dado de
 quem paga: nome, e-mail e CPF seguem para ele, e o CPF não fica gravado no IBPaz. `ibpaz:anonimizar-membro` apaga e-mail, IP, hash e token das inscrições do membro; a contagem
 fica. Inscrição de visitante ainda não tem rotina de anonimização, e o dado que ficou no Mercado
 Pago precisa ser tratado no painel deles.
+
+### Reconhecimento facial
+
+O descritor facial é dado biométrico, portanto sensível (art. 5º, II), e a igreja trata fotos de crianças. O desenho parte disso:
+
+- Base legal: consentimento específico (art. 11, I), gravado com data e autor em `consentimento_facial_em` e `consentimento_facial_por`. Sem ele não há descritor nem comparação, mesmo que sobre uma linha antiga em `membro_rostos`.
+- Menor (art. 14): quem autoriza é o responsável, pela secretaria. O portal não deixa o menor autorizar, e ficha sem data de nascimento conta como menor. Retirar a autorização qualquer um pode.
+- Minimização: o descritor de quem não foi reconhecido vive só na requisição. Do reconhecido ficam a pessoa e a posição na foto.
+- Revisão humana (art. 20): a máquina só sugere. O portal mostra o confirmado, e o titular tem "Não sou eu".
+- Revogação e exclusão: revogar apaga o descritor e as marcações de origem facial. `ibpaz:anonimizar-membro` apaga também as manuais e desativa a conta.
+- Isolamento: compara só com a congregação do álbum, e o descritor é cifrado com a `APP_KEY`. Trocar a chave torna os descritores ilegíveis, e aí é preciso preparar os rostos de novo.
+
+Precisão: testado com recorte da mesma foto (distância de 0,11 a 0,17). Não houve teste com fotos diferentes da mesma pessoa, nem medição de taxa de erro. A revisão humana cobre esse risco.
+
+### Galeria pública
+
+Foto de álbum publicado fica aberta a quem tiver o link, sem dizer quem está nela. A rota responde 404 para álbum privado, leva `noindex` e não entra em sitemap. Publicar foto de culto e de criança depende de autorização de imagem da igreja, e o sistema não confere isso.
+
+Da mesma leva: `ArquivoDoSistema::url()` passou a gerar URL assinada de 2 horas. O `Storage::url()` anterior devolvia 403 no disco `local` e contrariava a regra de S3 privado.
 
 ## Como repetir a auditoria
 

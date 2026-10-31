@@ -20,6 +20,8 @@ import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
@@ -470,53 +472,43 @@ const opcoesDeTurma = computed(() => opcoesPorNome(props.turmas));
                                     {{ candidato.status_rotulo }}
                                 </StatusTag>
                             </td>
-                            <td>
-                                <div
-                                    class="flex items-center justify-end gap-1"
-                                >
-                                    <button
+                            <td class="text-right">
+                                <MenuDeAcoes>
+                                    <ItemDeAcao
                                         v-if="
                                             pode('batismo.editar') &&
                                             candidato.status !== 'batizado'
                                         "
-                                        type="button"
-                                        title="Registrar batismo"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-info-soft hover:text-info"
-                                        @click="abrirBatismo(candidato)"
-                                    >
-                                        <Droplets class="size-4" />
-                                    </button>
-                                    <a
+                                        :icone="Droplets"
+                                        rotulo="Registrar batismo"
+                                        @selecionar="abrirBatismo(candidato)"
+                                    />
+                                    <ItemDeAcao
+                                        :icone="FileText"
+                                        rotulo="Imprimir ficha"
                                         :href="
                                             batismoRoutes.ficha.url(
                                                 candidato.id,
                                             )
                                         "
-                                        title="Imprimir ficha"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                    >
-                                        <FileText class="size-4" />
-                                    </a>
-                                    <Link
+                                        externo
+                                    />
+                                    <ItemDeAcao
                                         v-if="pode('batismo.editar')"
+                                        :icone="Pencil"
+                                        rotulo="Editar ficha"
                                         :href="
                                             batismoRoutes.edit.url(candidato.id)
                                         "
-                                        title="Editar ficha"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                    >
-                                        <Pencil class="size-4" />
-                                    </Link>
-                                    <button
+                                    />
+                                    <ItemDeAcao
                                         v-if="pode('batismo.deletar')"
-                                        type="button"
-                                        title="Excluir"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                        @click="excluir(candidato)"
-                                    >
-                                        <Trash2 class="size-4" />
-                                    </button>
-                                </div>
+                                        :icone="Trash2"
+                                        rotulo="Excluir candidato"
+                                        destrutivo
+                                        @selecionar="excluir(candidato)"
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 

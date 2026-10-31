@@ -14,6 +14,8 @@ import {
 import { computed, ref } from 'vue';
 import DatePicker from '@/components/DatePicker.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
@@ -354,32 +356,31 @@ const opcoesDeEstado = computed(() =>
                                     }}
                                 </StatusTag>
                             </td>
-                            <td>
-                                <div
-                                    class="flex items-center justify-end gap-1"
+                            <td class="text-right">
+                                <MenuDeAcoes
+                                    v-if="
+                                        pode('congregacoes.editar') ||
+                                        (pode('congregacoes.deletar') &&
+                                            congregacao.tipo !== 'sede')
+                                    "
                                 >
-                                    <button
+                                    <ItemDeAcao
                                         v-if="pode('congregacoes.editar')"
-                                        type="button"
-                                        title="Editar"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                        @click="abrirEdicao(congregacao)"
-                                    >
-                                        <Pencil class="size-4" />
-                                    </button>
-                                    <button
+                                        :icone="Pencil"
+                                        rotulo="Editar congregação"
+                                        @selecionar="abrirEdicao(congregacao)"
+                                    />
+                                    <ItemDeAcao
                                         v-if="
                                             pode('congregacoes.deletar') &&
                                             congregacao.tipo !== 'sede'
                                         "
-                                        type="button"
-                                        title="Excluir ou inativar"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                        @click="excluir(congregacao)"
-                                    >
-                                        <Trash2 class="size-4" />
-                                    </button>
-                                </div>
+                                        :icone="Trash2"
+                                        rotulo="Excluir ou inativar"
+                                        destrutivo
+                                        @selecionar="excluir(congregacao)"
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 

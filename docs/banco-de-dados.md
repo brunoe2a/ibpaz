@@ -171,3 +171,16 @@ só para barrar inscrição repetida: o CPF de quem se inscreve pelo link não �
 
 `evento_pagamentos.evento_inscricao_id` usa `restrictOnDelete`, porque registro de dinheiro não
 some junto com a inscrição.
+
+## Galeria e portal do membro
+
+Migration `2026_10_31_000400_create_galeria_tables`.
+
+| Tabela | Campos | Observação |
+|---|---|---|
+| `albuns` | `congregacao_id`, `evento_id` (único, null on delete), `titulo`, `slug` (único), `descricao`, `data`, `publico`, `capa_foto_id` | Nasce com `publico = false`. Apagar o evento não apaga o álbum |
+| `album_fotos` | `album_id` (cascade), `caminho`, `caminho_miniatura`, `largura`, `altura`, `bytes`, `analisada_em`, `enviada_por` | Arquivos em `ibpaz/galeria/{album}/` |
+| `album_foto_membros` | `album_foto_id`, `membro_id`, `origem` (`facial`, `manual`), `status` (`sugerido`, `confirmado`, `recusado`), `distancia`, `caixa`, `revisado_por`, `revisado_em` | Único por foto e membro. `recusado` fica gravado para a pessoa não voltar como sugestão |
+| `membro_rostos` | `membro_id` (único), `descritor` | Dado biométrico, cifrado pelo cast `encrypted:array` |
+
+`membros` ganhou `consentimento_facial_em` e `consentimento_facial_por`. `users` ganhou `membro_id` (único, null on delete), que é o que abre o portal.

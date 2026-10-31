@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { Palette, ShieldCheck, UserRound } from 'lucide-vue-next';
+import PageHero from '@/components/PageHero.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -14,14 +13,17 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'Perfil',
         href: editProfile(),
+        icon: UserRound,
     },
     {
         title: 'Segurança',
         href: editSecurity(),
+        icon: ShieldCheck,
     },
     {
         title: 'Aparência',
         href: editAppearance(),
+        icon: Palette,
     },
 ];
 
@@ -29,46 +31,41 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
 
 <template>
-    <div class="px-4 py-6">
-        <Heading
-            title="Configurações"
-            description="Gerencie seu perfil e as configurações da sua conta"
+    <div class="flex flex-col gap-6 p-4 sm:p-6">
+        <PageHero
+            eyebrow="Minha conta"
+            title="Configurações da "
+            title-accent="sua conta"
+            description="Seus dados, a segurança do acesso e o tema do sistema."
         />
 
-        <div class="flex flex-col lg:flex-row lg:space-x-12">
-            <aside class="w-full max-w-xl lg:w-48">
-                <nav
-                    class="flex flex-col space-y-1 space-x-0"
-                    aria-label="Configurações"
+        <div class="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+            <!--
+                No celular o menu vira uma faixa rolável na horizontal; a
+                partir de `lg` fica em coluna ao lado do conteúdo.
+            -->
+            <nav
+                class="adm-card flex gap-1 overflow-x-auto p-2 lg:flex-col lg:overflow-visible"
+                aria-label="Configurações"
+            >
+                <Link
+                    v-for="item in sidebarNavItems"
+                    :key="toUrl(item.href ?? '#')"
+                    :href="item.href ?? '#'"
+                    :class="[
+                        'flex shrink-0 items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+                        isCurrentOrParentUrl(item.href ?? '#')
+                            ? 'bg-accent text-accent-foreground'
+                            : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                    ]"
                 >
-                    <Button
-                        v-for="item in sidebarNavItems"
-                        :key="toUrl(item.href ?? '#')"
-                        variant="ghost"
-                        :class="[
-                            'w-full justify-start',
-                            {
-                                'bg-muted': isCurrentOrParentUrl(
-                                    item.href ?? '#',
-                                ),
-                            },
-                        ]"
-                        as-child
-                    >
-                        <Link :href="item.href ?? '#'">
-                            <component :is="item.icon" class="h-4 w-4" />
-                            {{ item.title }}
-                        </Link>
-                    </Button>
-                </nav>
-            </aside>
+                    <component :is="item.icon" class="size-4 shrink-0" />
+                    {{ item.title }}
+                </Link>
+            </nav>
 
-            <Separator class="my-6 lg:hidden" />
-
-            <div class="flex-1 md:max-w-2xl">
-                <section class="max-w-xl space-y-12">
-                    <slot />
-                </section>
+            <div class="flex max-w-2xl min-w-0 flex-col gap-6">
+                <slot />
             </div>
         </div>
     </div>

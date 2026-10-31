@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import AvisoDeStatus from '@/components/AvisoDeStatus.vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
@@ -23,14 +25,16 @@ defineProps<{
     status?: string;
     canResetPassword: boolean;
 }>();
+
+// O CheckboxField é booleano e não manda `name` sozinho: o valor segue num
+// campo oculto, que o Fortify lê com `boolean('remember')`.
+const lembrar = ref(false);
 </script>
 
 <template>
     <Head title="Entrar" />
 
-    <div v-if="status" class="mb-4 text-sm font-medium text-success">
-        {{ status }}
-    </div>
+    <AvisoDeStatus :message="status" class="mb-5" />
 
     <!-- @chisel-passkeys -->
     <PasskeyVerify />
@@ -79,17 +83,12 @@ defineProps<{
             <InputError :message="errors.password" />
         </div>
 
-        <label
-            for="remember"
-            class="flex items-center gap-2.5 text-sm text-foreground"
-        >
-            <Checkbox id="remember" name="remember" />
-            <span>Lembrar de mim</span>
-        </label>
+        <input type="hidden" name="remember" :value="lembrar ? 'on' : ''" />
+        <CheckboxField v-model="lembrar" label="Lembrar de mim" />
 
         <Button
             type="submit"
-            class="mt-1 w-full"
+            class="mt-1 h-10 w-full rounded-[10px] font-semibold"
             :disabled="processing"
             data-test="login-button"
         >

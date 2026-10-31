@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, ChevronDown, Plus, Search } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { usePainelFlutuante } from '@/composables/usePainelFlutuante';
 
 interface Option {
     value: string;
@@ -43,11 +44,13 @@ const search = ref('');
 const rootRef = ref<HTMLElement | null>(null);
 const panelRef = ref<HTMLElement | null>(null);
 const searchRef = ref<HTMLInputElement | null>(null);
-const panelStyle = ref<Record<string, string>>({});
 
-const GAP = 6;
-const ALTURA_ESTIMADA = 280;
-const ALTURA_MINIMA = 180;
+const { estilo: panelStyle, atualizar: atualizarPosicao } = usePainelFlutuante(
+    open,
+    rootRef,
+    panelRef,
+    { alturaEstimada: 280, alturaMinima: 180 },
+);
 
 // Acima disto a lista deixa de ser varrível de olho e passa a pedir busca.
 const LIMITE_BUSCA = 6;
@@ -69,29 +72,6 @@ const filteredOptions = computed(() => {
 
     return props.options.filter((o) => o.label.toLowerCase().includes(q));
 });
-
-// O painel é teleportado para o body: containers com overflow-hidden (ex.: Modal)
-// recortariam um dropdown absoluto. Aqui posicionamos manualmente sobre o trigger.
-const atualizarPosicao = () => {
-    if (!rootRef.value) {
-        return;
-    }
-
-    const r = rootRef.value.getBoundingClientRect();
-    const altura = panelRef.value?.offsetHeight || ALTURA_ESTIMADA;
-    const espacoAbaixo = window.innerHeight - r.bottom - GAP;
-    const espacoAcima = r.top - GAP;
-    const abrirParaCima = espacoAbaixo < altura && espacoAcima > espacoAbaixo;
-
-    panelStyle.value = {
-        left: `${r.left}px`,
-        width: `${r.width}px`,
-        maxHeight: `${Math.max(ALTURA_MINIMA, abrirParaCima ? espacoAcima : espacoAbaixo)}px`,
-        ...(abrirParaCima
-            ? { bottom: `${window.innerHeight - r.top + GAP}px` }
-            : { top: `${r.bottom + GAP}px` }),
-    };
-};
 
 const toggle = () => {
     if (props.disabled) {
@@ -138,22 +118,12 @@ const handleClickOutside = (e: MouseEvent) => {
     close();
 };
 
-const handleReposicionar = () => {
-    if (open.value) {
-        atualizarPosicao();
-    }
-};
-
 onMounted(() => {
     document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('scroll', handleReposicionar, true);
-    window.addEventListener('resize', handleReposicionar);
 });
 
 onUnmounted(() => {
     document.removeEventListener('mousedown', handleClickOutside);
-    window.removeEventListener('scroll', handleReposicionar, true);
-    window.removeEventListener('resize', handleReposicionar);
 });
 </script>
 

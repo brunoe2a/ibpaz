@@ -8,6 +8,7 @@ use App\Enums\EstadoCivil;
 use App\Enums\FormaEntrada;
 use App\Enums\Sexo;
 use App\Enums\StatusMembro;
+use App\Exceptions\AcessoAoPortalIndisponivel;
 use App\Exports\MembrosExport;
 use App\Http\Requests\AlterarStatusMembroRequest;
 use App\Http\Requests\MembroRequest;
@@ -15,8 +16,10 @@ use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\TransferenciaSaida;
+use App\Services\AcessoAoPortal;
 use App\Services\ArquivoDoSistema;
 use App\Services\GerenciarStatusDoMembro;
+use App\Services\ReconhecimentoFacial;
 use App\Services\VinculoDeConjuge;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +40,8 @@ class MembroController extends Controller
         private readonly ArquivoDoSistema $arquivos,
         private readonly GerenciarStatusDoMembro $status,
         private readonly VinculoDeConjuge $conjuges,
+        private readonly AcessoAoPortal $portal,
+        private readonly ReconhecimentoFacial $reconhecimento,
     ) {}
 
     public function index(Request $request): Response
@@ -99,6 +104,8 @@ class MembroController extends Controller
             'participacoesEmDepartamentos.departamento:id,nome',
             'candidaturasAoBatismo.turma:id,nome',
             'transferenciasDeSaida',
+            'usuario:id,membro_id',
+            'rosto:id,membro_id',
         ]);
 
         // Ficha completa e dado sensivel: quem abriu fica registrado.
@@ -109,6 +116,16 @@ class MembroController extends Controller
 
         return inertia('Membros/Show', [
             'membro' => $this->fichaCompleta($membro),
+            'portal' => [
+                'liberado' => $membro->usuario !== null,
+                'tem_email' => filled($membro->email),
+            ],
+            'reconhecimento' => [
+                'autorizado' => $membro->consentimento_facial_em !== null,
+                'autorizado_em' => $membro->consentimento_facial_em?->format('Y-m-d'),
+                'adulto' => $membro->ehAdulto(),
+                'preparado' => $membro->rosto !== null,
+            ],
             'historico' => $membro->historicoStatus->map(fn ($linha): array => [
                 'id' => $linha->id,
                 'status_anterior' => $linha->status_anterior?->rotulo(),
@@ -217,6 +234,10 @@ class MembroController extends Controller
                 );
             }
 
+            if ($membro->isDirty('foto')) {
+                $this->reconhecimento->descartarRosto($membro);
+            }
+
             $membro->save();
             $this->sincronizarFilhos($membro, $filhos);
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
@@ -225,6 +246,29 @@ class MembroController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Ficha atualizada com sucesso.']);
 
         return redirect()->route('membros.show', $membro);
+    }
+
+    public function liberarPortal(Request $request, Membro $membro): RedirectResponse
+    {
+        $this->garantirAcesso($request, $membro);
+
+        try {
+            $senha = $this->portal->liberar($membro, $request->user());
+        } catch (AcessoAoPortalIndisponivel $erro) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $erro->getMessage()]);
+
+            return back();
+        }
+
+        if ($senha === null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Portal liberado na conta que esta pessoa já usa.']);
+
+            return back();
+        }
+
+        Inertia::flash('senha_temporaria', ['usuario' => $membro->nome, 'senha' => $senha]);
+
+        return back();
     }
 
     public function alterarStatus(AlterarStatusMembroRequest $request, Membro $membro): RedirectResponse

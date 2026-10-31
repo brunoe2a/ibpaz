@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
-import { ShieldCheck } from 'lucide-vue-next';
+import { Form, router } from '@inertiajs/vue3';
+import { ShieldCheck, ShieldOff, Smartphone } from 'lucide-vue-next';
 import { onUnmounted, ref } from 'vue';
-import Heading from '@/components/Heading.vue';
+import SecaoConfig from '@/components/SecaoConfig.vue';
 import TwoFactorRecoveryCodes from '@/components/TwoFactorRecoveryCodes.vue';
 import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.vue';
 import { Button } from '@/components/ui/button';
+import { useSwal } from '@/composables/useSwal';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { disable, enable } from '@/routes/two-factor';
 
@@ -22,64 +23,87 @@ withDefaults(defineProps<Props>(), {
 });
 
 const { hasSetupData, clearTwoFactorAuthData } = useTwoFactorAuth();
+const { confirmAction, toastError, toastSuccess } = useSwal();
 const showSetupModal = ref<boolean>(false);
+const desativando = ref<boolean>(false);
+
+const desativar = async () => {
+    const confirmado = await confirmAction(
+        'Desativar a verificação em duas etapas?',
+        'Sua conta volta a ser protegida só pela senha.',
+        'Sim, desativar',
+    );
+
+    if (!confirmado) {
+        return;
+    }
+
+    router.delete(disable.url(), {
+        preserveScroll: true,
+        onStart: () => (desativando.value = true),
+        onFinish: () => (desativando.value = false),
+        onSuccess: () => toastSuccess('Verificação em duas etapas desativada.'),
+        onError: () => toastError('Não foi possível desativar. Tente de novo.'),
+    });
+};
 
 onUnmounted(() => clearTwoFactorAuthData());
 </script>
 
 <template>
-    <div v-if="canManageTwoFactor" class="space-y-6">
-        <Heading
-            variant="small"
-            title="Two-factor authentication"
-            description="Manage your two-factor authentication settings"
-        />
-
-        <div
-            v-if="!twoFactorEnabled"
-            class="flex flex-col items-start justify-start space-y-4"
-        >
+    <SecaoConfig
+        v-if="canManageTwoFactor"
+        title="Verificação em duas etapas"
+        description="Além da senha, o login pede um código de 6 dígitos gerado no seu celular."
+        :icon="Smartphone"
+    >
+        <div v-if="!twoFactorEnabled" class="flex flex-col items-start gap-4">
             <p class="text-sm text-muted-foreground">
-                When you enable two-factor authentication, you will be prompted
-                for a secure pin during login. This pin can be retrieved from a
-                TOTP-supported application on your phone.
+                Ao ativar, você instala um aplicativo autenticador (como o
+                Google Authenticator ou o Microsoft Authenticator), lê um QR
+                Code e passa a informar o código que ele mostra a cada login.
             </p>
 
-            <div>
-                <Button v-if="hasSetupData" @click="showSetupModal = true">
-                    <ShieldCheck />Continue setup
-                </Button>
-                <Form
-                    v-else
-                    v-bind="enable.form()"
-                    @success="showSetupModal = true"
-                    #default="{ processing }"
+            <Button
+                v-if="hasSetupData"
+                class="h-10 rounded-[10px] px-5 font-semibold"
+                @click="showSetupModal = true"
+            >
+                <ShieldCheck />
+                Continuar a configuração
+            </Button>
+            <Form
+                v-else
+                v-bind="enable.form()"
+                @success="showSetupModal = true"
+                #default="{ processing }"
+            >
+                <Button
+                    type="submit"
+                    class="h-10 rounded-[10px] px-5 font-semibold"
+                    :disabled="processing"
                 >
-                    <Button type="submit" :disabled="processing">
-                        Enable 2FA
-                    </Button>
-                </Form>
-            </div>
+                    <ShieldCheck />
+                    Ativar verificação em duas etapas
+                </Button>
+            </Form>
         </div>
 
-        <div v-else class="flex flex-col items-start justify-start space-y-4">
+        <div v-else class="flex flex-col items-start gap-4">
             <p class="text-sm text-muted-foreground">
-                You will be prompted for a secure, random pin during login,
-                which you can retrieve from the TOTP-supported application on
-                your phone.
+                Ela está ativa. A cada login, o sistema pede o código do seu
+                aplicativo autenticador.
             </p>
 
-            <div class="relative inline">
-                <Form v-bind="disable.form()" #default="{ processing }">
-                    <Button
-                        variant="destructive"
-                        type="submit"
-                        :disabled="processing"
-                    >
-                        Disable 2FA
-                    </Button>
-                </Form>
-            </div>
+            <Button
+                variant="destructive"
+                class="h-10 rounded-[10px] px-5 font-semibold"
+                :disabled="desativando"
+                @click="desativar"
+            >
+                <ShieldOff />
+                Desativar verificação em duas etapas
+            </Button>
 
             <TwoFactorRecoveryCodes />
         </div>
@@ -89,5 +113,5 @@ onUnmounted(() => clearTwoFactorAuthData());
             :requiresConfirmation="requiresConfirmation"
             :twoFactorEnabled="twoFactorEnabled"
         />
-    </div>
+    </SecaoConfig>
 </template>

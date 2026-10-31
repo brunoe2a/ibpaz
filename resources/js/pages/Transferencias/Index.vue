@@ -8,6 +8,8 @@ import {
     Search,
     UserPlus,
 } from 'lucide-vue-next';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -250,7 +252,7 @@ function local(item: { cidade: string | null; estado: string | null }): string {
                                 <th>Membro</th>
                                 <th>Igreja de destino</th>
                                 <th>Data</th>
-                                <th class="text-right">Carta</th>
+                                <th class="text-right">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -279,17 +281,18 @@ function local(item: { cidade: string | null; estado: string | null }): string {
                                     {{ formatarData(saida.data) }}
                                 </td>
                                 <td class="text-right">
-                                    <a
-                                        :href="
-                                            transferenciasRoutes.carta.url(
-                                                saida.id,
-                                            )
-                                        "
-                                        title="Baixar carta de transferência"
-                                        class="ml-auto grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                    >
-                                        <FileText class="size-4" />
-                                    </a>
+                                    <MenuDeAcoes>
+                                        <ItemDeAcao
+                                            :icone="FileText"
+                                            rotulo="Baixar carta em PDF"
+                                            :href="
+                                                transferenciasRoutes.carta.url(
+                                                    saida.id,
+                                                )
+                                            "
+                                            externo
+                                        />
+                                    </MenuDeAcoes>
                                 </td>
                             </tr>
 

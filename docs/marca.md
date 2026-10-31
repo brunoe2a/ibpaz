@@ -35,3 +35,10 @@ navegador ele fica menor que 100 px: é o limite do espaço, e por isso ali não
 
 A fonte oficial é a **Mundial**, que é comercial. O sistema segue com Inter e Inter Tight do design
 system até a igreja fornecer a licença de uso em web. Nos PDFs segue DejaVu Sans.
+
+## Onde cada arquivo entra no sistema
+
+- Tela de login (computador): símbolo branco em `h-32` sobre o painel azul.
+- Tela de login (celular): `logo-colorida.png` com 144 px de largura, sobre chip branco.
+- E-mails do Laravel (redefinição de senha, verificação): `logo-colorida.png` com 140 px, por URL
+  absoluta de `APP_URL`. Botão em Azul Celestial `#1d79a6`.

@@ -315,6 +315,28 @@ credencial é encontrado em **Buscar por nome**.
 Para um voluntário cuidar da porta, crie um usuário com o papel **Portaria**. Ele só enxerga essa tela.
 A câmera exige o sistema em HTTPS.
 
+### Galeria de fotos
+
+Em **Galeria > Álbuns**, clique em **Novo álbum**. O álbum nasce privado. Para colocar no site, edite o álbum, marque **Publicar no link público** e use **Copiar link**. O link com todos os álbuns publicados fica no botão **Copiar link público**, na lista.
+
+Para enviar fotos, abra o álbum e arraste ou escolha os arquivos. Pode ser um lote grande: o sistema reduz cada foto no seu computador antes de enviar. Fotos de iPhone em HEIC só abrem no Safari. Nos outros navegadores, converta para JPG antes.
+
+Para o álbum de um evento, abra o evento, vá na aba **Fotos** e clique em **Criar álbum do evento**.
+
+### Reconhecimento de pessoas nas fotos
+
+Só entra quem autorizou. Na ficha do membro, clique em **Registrar autorização**. Para menor de idade, quem autoriza é o responsável. Depois, em **Galeria > Reconhecimento facial**, clique em **Preparar rostos**. A foto da ficha precisa mostrar só aquela pessoa.
+
+Nas próximas fotos enviadas, o sistema sugere quem está nelas. Abra a foto para ver a marcação no rosto e confirme ou recuse cada nome, ou use **Confirmar todas** depois de conferir. Quem não autorizou pode ser marcado à mão, em **Marcar membro**. Só as marcações confirmadas aparecem no portal.
+
+Fotos enviadas antes de preparar os rostos ficam sem análise. Use **Procurar rostos** no álbum.
+
+### Portal do membro
+
+Na ficha, clique em **Liberar portal**. A ficha precisa ter e-mail. Anote a senha temporária, que aparece uma vez só, e entregue à pessoa. Ela pode trocar a senha depois por **Esqueceu sua senha?**. Se perder, **Gerar nova senha** cria outra.
+
+A pessoa entra pelo mesmo endereço do sistema e vê departamentos, compromissos, eventos, escalas da cozinha e as próprias fotos. Se uma foto não for dela, clica em **Não sou eu** e ela sai do portal. Para tirar a foto do álbum, fale com a secretaria.
+
 ## Para o pastor
 
 Você enxerga a igreja inteira — todas as congregações — e tem acesso a todos os módulos.

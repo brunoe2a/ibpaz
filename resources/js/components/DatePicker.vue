@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { usePainelFlutuante } from '@/composables/usePainelFlutuante';
 
 const props = withDefaults(
     defineProps<{
@@ -21,6 +22,14 @@ const emit = defineEmits<{
 const isOpen = ref(false);
 const view = ref<'days' | 'months' | 'years'>('days');
 const rootRef = ref<HTMLElement | null>(null);
+const painelRef = ref<HTMLElement | null>(null);
+
+const { estilo: estiloDoPainel, atualizar: atualizarPosicao } =
+    usePainelFlutuante(isOpen, rootRef, painelRef, {
+        alturaEstimada: 400,
+        alturaMinima: 240,
+        largura: 280,
+    });
 
 const normalize = (v: unknown): string => (v ? v.toString().split('T')[0] : '');
 
@@ -62,6 +71,14 @@ watch(
 watch(isOpen, (open) => {
     if (open) {
         view.value = 'days';
+        atualizarPosicao();
+    }
+});
+
+// Mês de seis semanas e as telas de mês e ano mudam a altura do painel.
+watch([isOpen, view, viewMonth, viewYear], () => {
+    if (isOpen.value) {
+        nextTick(atualizarPosicao);
     }
 });
 
@@ -244,9 +261,14 @@ const formatDisplay = (val: string) => {
 };
 
 const handleClickOutside = (e: MouseEvent) => {
-    if (rootRef.value && !rootRef.value.contains(e.target as Node)) {
-        isOpen.value = false;
+    const alvo = e.target as Node;
+
+    // O painel vive fora do root (teleport), por isso os dois precisam ser checados.
+    if (rootRef.value?.contains(alvo) || painelRef.value?.contains(alvo)) {
+        return;
     }
+
+    isOpen.value = false;
 };
 
 onMounted(() => document.addEventListener('mousedown', handleClickOutside));
@@ -272,126 +294,133 @@ onUnmounted(() =>
             <CalendarDays class="size-4 shrink-0 text-muted-foreground" />
         </button>
 
-        <Transition
-            enter-active-class="transition ease-out duration-150"
-            enter-from-class="opacity-0 translate-y-1"
-            enter-to-class="opacity-100 translate-y-0"
-            leave-active-class="transition ease-in duration-100"
-            leave-from-class="opacity-100 translate-y-0"
-            leave-to-class="opacity-0 translate-y-1"
-        >
-            <div
-                v-if="isOpen"
-                class="adm-card absolute z-50 mt-1.5 w-[280px] p-3 shadow-lg"
+        <!-- Teleportado: o Modal e os cards com overflow-hidden cortariam o calendário. -->
+        <Teleport to="body">
+            <Transition
+                enter-active-class="transition ease-out duration-150"
+                enter-from-class="opacity-0 translate-y-1"
+                enter-to-class="opacity-100 translate-y-0"
+                leave-active-class="transition ease-in duration-100"
+                leave-from-class="opacity-100 translate-y-0"
+                leave-to-class="opacity-0 translate-y-1"
             >
-                <!-- Cabeçalho -->
-                <div class="mb-2 flex items-center justify-between">
-                    <button
-                        type="button"
-                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary"
-                        @click="goPrev"
-                    >
-                        <ChevronLeft class="size-4" />
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-lg px-3 py-1.5 text-sm font-semibold transition first-letter:uppercase hover:bg-secondary"
-                        @click="onTitleClick"
-                    >
-                        {{ headerTitle }}
-                    </button>
-                    <button
-                        type="button"
-                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary"
-                        @click="goNext"
-                    >
-                        <ChevronRight class="size-4" />
-                    </button>
-                </div>
-
-                <!-- Dias -->
-                <div v-if="view === 'days'">
-                    <div class="mb-1 grid grid-cols-7 gap-1">
-                        <div
-                            v-for="(d, i) in weekDays"
-                            :key="i"
-                            class="py-1 text-center text-[10px] font-bold text-muted-foreground uppercase"
+                <div
+                    v-if="isOpen"
+                    ref="painelRef"
+                    :style="estiloDoPainel"
+                    class="adm-card fixed z-[100] overflow-y-auto p-3 shadow-lg"
+                >
+                    <!-- Cabeçalho -->
+                    <div class="mb-2 flex items-center justify-between">
+                        <button
+                            type="button"
+                            class="grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary"
+                            @click="goPrev"
                         >
-                            {{ d }}
+                            <ChevronLeft class="size-4" />
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-lg px-3 py-1.5 text-sm font-semibold transition first-letter:uppercase hover:bg-secondary"
+                            @click="onTitleClick"
+                        >
+                            {{ headerTitle }}
+                        </button>
+                        <button
+                            type="button"
+                            class="grid size-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary"
+                            @click="goNext"
+                        >
+                            <ChevronRight class="size-4" />
+                        </button>
+                    </div>
+
+                    <!-- Dias -->
+                    <div v-if="view === 'days'">
+                        <div class="mb-1 grid grid-cols-7 gap-1">
+                            <div
+                                v-for="(d, i) in weekDays"
+                                :key="i"
+                                class="py-1 text-center text-[10px] font-bold text-muted-foreground uppercase"
+                            >
+                                {{ d }}
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+                            <button
+                                v-for="(cell, i) in dayCells"
+                                :key="i"
+                                type="button"
+                                :disabled="!cell.day"
+                                :class="[
+                                    'aspect-square rounded-lg text-sm transition',
+                                    cell.day
+                                        ? 'hover:bg-secondary'
+                                        : 'invisible',
+                                    cell.selected &&
+                                        'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+                                    !cell.selected &&
+                                        cell.today &&
+                                        'bg-secondary font-semibold text-foreground',
+                                ]"
+                                @click="cell.day && selectDay(cell.day)"
+                            >
+                                {{ cell.day }}
+                            </button>
                         </div>
                     </div>
-                    <div class="grid grid-cols-7 gap-1">
+
+                    <!-- Meses -->
+                    <div
+                        v-else-if="view === 'months'"
+                        class="grid grid-cols-3 gap-2"
+                    >
                         <button
-                            v-for="(cell, i) in dayCells"
-                            :key="i"
+                            v-for="(m, idx) in monthNames"
+                            :key="idx"
                             type="button"
-                            :disabled="!cell.day"
                             :class="[
-                                'aspect-square rounded-lg text-sm transition',
-                                cell.day ? 'hover:bg-secondary' : 'invisible',
-                                cell.selected &&
+                                'rounded-lg py-2 text-sm transition hover:bg-secondary',
+                                idx === viewMonth &&
                                     'bg-primary font-semibold text-primary-foreground hover:bg-primary',
-                                !cell.selected &&
-                                    cell.today &&
-                                    'bg-secondary font-semibold text-foreground',
                             ]"
-                            @click="cell.day && selectDay(cell.day)"
+                            @click="selectMonth(idx)"
                         >
-                            {{ cell.day }}
+                            {{ m }}
+                        </button>
+                    </div>
+
+                    <!-- Anos -->
+                    <div v-else class="grid grid-cols-3 gap-2">
+                        <button
+                            v-for="y in yearGrid"
+                            :key="y"
+                            type="button"
+                            :class="[
+                                'rounded-lg py-2 text-sm transition hover:bg-secondary',
+                                y === viewYear &&
+                                    'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+                            ]"
+                            @click="selectYear(y)"
+                        >
+                            {{ y }}
+                        </button>
+                    </div>
+
+                    <!-- Hoje -->
+                    <div
+                        class="mt-3 flex justify-center border-t border-[color:var(--border-soft)] pt-2"
+                    >
+                        <button
+                            type="button"
+                            class="text-xs font-medium text-primary hover:underline"
+                            @click="goToday"
+                        >
+                            Hoje
                         </button>
                     </div>
                 </div>
-
-                <!-- Meses -->
-                <div
-                    v-else-if="view === 'months'"
-                    class="grid grid-cols-3 gap-2"
-                >
-                    <button
-                        v-for="(m, idx) in monthNames"
-                        :key="idx"
-                        type="button"
-                        :class="[
-                            'rounded-lg py-2 text-sm transition hover:bg-secondary',
-                            idx === viewMonth &&
-                                'bg-primary font-semibold text-primary-foreground hover:bg-primary',
-                        ]"
-                        @click="selectMonth(idx)"
-                    >
-                        {{ m }}
-                    </button>
-                </div>
-
-                <!-- Anos -->
-                <div v-else class="grid grid-cols-3 gap-2">
-                    <button
-                        v-for="y in yearGrid"
-                        :key="y"
-                        type="button"
-                        :class="[
-                            'rounded-lg py-2 text-sm transition hover:bg-secondary',
-                            y === viewYear &&
-                                'bg-primary font-semibold text-primary-foreground hover:bg-primary',
-                        ]"
-                        @click="selectYear(y)"
-                    >
-                        {{ y }}
-                    </button>
-                </div>
-
-                <!-- Hoje -->
-                <div
-                    class="mt-3 flex justify-center border-t border-[color:var(--border-soft)] pt-2"
-                >
-                    <button
-                        type="button"
-                        class="text-xs font-medium text-primary hover:underline"
-                        @click="goToday"
-                    >
-                        Hoje
-                    </button>
-                </div>
-            </div>
-        </Transition>
+            </Transition>
+        </Teleport>
     </div>
 </template>

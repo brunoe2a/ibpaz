@@ -26,6 +26,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $name
  * @property string $email
  * @property int|null $congregacao_id
+ * @property int|null $membro_id
  * @property bool $ativo
  * @property string|null $foto
  * @property CarbonInterface|null $email_verified_at
@@ -38,7 +39,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
  */
-#[Fillable(['name', 'email', 'password', 'congregacao_id', 'ativo', 'foto'])]
+#[Fillable(['name', 'email', 'password', 'congregacao_id', 'membro_id', 'ativo', 'foto'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
@@ -85,12 +86,28 @@ class User extends Authenticatable implements PasskeyUser
         return $this->belongsTo(Congregacao::class);
     }
 
+    /**
+     * Ficha da própria pessoa, que abre o portal do membro.
+     *
+     * @return BelongsTo<Membro, $this>
+     */
+    public function membro(): BelongsTo
+    {
+        return $this->belongsTo(Membro::class);
+    }
+
     /** Papel principal (o sistema trabalha com um papel por usuario). */
     public function papel(): ?string
     {
         $papel = $this->roles->first();
 
         return $papel instanceof Role ? $papel->name : null;
+    }
+
+    /** Entra so para ver o portal, sem nenhum modulo de gestao? */
+    public function ehSomenteMembro(): bool
+    {
+        return $this->membro_id !== null && $this->papel() === Permissoes::PAPEL_MEMBRO;
     }
 
     /** Este usuario e administrador? */

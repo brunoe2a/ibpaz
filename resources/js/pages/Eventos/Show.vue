@@ -2,10 +2,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
+    Ban,
     CalendarDays,
     Eye,
     FileSpreadsheet,
     FileText,
+    Images,
     Link2,
     Plus,
     Send,
@@ -21,6 +23,8 @@ import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
+import ItemDeAcao from '@/components/ItemDeAcao.vue';
+import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -29,6 +33,8 @@ import { useSwal } from '@/composables/useSwal';
 import { formatarData, formatarTelefone } from '@/lib/mascaras';
 import { SimpleSelect } from '@/components/ui/searchable-select';
 import { paraOpcoes } from '@/lib/opcoes';
+import { usePermissoes } from '@/composables/usePermissoes';
+import * as albunsRoutes from '@/routes/albuns';
 import * as eventosRoutes from '@/routes/eventos';
 import * as inscricoesRoutes from '@/routes/eventos/inscricoes';
 import * as presencasRoutes from '@/routes/eventos/presencas';
@@ -177,6 +183,12 @@ const props = defineProps<{
     };
     pode_lancar: boolean;
     pode_reenviar: boolean;
+    album: {
+        id: number;
+        titulo: string;
+        publico: boolean;
+        total_fotos: number;
+    } | null;
 }>();
 
 defineOptions({
@@ -191,6 +203,12 @@ defineOptions({
 const { confirmAction, confirmDelete, toastError, toastSuccess } = useSwal();
 
 const abaAtual = ref('inscricoes');
+
+const { pode } = usePermissoes();
+
+function abrirAlbum(): void {
+    router.post(eventosRoutes.album.url(props.evento.id));
+}
 
 const abas = computed<Aba[]>(() => [
     {
@@ -208,6 +226,11 @@ const abas = computed<Aba[]>(() => [
     { id: 'compras', rotulo: 'Compras', contador: props.compras.itens.length },
     { id: 'cantina', rotulo: 'Cantina', contador: props.cantina.itens.length },
     { id: 'equipes', rotulo: 'Equipes', contador: props.equipes.length },
+    {
+        id: 'fotos',
+        rotulo: 'Fotos',
+        contador: props.album?.total_fotos ?? null,
+    },
 ]);
 
 function moeda(valor: number | string | null): string {
@@ -716,42 +739,37 @@ const opcoesDeDataDoEvento = computed(() =>
                                     </StatusTag>
                                 </div>
                             </td>
-                            <td>
-                                <div
-                                    class="flex items-center justify-end gap-2"
-                                >
-                                    <button
-                                        type="button"
-                                        title="Ver inscrito"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                        @click="abrirInscrito(inscricao)"
-                                    >
-                                        <Eye class="size-4" />
-                                    </button>
-                                    <a
+                            <td class="text-right">
+                                <MenuDeAcoes>
+                                    <ItemDeAcao
+                                        :icone="Eye"
+                                        rotulo="Ver inscrito"
+                                        @selecionar="abrirInscrito(inscricao)"
+                                    />
+                                    <ItemDeAcao
+                                        :icone="FileText"
+                                        rotulo="Ficha de inscrição"
                                         :href="
                                             inscricoesRoutes.ficha.url({
                                                 evento: evento.id,
                                                 inscricao: inscricao.id,
                                             })
                                         "
-                                        title="Ficha de inscrição"
-                                        class="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                                    >
-                                        <FileText class="size-4" />
-                                    </a>
-                                    <button
+                                        externo
+                                    />
+                                    <ItemDeAcao
                                         v-if="
                                             pode_lancar &&
                                             inscricao.status !== 'cancelada'
                                         "
-                                        type="button"
-                                        class="text-[12px] font-medium text-destructive"
-                                        @click="cancelarInscricao(inscricao)"
-                                    >
-                                        Cancelar
-                                    </button>
-                                </div>
+                                        :icone="Ban"
+                                        rotulo="Cancelar inscrição"
+                                        destrutivo
+                                        @selecionar="
+                                            cancelarInscricao(inscricao)
+                                        "
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 
@@ -1010,17 +1028,20 @@ const opcoesDeDataDoEvento = computed(() =>
                                     {{ moeda(movimento.valor) }}
                                 </td>
                                 <td class="text-right">
-                                    <button
+                                    <MenuDeAcoes
                                         v-if="
                                             pode_lancar && !movimento.automatico
                                         "
-                                        type="button"
-                                        title="Remover"
-                                        class="ml-auto grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                        @click="removerMovimento(movimento)"
                                     >
-                                        <Trash2 class="size-4" />
-                                    </button>
+                                        <ItemDeAcao
+                                            :icone="Trash2"
+                                            rotulo="Remover lançamento"
+                                            destrutivo
+                                            @selecionar="
+                                                removerMovimento(movimento)
+                                            "
+                                        />
+                                    </MenuDeAcoes>
                                 </td>
                             </tr>
 
@@ -1097,22 +1118,22 @@ const opcoesDeDataDoEvento = computed(() =>
                                 {{ cardapio.descricao ?? '—' }}
                             </td>
                             <td class="text-right">
-                                <button
-                                    v-if="pode_lancar"
-                                    type="button"
-                                    class="ml-auto grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                    @click="
-                                        excluirLinha(
-                                            cardapiosRoutes.destroy.url({
-                                                evento: evento.id,
-                                                cardapio: cardapio.id,
-                                            }),
-                                            `O cardápio de ${cardapio.refeicao} será removido.`,
-                                        )
-                                    "
-                                >
-                                    <Trash2 class="size-4" />
-                                </button>
+                                <MenuDeAcoes v-if="pode_lancar">
+                                    <ItemDeAcao
+                                        :icone="Trash2"
+                                        rotulo="Remover cardápio"
+                                        destrutivo
+                                        @selecionar="
+                                            excluirLinha(
+                                                cardapiosRoutes.destroy.url({
+                                                    evento: evento.id,
+                                                    cardapio: cardapio.id,
+                                                }),
+                                                `O cardápio de ${cardapio.refeicao} será removido.`,
+                                            )
+                                        "
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 
@@ -1349,22 +1370,22 @@ const opcoesDeDataDoEvento = computed(() =>
                                 {{ moeda(item.total) }}
                             </td>
                             <td class="text-right">
-                                <button
-                                    v-if="pode_lancar"
-                                    type="button"
-                                    class="ml-auto grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                                    @click="
-                                        excluirLinha(
-                                            cantinaRoutes.destroy.url({
-                                                evento: evento.id,
-                                                item: item.id,
-                                            }),
-                                            `${item.produto} sairá da cantina e do financeiro.`,
-                                        )
-                                    "
-                                >
-                                    <Trash2 class="size-4" />
-                                </button>
+                                <MenuDeAcoes v-if="pode_lancar">
+                                    <ItemDeAcao
+                                        :icone="Trash2"
+                                        rotulo="Remover produto"
+                                        destrutivo
+                                        @selecionar="
+                                            excluirLinha(
+                                                cantinaRoutes.destroy.url({
+                                                    evento: evento.id,
+                                                    item: item.id,
+                                                }),
+                                                `${item.produto} sairá da cantina e do financeiro.`,
+                                            )
+                                        "
+                                    />
+                                </MenuDeAcoes>
                             </td>
                         </tr>
 
@@ -1382,6 +1403,46 @@ const opcoesDeDataDoEvento = computed(() =>
         </section>
 
         <!-- ========================================================= Equipes -->
+        <section
+            v-if="abaAtual === 'fotos'"
+            class="adm-card flex flex-col items-start gap-3 p-6"
+        >
+            <template v-if="album">
+                <div class="flex items-center gap-2">
+                    <Images class="size-4 text-muted-foreground" />
+                    <h3 class="adm-title text-base">{{ album.titulo }}</h3>
+                    <StatusTag :tone="album.publico ? 'success' : 'neutral'">
+                        {{ album.publico ? 'Publicado' : 'Privado' }}
+                    </StatusTag>
+                </div>
+                <p class="text-sm text-muted-foreground">
+                    {{ album.total_fotos }} foto(s) neste álbum.
+                </p>
+                <Link
+                    v-if="pode('galeria.visualizar')"
+                    :href="albunsRoutes.show.url(album.id)"
+                    class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                    Abrir álbum
+                </Link>
+            </template>
+
+            <template v-else>
+                <p class="text-sm text-muted-foreground">
+                    Este evento ainda não tem álbum. Ele fica na galeria de
+                    fotos, vinculado ao evento, e nasce privado.
+                </p>
+                <button
+                    v-if="pode('galeria.cadastrar')"
+                    type="button"
+                    class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    @click="abrirAlbum"
+                >
+                    Criar álbum do evento
+                </button>
+            </template>
+        </section>
+
         <section v-if="abaAtual === 'equipes'" class="flex flex-col gap-4">
             <div v-if="pode_lancar" class="adm-card p-4">
                 <div class="grid gap-3 sm:grid-cols-[220px_1fr_auto]">
@@ -1461,22 +1522,22 @@ const opcoesDeDataDoEvento = computed(() =>
                 >
                     <div class="flex items-start justify-between gap-3">
                         <h3 class="adm-title text-sm">{{ equipe.area }}</h3>
-                        <button
-                            v-if="pode_lancar"
-                            type="button"
-                            class="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                            @click="
-                                excluirLinha(
-                                    equipesRoutes.destroy.url({
-                                        evento: evento.id,
-                                        equipe: equipe.id,
-                                    }),
-                                    `A equipe de ${equipe.area} será removida.`,
-                                )
-                            "
-                        >
-                            <Trash2 class="size-3.5" />
-                        </button>
+                        <MenuDeAcoes v-if="pode_lancar">
+                            <ItemDeAcao
+                                :icone="Trash2"
+                                rotulo="Remover equipe"
+                                destrutivo
+                                @selecionar="
+                                    excluirLinha(
+                                        equipesRoutes.destroy.url({
+                                            evento: evento.id,
+                                            equipe: equipe.id,
+                                        }),
+                                        `A equipe de ${equipe.area} será removida.`,
+                                    )
+                                "
+                            />
+                        </MenuDeAcoes>
                     </div>
 
                     <p
