@@ -1,8 +1,11 @@
 # Sistema IBPaz — documentação técnica
 
 Sistema de gestão da **Igreja Batista da Paz**: membros, batismo, transferências,
-departamentos, manutenção do patrimônio, cozinha, calendário anual, eventos, relatórios e
-dashboard.
+departamentos, manutenção do patrimônio, cozinha, calendário anual, eventos, galeria de fotos,
+portal do membro, relatórios e dashboard.
+
+Para instalar e colaborar, comece pelo [README](../README.md) e pelo
+[guia de colaboração](../CONTRIBUTING.md).
 
 Tudo em **português (pt-BR)** — código, telas, mensagens e esta documentação.
 
@@ -13,7 +16,9 @@ Tudo em **português (pt-BR)** — código, telas, mensagens e esta documentaç�
 | [Arquitetura](#arquitetura) | stack, camadas e as decisões que valem para o sistema inteiro |
 | [Módulos](modulos.md) | o que cada módulo faz e as regras de negócio de cada um |
 | [Banco de dados](banco-de-dados.md) | tabelas, relacionamentos e enums |
-| [Rotas e permissões](rotas-e-permissoes.md) | as 115 rotas, os 4 papéis e o catálogo de permissões |
+| [Rotas e permissões](rotas-e-permissoes.md) | as rotas, os 6 papéis e o catálogo de permissões |
+| [Frontend](frontend.md) | design system, componentes obrigatórios e padrões de página |
+| [Decisões e armadilhas](decisoes-e-armadilhas.md) | o porquê das escolhas e o que já deu problema |
 | [Deploy](deploy.md) | Docker, EasyPanel, variáveis de ambiente e checklist de produção |
 | [Marca](marca.md) | Logo, cores e regras do manual de marca |
 | [Segurança e LGPD](seguranca.md) | relatório de auditoria, achados e correções |
@@ -99,6 +104,9 @@ metade:
 | `MoverChamadoDeManutencao` | fluxo do chamado, com o passo registrado |
 | `FinanceiroDoEvento` | um lançamento vivo por origem, estorno que preserva histórico |
 | `PainelDaIgreja` | os blocos do dashboard, com cache curto |
+| `FotosDoAlbum`, `RecodificadorDeImagem` | gravar, recodificar e entregar fotos |
+| `ReconhecimentoFacial` | consentimento, descritor e sugestões por foto |
+| `VidaDoMembro`, `AcessoAoPortal` | o que o portal mostra e a liberação do acesso |
 
 ### Frontend
 
@@ -140,8 +148,8 @@ composer types:check     # PHPStan nível 7 (larastan)
 npm run lint:check       # ESLint
 npm run format:check     # Prettier
 npm run types:check      # vue-tsc
-php artisan test         # 422 testes
-npm run test             # 19 testes de frontend (vitest)
+php artisan test         # suíte de PHP
+npm run test             # testes de frontend (vitest)
 ```
 
 A suíte roda em **SQLite na memória**. Isso não é detalhe de conveniência: já pegou quatro bugs
@@ -151,14 +159,5 @@ presença duplicada por comparação de data.
 
 ## Começando
 
-```bash
-composer install
-npm install
-cp .env.example .env
-php artisan key:generate
-php artisan migrate --seed
-npm run dev
-```
-
-O seed cria o administrador (`ADMIN_EMAIL`/`ADMIN_PASSWORD` do `.env`), a congregação sede, os
-21 departamentos, os 14 setores e o catálogo de permissões.
+O passo a passo está no [README](../README.md#como-rodar). `CONTEXT.md`, na raiz, é o briefing original
+do projeto e fica como registro histórico: quando divergir destes documentos, vale o que está aqui.

@@ -5,13 +5,13 @@
 Uma permissão por módulo e ação, no formato `{modulo}.{acao}`. O catálogo vive em
 `app/Support/Permissoes.php` — módulo novo entra ali e o seeder cria as quatro permissões.
 
-**Módulos (12):** `usuarios`, `congregacoes`, `membros`, `pre-cadastros`, `batismo`,
-`transferencias`, `departamentos`, `manutencao`, `cozinha`, `calendario`, `eventos`,
-`relatorios`.
+**Módulos (14):** `usuarios`, `congregacoes`, `membros`, `pre-cadastros`, `batismo`,
+`transferencias`, `departamentos`, `manutencao`, `cozinha`, `calendario`, `eventos`, `portaria`,
+`galeria`, `relatorios`.
 
 **Ações (4):** `visualizar`, `cadastrar`, `editar`, `deletar`.
 
-São 48 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
+São 56 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 
 ## Os papéis
 
@@ -19,8 +19,10 @@ São 48 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 |---|---|
 | **Administrador** | tudo |
 | **Pastor** | tudo, menos apagar usuários — quem some com conta é o administrador |
-| **Secretaria** | CRUD completo em membros, **pré-cadastros**, batismo, transferências, calendário e eventos; **leitura** no resto |
+| **Secretaria** | CRUD completo em membros, **pré-cadastros**, batismo, transferências, calendário, eventos, portaria e galeria; **leitura** no resto |
 | **Líder de departamento** | ler membros, ler e editar departamentos, ler relatórios |
+| **Portaria** | ver a portaria e registrar entradas |
+| **Membro** | nenhuma permissão de módulo: entra só no portal, pelo vínculo com a ficha |
 
 `pre-cadastros` entra no CRUD completo da secretaria porque aprovar ficha nova é,
 literalmente, o trabalho dela — o administrador aprova também, por herdar tudo. **O líder de
