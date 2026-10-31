@@ -73,6 +73,8 @@ RUN apk add --no-cache \
     curl \
     zip \
     unzip \
+    mysql-client \
+    mariadb-connector-c \
     libpng \
     libjpeg-turbo \
     freetype \

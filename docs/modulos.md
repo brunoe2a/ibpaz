@@ -13,7 +13,9 @@ a listagem sempre traz a sede primeiro.
 Congregação **inativa** não recebe cadastro novo, mas continua visível para quem já está nela —
 desativar não é apagar.
 
-Não se apaga congregação que tenha membro, departamento, setor ou evento vinculado.
+Não se apaga congregação com registro vinculado: ela é inativada. A lista está em
+`Congregacao::VINCULOS` e cobre toda tabela com `congregacao_id`. Um teste derruba quem criar tabela
+nova sem somar o model ali.
 
 ---
 

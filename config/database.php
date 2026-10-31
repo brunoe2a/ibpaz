@@ -62,6 +62,16 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Opcoes do `backup:run`. `--no-tablespaces` evita exigir PROCESS do usuario.
+            // O cliente confere o certificado do servidor, e a CA vem de BACKUP_MYSQL_SSL_CA
+            // (docs/deploy.md). A conexao da aplicacao segue em MYSQL_ATTR_SSL_CA.
+            'dump' => [
+                'use_single_transaction' => true,
+                'add_extra_option' => implode(' ', array_filter([
+                    '--no-tablespaces',
+                    env('BACKUP_MYSQL_SSL_CA') ? '--ssl-ca='.escapeshellarg((string) env('BACKUP_MYSQL_SSL_CA')) : null,
+                ])),
+            ],
         ],
 
         'mariadb' => [

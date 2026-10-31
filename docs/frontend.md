@@ -28,14 +28,14 @@ Tipografia: Inter (texto), Inter Tight (títulos) e JetBrains Mono (rótulos em 
 |---|---|
 | `<select>` | `SimpleSelect` (lista fixa) ou `SearchableSelect` (dado do banco), de `ui/searchable-select` |
 | `<input type="checkbox">` | `CheckboxField` |
+| `<input type="radio">` | `RadioField`, que recebe o grupo inteiro em `options` |
 | `<input type="date">` | `DatePicker`, ou `CampoData` em formulário |
 | Botões soltos na linha | `MenuDeAcoes` com `ItemDeAcao` |
 | Confirmação e aviso do navegador | `useSwal` (`confirmDelete`, `confirmAction`, `toastSuccess`...) |
 | URL escrita à mão | Rotas do Wayfinder, em `@/routes/...` |
 
-Controle nativo renderiza com a cara do sistema operacional e ignora o tema escuro. Ainda não existe
-componente de radio neste projeto: se precisar, crie um sobre o `RadioGroup` do reka-ui. O checkbox
-nativo que sobrou na aba Equipes de `Eventos/Show.vue` é dívida, não modelo.
+Controle nativo renderiza com a cara do sistema operacional e ignora o tema escuro. O checkbox nativo
+que sobrou na aba Equipes de `Eventos/Show.vue` é dívida, não modelo.
 
 A busca do select aparece sozinha acima de 6 opções (`LIMITE_BUSCA`). Não decida isso em cada tela.
 

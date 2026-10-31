@@ -4,10 +4,13 @@ namespace Tests\Feature\Congregacoes;
 
 use App\Enums\TipoCongregacao;
 use App\Models\Congregacao;
+use App\Models\Evento;
+use App\Models\Setor;
 use App\Models\User;
 use App\Support\Permissoes;
 use Database\Seeders\CongregacaoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\CriaUsuariosComPapel;
 use Tests\TestCase;
 
@@ -164,6 +167,62 @@ class CongregacaoCrudTest extends TestCase
 
         $this->assertNotSoftDeleted($filial);
         $this->assertFalse($filial->fresh()->ativa);
+    }
+
+    public function test_congregacao_com_setor_e_inativada_e_nao_excluida(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $filial = Congregacao::create([
+            'nome' => 'Filial com setor',
+            'tipo' => TipoCongregacao::Filial,
+            'ativa' => true,
+        ]);
+        Setor::create(['congregacao_id' => $filial->id, 'nome' => 'Templo', 'ativo' => true]);
+
+        $this->actingAs($admin)
+            ->delete(route('congregacoes.destroy', $filial))
+            ->assertRedirect();
+
+        $this->assertNotSoftDeleted($filial);
+        $this->assertFalse($filial->fresh()->ativa);
+    }
+
+    public function test_congregacao_com_evento_e_inativada_e_nao_excluida(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $filial = Congregacao::create([
+            'nome' => 'Filial com evento',
+            'tipo' => TipoCongregacao::Filial,
+            'ativa' => true,
+        ]);
+        Evento::create([
+            'congregacao_id' => $filial->id,
+            'nome' => 'Retiro',
+            'data_inicio' => '2026-12-01',
+            'data_fim' => '2026-12-02',
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('congregacoes.destroy', $filial))
+            ->assertRedirect();
+
+        $this->assertNotSoftDeleted($filial);
+        $this->assertFalse($filial->fresh()->ativa);
+    }
+
+    public function test_toda_tabela_com_congregacao_entra_em_tem_vinculos(): void
+    {
+        $tabelas = collect(Schema::getTableListing(schemaQualified: false))
+            ->filter(fn (string $tabela): bool => Schema::hasColumn($tabela, 'congregacao_id'))
+            ->values();
+
+        $cobertas = array_map(
+            fn (string $modelo): string => (new $modelo)->getTable(),
+            Congregacao::VINCULOS,
+        );
+
+        $this->assertNotEmpty($tabelas);
+        $this->assertEqualsCanonicalizing($tabelas->all(), $cobertas);
     }
 
     public function test_congregacao_sem_vinculos_e_excluida(): void

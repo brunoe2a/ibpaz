@@ -30,6 +30,26 @@
 | 9 | Dashboard e Relatórios | 10 |
 | 10 | Deploy, segurança/LGPD, QA e documentação | 11 |
 
+### Expansão
+
+Prompts em `Prompts/IBPaz/Expansao/`. O `14-contexto-e-preparacao.md` traz as regras de todas as etapas.
+
+| # | Módulo | Etapa |
+|---|---|---|
+| 11 | Preparação: módulos restritos e backup | 14 |
+| 12 | Visitantes e congregados | 15 |
+| 13 | Comunicação | 16 |
+| 14 | WhatsApp pela Evolution API | 17 |
+| 15 | Agenda e tarefas | 18 |
+| 16 | Financeiro: tesouraria, contas e conciliação | 19 e 20 |
+| 17 | Contribuição online | 21 |
+| 18 | Departamento infantil | 22 |
+| 19 | Escola Dominical | 23 |
+| 20 | Pequenos grupos | 24 |
+| 21 | Gabinete pastoral | 25 |
+| 22 | Patrimônio | 26 |
+| 23 | Integração e fechamento | 27 |
+
 ---
 
 ## Stack

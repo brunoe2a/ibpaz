@@ -26,9 +26,9 @@ ibpaz/
 > passa.
 
 **Stage 2 (`app`, `php:8.4-fpm-alpine`)** — nginx, supervisor e as extensões de produção
-(`pdo_mysql`, `gd`, `zip`, `intl`, `opcache`, `bcmath`, `pcntl`, `exif`); copia o código e o
-`public/build` do stage 1; ajusta permissões de `storage/` e `bootstrap/cache/`;
-`HEALTHCHECK` em `/up`; expõe a porta 80.
+(`pdo_mysql`, `gd`, `zip`, `intl`, `opcache`, `bcmath`, `pcntl`, `exif`); `mysql-client` e
+`mariadb-connector-c`, usados pelo backup; copia o código e o `public/build` do stage 1; ajusta
+permissões de `storage/` e `bootstrap/cache/`; `HEALTHCHECK` em `/up`; expõe a porta 80.
 
 ### A versão do PHP e o `composer.lock`
 
@@ -117,8 +117,8 @@ antes do deploy.
 Roda a cada start do container, nesta ordem:
 
 1. cria o `.env` a partir do `.env.example` se não existir;
-2. gera `APP_KEY` se a variável não estiver definida (**defina no painel** — sem isso, cada
-   restart invalida as sessões);
+2. sem `APP_KEY` no ambiente, **recusa subir** com `APP_ENV=production`. Fora de produção, gera uma
+   chave nova, e cada restart invalida as sessões e o que estiver criptografado;
 3. espera o banco responder (até 30s — o MySQL é um serviço separado e pode subir depois);
 4. `php artisan migrate --force`;
 5. seeders **idempotentes**: `PermissionSeeder`, `AdminSeeder`, `CongregacaoSeeder`,
@@ -187,10 +187,19 @@ MAIL_FROM_ADDRESS=nao-responda@ibpaz.exemplo.br
 ADMIN_NAME="Administrador IBPaz"
 ADMIN_EMAIL=...
 ADMIN_PASSWORD=...            # troque no primeiro acesso
+
+BACKUP_ATIVO=false            # ver a seção Backup antes de ligar
+BACKUP_SENHA=...
+BACKUP_AVISO_EMAIL=...
+BACKUP_MYSQL_SSL_CA=/etc/ibpaz/mysql-ca.pem
+BACKUP_AWS_ACCESS_KEY_ID=...
+BACKUP_AWS_SECRET_ACCESS_KEY=...
+BACKUP_AWS_BUCKET=...
 ```
 
 > `FILESYSTEM_DISK=s3` é o que joga fotos e anexos para o bucket, sob o prefixo `ibpaz/`. Em
 > `local` os arquivos ficam no volume — funciona, mas não sobrevive a uma troca de volume.
+> O driver depende de `league/flysystem-aws-s3-v3`, que só entrou no projeto na versão 1.5.1.
 
 > [!danger] `APP_DEBUG=true` num domínio público vaza credenciais
 > Não importa se o ambiente é de teste: com `APP_DEBUG=true`, qualquer exceção não tratada
@@ -264,7 +273,8 @@ A aplicação responde em `http://localhost:8080`.
 6. CI verde no branch.
 7. Com Mercado Pago novo: variáveis cadastradas, webhook apontado para o domínio e um pagamento de
    teste confirmado de ponta a ponta.
-8. Push para o branch que o EasyPanel observa.
+8. Backup ligado e `php artisan backup:list` mostrando um arquivo de menos de um dia.
+9. Push para o branch que o EasyPanel observa.
 
 ## 502 em todas as páginas, menos no `/up`
 
@@ -331,11 +341,89 @@ A regressão está coberta em `tests/Feature/Seguranca/ProxyReversoTest.php`.
 
 ## Backup
 
-O banco é o que não pode ser perdido — é a ficha de cada membro. Rotina recomendada:
+O banco é o que não pode ser perdido: é a ficha de cada membro. Fotos e anexos moram no S3, que tem
+versionamento próprio, e ficam fora do backup.
+
+O `spatie/laravel-backup` faz o dump, gera um zip com AES-256 e envia ao disco `backups`, um S3 com a
+pasta `backups/ibpaz/`, fora do prefixo `ibpaz/` da aplicação. A configuração está em
+`config/backup.php`.
+
+| Horário em Cuiabá | Comando | O que faz |
+|---|---|---|
+| 02:30 | `backup:clean` | Apaga o que passou de 30 dias, nunca o arquivo mais novo |
+| 03:00 | `backup:run --only-db` | Gera e envia o backup |
+| 09:00 | `backup:monitor` | Avisa se o último tem mais de 1 dia ou se o total passou de 5 GB |
+
+Com `BACKUP_ATIVO=false`, o padrão, nada disso roda. Só a falha manda e-mail, então o aviso depende
+de SMTP real.
+
+| Variável | Valor |
+|---|---|
+| `BACKUP_ATIVO` | `true` liga os três comandos |
+| `BACKUP_SENHA` | Senha do zip. Sem ela o arquivo sai sem criptografia, e com ela perdida não abre mais |
+| `BACKUP_AVISO_EMAIL` | Quem recebe a falha. Vazio usa `ADMIN_EMAIL` |
+| `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY`, `BACKUP_AWS_BUCKET` | Bucket do backup. Vazias usam as `AWS_`. Credencial própria impede que uma chave vazada da aplicação apague o backup |
+
+| `BACKUP_MYSQL_SSL_CA` | Caminho, no container, da CA que emitiu o certificado do MySQL |
+
+### Certificado do MySQL
+
+O `mysql-client` do Alpine é o cliente do MariaDB, que confere o certificado do servidor. O
+autoassinado que o MySQL 8 gera é recusado com `TLS/SSL error: self-signed certificate in certificate
+chain`, então o backup só liga depois destes passos. Faça primeiro na VPS de testes: o MySQL reinicia
+no passo 2. Cada ambiente tem o seu certificado.
+
+**1. Emitir.** `HOST` é o valor exato de `DB_HOST`. Se o nome não bater, a conexão é recusada.
 
 ```bash
-mysqldump -h HOST -u USER -p ibpaz | gzip > ibpaz-$(date +%F).sql.gz
+HOST=nome-do-servico-mysql
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ca-key.pem -out ca.pem -subj "/CN=CA MySQL IBPaz"
+openssl req -newkey rsa:2048 -nodes -keyout server-key.pem -out server.csr -subj "/CN=$HOST"
+printf "subjectAltName=DNS:$HOST\n" > san.cnf
+openssl x509 -req -in server.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 3650 -extfile san.cnf -out server-cert.pem
 ```
 
-Diário, com retenção de 30 dias, guardado **fora** da VPS. O storage (fotos e anexos) já mora no
-S3, que tem versionamento próprio.
+**2. Instalar no serviço MySQL do EasyPanel.** Monte `ca.pem`, `server-cert.pem` e `server-key.pem` em
+`/certs`, legíveis pelo usuário `mysql`, acrescente ao comando do serviço os argumentos abaixo e
+reinicie:
+
+```text
+--ssl-ca=/certs/ca.pem --ssl-cert=/certs/server-cert.pem --ssl-key=/certs/server-key.pem
+```
+
+**3. Instalar na aplicação.** Monte só o `ca.pem`, por exemplo em `/etc/ibpaz/mysql-ca.pem`, e defina
+`BACKUP_MYSQL_SSL_CA` com esse caminho. Refaça o deploy, porque a configuração fica em cache.
+
+**4. Conferir e ligar.** No container da aplicação, rode os comandos abaixo. Com o resultado saudável,
+defina `BACKUP_ATIVO=true` e refaça o deploy.
+
+```bash
+php artisan backup:run --only-db
+php artisan backup:list
+```
+
+`server-key.pem` e `ca-key.pem` são segredos: nunca no repositório nem no Obsidian. Guarde a
+`ca-key.pem` fora da VPS, ou apague depois de emitir, porque só serve para renovar. A validade é de 10
+anos, e o certificado vencido derruba o backup com aviso por e-mail.
+
+### Restaurar
+
+Testado em 2026-10-31 com MySQL 8, usuário sem privilégio de root, TLS verificado e S3 local: as 52
+tabelas e 340 linhas voltaram idênticas por `CHECKSUM TABLE`, com acentos e emoji, e a aplicação abriu
+no banco restaurado.
+
+Baixe o zip do bucket para o container e abra pelo PHP, porque o `unzip` do Alpine não lê AES-256:
+
+```bash
+php -r '$z = new ZipArchive; $z->open($argv[1]); $z->setPassword(getenv("BACKUP_SENHA")); var_dump($z->extractTo($argv[2]));' /tmp/backup.zip /tmp/restauracao
+```
+
+Restaure num banco novo e confira antes de apontar a aplicação para ele:
+
+```bash
+mariadb --ssl-ca="$BACKUP_MYSQL_SSL_CA" -h HOST -u USUARIO -p BANCO_NOVO < /tmp/restauracao/db-dumps/mysql-ibpaz.sql
+```
+
+Guarde fora da VPS a `BACKUP_SENHA` e a `APP_KEY`. Sem a primeira, o zip não abre. Sem a segunda, o
+banco volta com os campos criptografados ilegíveis: hoje os rostos do reconhecimento facial e, a
+partir da Etapa 25, os atendimentos pastorais.

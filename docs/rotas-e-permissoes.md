@@ -9,7 +9,8 @@ Uma permissão por módulo e ação, no formato `{modulo}.{acao}`. O catálogo v
 `transferencias`, `departamentos`, `manutencao`, `cozinha`, `calendario`, `eventos`, `portaria`,
 `galeria`, `relatorios`.
 
-**Ações (4):** `visualizar`, `cadastrar`, `editar`, `deletar`.
+**Ações (4):** `visualizar`, `cadastrar`, `editar`, `deletar`. Módulo pode ter ações além dessas, em
+`Permissoes::ACOES_EXTRAS`, como `financeiro.fechar`.
 
 São 56 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 
@@ -17,8 +18,8 @@ São 56 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 
 | Papel | O que pode |
 |---|---|
-| **Administrador** | tudo |
-| **Pastor** | tudo, menos apagar usuários — quem some com conta é o administrador |
+| **Administrador** | tudo, menos os módulos restritos que não o incluem |
+| **Pastor** | tudo, menos apagar usuários — quem some com conta é o administrador — e os módulos restritos que não o incluem |
 | **Secretaria** | CRUD completo em membros, **pré-cadastros**, batismo, transferências, calendário, eventos, portaria e galeria; **leitura** no resto |
 | **Líder de departamento** | ler membros, ler e editar departamentos, ler relatórios |
 | **Portaria** | ver a portaria e registrar entradas |
@@ -32,6 +33,22 @@ confirmado, não uma listagem operacional do departamento.
 
 Papel é atribuído ao usuário; o **recorte de congregação** é separado disso e vem do campo
 `congregacao_id` do usuário. Usuário sem congregação vê a igreja inteira.
+
+### Módulos restritos
+
+Módulo novo em `MODULOS` herda sozinho: tudo para administrador e pastor, leitura para a secretaria.
+`Permissoes::MODULOS_RESTRITOS` tira da herança o que não pode vir assim, e só os papéis listados
+recebem:
+
+| Módulo | Quem recebe |
+|---|---|
+| `gabinete` | pastor |
+| `contribuicoes` | administrador |
+| `financeiro` | administrador e pastor |
+
+Os três ainda não existem em `MODULOS`, e a regra não concede nada até lá. A matriz completa de papel
+por módulo está em `tests/Feature/Usuarios/MatrizDePermissoesTest.php`: módulo novo sem linha nela
+derruba o teste.
 
 ## Como a proteção é aplicada
 

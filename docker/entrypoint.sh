@@ -11,6 +11,13 @@ if [ ! -f /var/www/html/.env ]; then
 fi
 
 if [ -z "$APP_KEY" ]; then
+    # Chave nova deixa ilegivel tudo que foi criptografado com a anterior, inclusive
+    # os rostos do reconhecimento facial. Em producao e melhor nao subir.
+    if [ "$APP_ENV" = "production" ]; then
+        echo "❌ APP_KEY nao definida no ambiente. Defina no EasyPanel antes de subir."
+        exit 1
+    fi
+
     echo "🔑 APP_KEY nao definida no ambiente — gerando uma..."
     echo "   ⚠️  Defina APP_KEY no EasyPanel: sem isso, cada restart invalida"
     echo "      as sessoes e tudo que esta criptografado no banco."

@@ -33,4 +33,19 @@ return [
         'prefixo' => 'ibpaz',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Backup
+    |--------------------------------------------------------------------------
+    |
+    | Liga o agendamento de `routes/console.php`. Fica desligado ate o disco de
+    | destino estar configurado: sem ele, o resultado seria um e-mail de falha por
+    | dia. Os detalhes do backup estao em `config/backup.php`.
+    |
+    */
+
+    'backup' => [
+        'ativo' => (bool) env('BACKUP_ATIVO', false),
+    ],
+
 ];

@@ -66,21 +66,37 @@ final class Permissoes
     ];
 
     /**
+     * Modulos que ficam fora da heranca de `porPapel()`: so os papeis listados recebem.
+     *
+     * Sem isto, um modulo novo em `MODULOS` nasce visivel para a secretaria e aberto
+     * para administrador e pastor, sem ninguem ter pedido. Dado de atendimento pastoral
+     * e o dizimo de cada pessoa nao podem depender de alguem lembrar disso na hora.
+     * Por isso a regra vem antes do modulo: enquanto ele nao estiver em `MODULOS`, a
+     * linha nao concede nada.
+     */
+    public const MODULOS_RESTRITOS = [
+        // Nem o administrador do sistema le atendimento pastoral.
+        'gabinete' => [self::PAPEL_PASTOR],
+        // Quem contribuiu com quanto. O pastor ve totais pelo modulo financeiro.
+        'contribuicoes' => [self::PAPEL_ADMINISTRADOR],
+        'financeiro' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR],
+    ];
+
+    /** Permissoes fora do CRUD, por modulo. Entram junto com o modulo. */
+    public const ACOES_EXTRAS = [
+        'financeiro' => ['fechar', 'aprovar'],
+        'comunicacao' => ['enviar'],
+    ];
+
+    /**
      * Todas as permissoes do sistema (`modulo.acao`).
      *
+     * @param  list<string>  $modulos
      * @return list<string>
      */
-    public static function todas(): array
+    public static function todas(array $modulos = self::MODULOS): array
     {
-        $permissoes = [];
-
-        foreach (self::MODULOS as $modulo) {
-            foreach (self::ACOES as $acao) {
-                $permissoes[] = "{$modulo}.{$acao}";
-            }
-        }
-
-        return $permissoes;
+        return array_merge(...array_map(self::doModulo(...), $modulos));
     }
 
     /**
@@ -90,17 +106,22 @@ final class Permissoes
      */
     public static function doModulo(string $modulo): array
     {
-        return array_map(fn (string $acao): string => "{$modulo}.{$acao}", self::ACOES);
+        return array_map(
+            fn (string $acao): string => "{$modulo}.{$acao}",
+            [...self::ACOES, ...(self::ACOES_EXTRAS[$modulo] ?? [])],
+        );
     }
 
     /**
      * Permissoes de cada papel inicial.
      *
+     * @param  list<string>  $modulos
      * @return array<string, list<string>>
      */
-    public static function porPapel(): array
+    public static function porPapel(array $modulos = self::MODULOS): array
     {
-        $todas = self::todas();
+        $comuns = array_values(array_diff($modulos, array_keys(self::MODULOS_RESTRITOS)));
+        $todas = self::todas($comuns);
 
         // Pastor: tudo, menos apagar usuarios (quem some com conta e o administrador).
         $pastor = array_values(array_diff($todas, ['usuarios.deletar']));
@@ -115,7 +136,7 @@ final class Permissoes
             $secretaria = [...$secretaria, ...self::doModulo($modulo)];
         }
 
-        foreach (array_diff(self::MODULOS, $modulosSecretaria) as $modulo) {
+        foreach (array_diff($comuns, $modulosSecretaria) as $modulo) {
             $secretaria[] = "{$modulo}.visualizar";
         }
 
@@ -128,7 +149,7 @@ final class Permissoes
             'relatorios.visualizar',
         ];
 
-        return [
+        $papeis = [
             self::PAPEL_ADMINISTRADOR => $todas,
             self::PAPEL_PASTOR => $pastor,
             self::PAPEL_SECRETARIA => array_values(array_unique($secretaria)),
@@ -138,5 +159,13 @@ final class Permissoes
             // O portal vale pelo vinculo com a ficha, nao por permissao de modulo.
             self::PAPEL_MEMBRO => [],
         ];
+
+        foreach (array_intersect_key(self::MODULOS_RESTRITOS, array_flip($modulos)) as $modulo => $autorizados) {
+            foreach ($autorizados as $papel) {
+                $papeis[$papel] = [...$papeis[$papel], ...self::doModulo($modulo)];
+            }
+        }
+
+        return $papeis;
     }
 }

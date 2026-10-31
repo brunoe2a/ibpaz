@@ -35,6 +35,12 @@ manual. A alternativa sugeriria a um operador alguém que ele não pode consulta
 **A fonte oficial da marca não entrou.** A Mundial é comercial e não veio licença. Extrair do PDF do
 manual não é uso autorizado. Segue Inter.
 
+**Módulo sensível não vem por herança.** `porPapel()` dá tudo ao administrador e ao pastor, e leitura à
+secretaria, em todo módulo novo. Por isso `Permissoes::MODULOS_RESTRITOS` existe antes dos módulos: o
+gabinete só para o pastor, contribuições sem o pastor, financeiro sem a secretaria. A linha não concede
+nada até o módulo entrar em `MODULOS`. `MatrizDePermissoesTest` escreve o desenho por extenso, e módulo
+ou papel sem linha ali derruba o teste.
+
 ## Infra e deploy
 
 **PHP 8.4 é obrigatório.** `spatie/laravel-activitylog` 5 e o Symfony 8.1 exigem, e não há caminho de
@@ -75,6 +81,18 @@ Trocar a chave obriga a preparar todos os rostos de novo.
 
 **SSR desligado na prática.** `config/inertia.php` diz `ssr.enabled = true`, mas nenhum processo de SSR
 sobe no container.
+
+**O `mysql-client` do Alpine é o cliente do MariaDB.** Duas consequências. Ele não traz o plugin
+`caching_sha2_password`, padrão do MySQL 8, e sem o pacote `mariadb-connector-c` o dump morre com erro
+1045. E com usuário sem privilégio de root o dump pede `--no-tablespaces`, já em `config/database.php`.
+
+**Backup e o certificado do MySQL.** O cliente do MariaDB 11 confere o certificado do servidor por
+padrão e recusa o autoassinado que o MySQL 8 gera. A saída escolhida foi emitir um certificado para o
+nome do host e informar a CA em `BACKUP_MYSQL_SSL_CA`, sem dispensar a conferência, que foi barrada na
+revisão de segurança. O passo a passo está em [deploy.md](deploy.md).
+
+**S3 sem o pacote do driver.** Até a 1.5.0 o `league/flysystem-aws-s3-v3` não estava instalado, e
+`FILESYSTEM_DISK=s3` quebraria todo upload. A VPS de testes usa `local`, por isso nada apareceu.
 
 ## Testes
 

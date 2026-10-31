@@ -46,6 +46,26 @@ class Congregacao extends Model
     /** @use HasFactory<CongregacaoFactory> */
     use HasFactory, LogsActivity, SoftDeletes;
 
+    /**
+     * Models com `congregacao_id`. Registro em qualquer um deles impede a exclusao.
+     *
+     * @var list<class-string<Model>>
+     */
+    public const VINCULOS = [
+        Album::class,
+        CandidatoBatismo::class,
+        ChamadoManutencao::class,
+        Departamento::class,
+        EscalaRefeicao::class,
+        Evento::class,
+        Membro::class,
+        PreCadastro::class,
+        Programacao::class,
+        Setor::class,
+        TurmaBatismo::class,
+        User::class,
+    ];
+
     protected $table = 'congregacoes';
 
     /**
@@ -95,16 +115,19 @@ class Congregacao extends Model
     /**
      * Esta congregacao tem algum vinculo que impeca a exclusao?
      *
-     * Cresce a cada etapa: chamados (07), escalas (08), eventos (09). Manter a
-     * checagem num lugar so evita que alguem esqueca de somar o modulo novo na
-     * hora de excluir.
+     * Olha `VINCULOS`, nao as relacoes: a checagem fica num lugar so, e o teste de
+     * `CongregacaoCrudTest` derruba quem criar tabela com `congregacao_id` sem somar
+     * o model aqui.
      */
     public function temVinculos(): bool
     {
-        return $this->usuarios()->exists()
-            || $this->membros()->exists()
-            || $this->departamentos()->exists()
-            || Album::query()->where('congregacao_id', $this->id)->exists();
+        foreach (self::VINCULOS as $modelo) {
+            if ($modelo::query()->where('congregacao_id', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** A sede da igreja (usada como padrao nos formularios). */

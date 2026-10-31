@@ -9,3 +9,13 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('ibpaz:expirar-inscricoes')->hourly()->withoutOverlapping();
+
+// O servidor roda em UTC. Sem o fuso, o dump das 3h sairia a meia-noite em Cuiaba.
+Schedule::timezone('America/Cuiaba')
+    ->when(fn (): bool => (bool) config('ibpaz.backup.ativo'))
+    ->withoutOverlapping()
+    ->group(function (): void {
+        Schedule::command('backup:clean')->dailyAt('02:30');
+        Schedule::command('backup:run --only-db')->dailyAt('03:00');
+        Schedule::command('backup:monitor')->dailyAt('09:00');
+    });
