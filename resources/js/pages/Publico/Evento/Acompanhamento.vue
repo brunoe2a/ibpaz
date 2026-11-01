@@ -32,6 +32,7 @@ const props = defineProps<{
 }>();
 
 const abaAtual = ref('pix');
+const urlDePagamento = computed(() => inscricaoEvento.pagar.url(props.token));
 
 const abas = computed<Aba[]>(() => [
     { id: 'pix', rotulo: 'Pix' },
@@ -101,12 +102,12 @@ const valor = computed(() =>
 
             <PagamentoComPix
                 v-if="abaAtual === 'pix'"
-                :token="token"
+                :url="urlDePagamento"
                 :pix="inscricao.pix"
             />
             <PagamentoComCartao
                 v-else-if="chave_publica"
-                :token="token"
+                :url="urlDePagamento"
                 :valor="Number(inscricao.valor)"
                 :chave-publica="chave_publica"
             />

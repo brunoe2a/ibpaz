@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\StatusInscricao;
 use App\Enums\StatusPagamento;
 use App\Exceptions\FalhaNoGateway;
+use App\Models\ContribuicaoPagamento;
 use App\Models\EventoInscricao;
 use App\Services\ConciliarOrdemDoMercadoPago;
 use App\Services\MercadoPagoCliente;
@@ -25,6 +26,8 @@ class ExpirarInscricoesPendentes extends Command
 
     public function handle(ConciliarOrdemDoMercadoPago $conciliar, MercadoPagoCliente $mercadoPago): int
     {
+        $this->expirarContribuicoes($conciliar, $mercadoPago);
+
         $vencidas = EventoInscricao::query()
             ->where('status', StatusInscricao::Pendente->value)
             ->whereNotNull('pagamento_expira_em')
@@ -70,5 +73,35 @@ class ExpirarInscricoesPendentes extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** Sem resposta do Mercado Pago, fica para a proxima rodada: a pessoa pode ter pago. */
+    private function expirarContribuicoes(ConciliarOrdemDoMercadoPago $conciliar, MercadoPagoCliente $mercadoPago): void
+    {
+        $vencidos = ContribuicaoPagamento::query()
+            ->where('status', ContribuicaoPagamento::AGUARDANDO)
+            ->where('created_at', '<', now()->subHours(24))
+            ->get();
+
+        foreach ($vencidos as $pagamento) {
+            try {
+                if ($pagamento->gateway_id !== null) {
+                    $conciliar->executar($pagamento->gateway_id);
+
+                    if ($pagamento->fresh()?->status === ContribuicaoPagamento::AGUARDANDO) {
+                        $mercadoPago->cancelarOrdem($pagamento->gateway_id);
+                    }
+                }
+            } catch (FalhaNoGateway $erro) {
+                report($erro);
+
+                continue;
+            }
+
+            ContribuicaoPagamento::query()
+                ->whereKey($pagamento->id)
+                ->where('status', ContribuicaoPagamento::AGUARDANDO)
+                ->update(['status' => ContribuicaoPagamento::CANCELADO]);
+        }
     }
 }

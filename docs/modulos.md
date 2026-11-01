@@ -221,6 +221,22 @@ Baixar gera o lançamento na mesma transação. Estornar o lançamento devolve a
 
 **Relatórios.** Na central, grupo Financeiro, em PDF e Excel. O conselho fiscal abre a central só por este grupo.
 
+## Contribuição online
+
+Dízimo e oferta por Pix e cartão à vista, no portal e em `/contribuir`. Reaproveita `MercadoPagoCliente`: `criarOrdem()` recebe agora a interface `CobrancaDoGateway`, que `EventoPagamento` e `ContribuicaoPagamento` implementam. A referência da contribuição é `contribuicao-pagamento-{id}`. O formato do evento não mudou, e `ConciliarOrdemDoMercadoPago` decide pelo prefixo.
+
+**Uma tentativa, uma ordem.** Cartão recusado encerra aquele pagamento e a pessoa começa de novo. A chave de idempotência é fixa por pagamento, e o número de tentativas fica no limitador.
+
+**Anônima é o padrão.** Nome e e-mail só para quem quer recibo, com consentimento. Quem se identifica como membro usa CPF e nascimento, com a resposta igual conferindo ou não. Se não conferir, a contribuição segue sem vínculo. O CPF não é gravado. Contribuição anônima usa o e-mail da igreja como pagador, porque a API exige um.
+
+**Conciliação.** Aprovado gera contribuição `online` e lançamento na conta `online` da configuração, ou na conta com "Mercado Pago" no nome, ou na primeira digital. Sem conta, valor divergente, pagamento depois de cancelado, estorno parcial e chargeback ficam com `conferir`, e a tesouraria é avisada. Na tela, uma pessoa lança ou dispensa. Estorno pelo painel do Mercado Pago estorna lançamento e contribuição, em mês aberto. Lançamento conciliado no extrato vira `conferir` em vez de estornar.
+
+**Tarifa do Mercado Pago.** Não é gerada automaticamente. Fica para a conciliação até o teste real mostrar se a resposta da ordem traz o valor líquido.
+
+**Expiração.** `ibpaz:expirar-inscricoes` cobre pagamentos aguardando há mais de 24 horas, consultando a ordem antes. Mercado Pago fora do ar não cancela nada.
+
+**Portal.** Seção Contribuir, histórico por ano, recibo, informe e lembrete mensal, dia 5, sem valor, só para quem ligou. Tudo vem da ficha logada, sem id de pessoa na URL. O portal abre o pagamento com recarga inteira, porque a CSP do Mercado Pago só vale se a página nascer na rota dele.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

@@ -13,8 +13,8 @@ use App\Models\ContribuicaoTipo;
 use App\Models\Membro;
 use App\Rules\CongregacaoPermitida;
 use App\Rules\PertenceAMesmaCongregacao;
+use App\Services\Financeiro\DocumentosDeContribuicao;
 use App\Services\Financeiro\LivroCaixa;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +28,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ContribuicaoController extends Controller
 {
-    public function __construct(private readonly LivroCaixa $livro) {}
+    public function __construct(
+        private readonly LivroCaixa $livro,
+        private readonly DocumentosDeContribuicao $documentos,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -155,9 +158,7 @@ class ContribuicaoController extends Controller
             $this->registrarConsulta($contribuicao->membro, 'Emitiu recibo de contribuição');
         }
 
-        return Pdf::loadView('pdf.recibo-contribuicao', ['contribuicao' => $contribuicao->load(['tipo', 'congregacao'])])
-            ->setPaper('a5')
-            ->download("recibo-{$contribuicao->id}.pdf");
+        return $this->documentos->recibo($contribuicao)->download("recibo-{$contribuicao->id}.pdf");
     }
 
     public function informe(Request $request, Membro $membro): HttpResponse
@@ -167,18 +168,7 @@ class ContribuicaoController extends Controller
         $ano = $request->integer('ano') ?: (int) now('America/Cuiaba')->format('Y') - 1;
         $this->registrarConsulta($membro, "Emitiu informe anual de {$ano}");
 
-        $contribuicoes = Contribuicao::query()->validas()->where('membro_id', $membro->id)
-            ->whereYear('data', $ano)
-            ->with('tipo:id,nome')
-            ->orderBy('data')
-            ->get();
-
-        return Pdf::loadView('pdf.informe-contribuicoes', [
-            'membro' => $membro->load('congregacao:id,nome'),
-            'ano' => $ano,
-            'contribuicoes' => $contribuicoes,
-            'total' => $contribuicoes->sum(fn (Contribuicao $c): int => (int) round((float) $c->valor * 100)) / 100,
-        ])->setPaper('a4')->download("informe-{$ano}-{$membro->id}.pdf");
+        return $this->documentos->informe($membro, $ano)->download("informe-{$ano}-{$membro->id}.pdf");
     }
 
     /** @return array{inicio: string, fim: string, tipo_id: string, membro_id: string} */

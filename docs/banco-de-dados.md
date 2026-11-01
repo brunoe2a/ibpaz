@@ -230,6 +230,12 @@ só a frequência.
 
 **`extratos_importados`** e **`extrato_linhas`:** `valor` assinado, negativo é débito. Unique em conta e documento. `contas_financeiras` ganhou `codigo_contabil`, e `financeiro_configuracoes` ganhou `alcada_aprovacao`.
 
+## Contribuição online
+
+**`contribuicao_pagamentos`:** token de 48 caracteres, congregação, pessoa nula quando anônima, tipo, valor, método, canal (`portal` ou `publico`), status, `gateway_id`, `ordem_criada_em` (trava de clique duplo), Pix, `conferir`, nome e e-mail informados e consentimento. Entra em `VinculosDePessoa`.
+
+**`contribuicao_configuracoes`:** linha única com valores mínimo e máximo, tipos online, texto, interruptor do cartão público e alerta de recusas por hora. `membros` ganhou `lembrete_contribuicao`.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

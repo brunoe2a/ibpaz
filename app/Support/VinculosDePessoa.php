@@ -36,6 +36,10 @@ final class VinculosDePessoa
             // O valor fica, porque e dinheiro que entrou. Some so quem deu.
             'contribuicoes' => ['membro_id' => null, 'visitante_id' => null],
             'contagem_itens' => ['membro_id' => null, 'visitante_id' => null],
+            'contribuicao_pagamentos' => [
+                'membro_id' => null, 'visitante_id' => null, 'nome_informado' => null,
+                'email' => null, 'consentimento_ip' => null,
+            ],
         ];
     }
 

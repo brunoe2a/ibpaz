@@ -16,6 +16,7 @@ use App\Http\Controllers\Financeiro\ConciliacaoController;
 use App\Http\Controllers\Financeiro\ContagemController;
 use App\Http\Controllers\Financeiro\ContaPagarController;
 use App\Http\Controllers\Financeiro\ContribuicaoController;
+use App\Http\Controllers\Financeiro\ContribuicaoOnlineController;
 use App\Http\Controllers\Financeiro\ExportacaoController;
 use App\Http\Controllers\Financeiro\FechamentoController;
 use App\Http\Controllers\Financeiro\LancamentoController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\Financeiro\RelatorioFinanceiroController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\PessoaController;
+use App\Http\Controllers\PortalContribuicaoController;
 use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
@@ -693,10 +695,18 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         });
 
         Route::middleware('permission:contribuicoes.visualizar')->group(function (): void {
+            Route::get('contribuicoes-online', [ContribuicaoOnlineController::class, 'index'])->name('contribuicoes-online.index');
+            Route::get('contribuicoes-online/qr', [ContribuicaoOnlineController::class, 'qr'])->name('contribuicoes-online.qr');
+            Route::get('contribuicoes-online/cartaz', [ContribuicaoOnlineController::class, 'cartaz'])->name('contribuicoes-online.cartaz');
             Route::get('contribuicoes', [ContribuicaoController::class, 'index'])->name('contribuicoes.index');
             Route::get('contribuicoes/exportar', [ContribuicaoController::class, 'exportar'])->name('contribuicoes.exportar');
             Route::get('contribuicoes/informe/{membro}', [ContribuicaoController::class, 'informe'])->name('contribuicoes.informe');
             Route::get('contribuicoes/{contribuicao}/recibo', [ContribuicaoController::class, 'recibo'])->name('contribuicoes.recibo');
+        });
+
+        Route::middleware('permission:contribuicoes.editar')->group(function (): void {
+            Route::post('contribuicoes-online/configuracao', [ContribuicaoOnlineController::class, 'configurar'])->name('contribuicoes-online.configurar');
+            Route::post('contribuicoes-online/{pagamento}/resolver', [ContribuicaoOnlineController::class, 'resolver'])->name('contribuicoes-online.resolver');
         });
 
         Route::post('contribuicoes/{contribuicao}/estornar', [ContribuicaoController::class, 'estornar'])
@@ -806,6 +816,13 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
     });
 
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
+        // Sem ID na URL: vale sempre a ficha de quem esta logado.
+        Route::post('contribuir', [PortalContribuicaoController::class, 'iniciar'])
+            ->middleware('throttle:contribuicao-inicio')->name('contribuir');
+        Route::post('contribuicoes/lembrete', [PortalContribuicaoController::class, 'lembrete'])->name('contribuicoes.lembrete');
+        Route::get('contribuicoes/informe/{ano}', [PortalContribuicaoController::class, 'informe'])
+            ->whereNumber('ano')->name('contribuicoes.informe');
+        Route::get('contribuicoes/{contribuicao}/recibo', [PortalContribuicaoController::class, 'recibo'])->name('contribuicoes.recibo');
         Route::get('/', [PortalMembroController::class, 'index'])->name('index');
 
         Route::put('comunicacoes', [PortalMembroController::class, 'comunicacoes'])->name('comunicacoes');

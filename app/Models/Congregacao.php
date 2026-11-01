@@ -65,6 +65,7 @@ class Congregacao extends Model
         ContaPagar::class,
         ContagemCulto::class,
         Contribuicao::class,
+        ContribuicaoPagamento::class,
         Fechamento::class,
         Lancamento::class,
         Orcamento::class,

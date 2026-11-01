@@ -38,6 +38,8 @@ return [
         'public_key' => env('MERCADOPAGO_AMBIENTE') === 'producao'
             ? env('MERCADOPAGO_PRODUCAO_PUBLIC_KEY')
             : env('MERCADOPAGO_TESTE_PUBLIC_KEY'),
+        // Ligar se o teste real mostrar que a API de Orders recusa Pix sem CPF.
+        'pix_exige_cpf' => (bool) env('MERCADOPAGO_PIX_EXIGE_CPF', false),
         'webhook_secret' => env('MERCADOPAGO_AMBIENTE') === 'producao'
             ? env('MERCADOPAGO_PRODUCAO_WEBHOOK_SECRET')
             : env('MERCADOPAGO_TESTE_WEBHOOK_SECRET'),

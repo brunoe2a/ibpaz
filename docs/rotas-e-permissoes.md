@@ -172,6 +172,8 @@ Papéis novos: `tesoureiro` (`financeiro.*` e `contribuicoes.*`) e `conselho-fis
 
 Contas a pagar, conciliação, orçamento, fornecedores e exportação seguem a mesma regra sob `/financeiro`. Aprovar conta e orçamento pede `financeiro.aprovar`. `/financeiro/relatorios/{relatorio}` pede `financeiro.visualizar`, e a central `/relatorios` abre com `relatorios.visualizar` ou `financeiro.visualizar`.
 
+`/financeiro/contribuicoes-online` pede `contribuicoes.visualizar`; configurar e resolver pedem `contribuicoes.editar`. As rotas públicas `contribuicao.*` estão em `routes/publico.php`, com `noindex`, e as do portal em `/portal/contribuir` e `/portal/contribuicoes/*`.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

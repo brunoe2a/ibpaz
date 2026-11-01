@@ -167,6 +167,11 @@ const itensDeGestao: NavItem[] = [
                 permission: 'contribuicoes.visualizar',
             },
             {
+                title: 'Contribuição online',
+                href: financeiro.contribuicoesOnline.index(),
+                permission: 'contribuicoes.visualizar',
+            },
+            {
                 title: 'Contas a pagar',
                 href: financeiro.contasPagar.index(),
                 permission: 'financeiro.visualizar',

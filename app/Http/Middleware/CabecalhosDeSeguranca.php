@@ -75,9 +75,9 @@ class CabecalhosDeSeguranca
         $vite = $this->origemDoVite();
         $extra = $vite === null ? '' : ' '.$vite;
 
-        // Só nas telas de inscrição, todas elas: o Inertia troca de página sem
+        // Só nas telas de pagamento, todas elas: o Inertia troca de página sem
         // recarregar o documento, então vale a política da primeira tela aberta.
-        $pagamento = $request->routeIs('inscricao-evento.*');
+        $pagamento = $request->routeIs('inscricao-evento.*', 'contribuicao.*');
         $estaticos = $pagamento ? ' https://*.mlstatic.com' : '';
 
         $diretivas = [

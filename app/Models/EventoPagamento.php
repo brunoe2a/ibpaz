@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\CobrancaDoGateway;
 use App\Enums\StatusPagamento;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,7 +30,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'evento_inscricao_id', 'gateway', 'gateway_id', 'metodo', 'status', 'valor',
     'pix_copia_e_cola', 'pix_qr_base64', 'pago_em', 'requer_revisao',
 ])]
-class EventoPagamento extends Model
+class EventoPagamento extends Model implements CobrancaDoGateway
 {
     use LogsActivity;
 
@@ -68,6 +69,16 @@ class EventoPagamento extends Model
     public function referenciaExterna(): string
     {
         return self::PREFIXO_REFERENCIA.$this->id;
+    }
+
+    public function valorDaCobranca(): string
+    {
+        return number_format((float) $this->valor, 2, '.', '');
+    }
+
+    public function chaveDeIdempotencia(): string
+    {
+        return 'ibpaz-cobranca-'.$this->id;
     }
 
     /** Devolve null para ordem criada à mão no painel do Mercado Pago. */

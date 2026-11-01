@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Enums\StatusInscricao;
 use App\Enums\StatusPagamento;
 use App\Mail\InscricaoNoEvento;
+use App\Models\ContribuicaoPagamento;
 use App\Models\EventoInscricao;
 use App\Models\EventoPagamento;
+use App\Services\Financeiro\ConciliarContribuicao;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -23,6 +25,7 @@ class ConciliarOrdemDoMercadoPago
     public function __construct(
         private readonly MercadoPagoCliente $mercadoPago,
         private readonly FinanceiroDoEvento $financeiro,
+        private readonly ConciliarContribuicao $contribuicoes,
     ) {}
 
     public function executar(string $ordemId): void
@@ -35,7 +38,16 @@ class ConciliarOrdemDoMercadoPago
      */
     public function aplicar(array $ordem, string $ordemId): void
     {
-        $pagamentoId = EventoPagamento::idDaReferencia((string) ($ordem['external_reference'] ?? ''));
+        $referencia = (string) ($ordem['external_reference'] ?? '');
+        $contribuicaoId = ContribuicaoPagamento::idDaReferencia($referencia);
+
+        if ($contribuicaoId !== null) {
+            $this->contribuicoes->aplicar($ordem, $ordemId, $contribuicaoId);
+
+            return;
+        }
+
+        $pagamentoId = EventoPagamento::idDaReferencia($referencia);
 
         if ($pagamentoId === null) {
             return;

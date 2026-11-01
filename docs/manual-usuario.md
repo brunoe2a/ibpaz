@@ -535,6 +535,16 @@ Quem contribuiu com quanto é sigiloso. Pastor e conselho fiscal veem totais por
 
 **Assembleia.** Em **Relatórios**, a prestação de contas sai em linguagem simples e sem nomes.
 
+### Contribuição online
+
+Em **Contribuição online** ficam o link, o QR em PNG e o cartaz em PDF para o telão. A pessoa escolhe tipo, valor e forma. Sem pedir recibo, a contribuição é anônima.
+
+Tudo o que for aprovado entra sozinho em Lançamentos e em Contribuições. Antes de usar, confira em **Contas** se existe a conta do Mercado Pago.
+
+Um pagamento com a marca **Conferir** precisa da sua decisão: **Lançar** registra a contribuição, **Dispensar** tira da fila. Se notar muitas recusas de cartão, desligue **Cartão no link público**. O Pix continua funcionando.
+
+Reembolso se faz no painel do Mercado Pago. O sistema percebe e estorna o lançamento.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

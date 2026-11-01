@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\ContribuicaoPagamento;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -170,6 +171,28 @@ class FortifyServiceProvider extends ServiceProvider
             return [
                 Limit::perHour(10)->by('inscricao:'.$request->route('token')),
                 Limit::perHour(30)->by('ip:'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('contribuicao-inicio', function (Request $request) {
+            return [Limit::perMinute(10)->by('min:'.$request->ip()), Limit::perHour(60)->by('hora:'.$request->ip())];
+        });
+
+        // Sem produto a entregar, nada segura robo testando cartao roubado. Pix passa.
+        RateLimiter::for('contribuicao-pagamento', function (Request $request) {
+            $metodo = ContribuicaoPagamento::query()->where('token', (string) $request->route('token'))->value('metodo');
+
+            if ($metodo !== 'cartao') {
+                return Limit::perMinute(30)->by('pix:'.$request->ip());
+            }
+
+            $sessao = $request->hasSession() ? $request->session()->getId() : 'sem-sessao';
+
+            return [
+                Limit::perMinutes(10, 3)->by('ip:'.$request->ip()),
+                Limit::perMinutes(10, 3)->by('sessao:'.$sessao),
+                Limit::perDay(10)->by('ip-dia:'.$request->ip()),
+                Limit::perDay(10)->by('sessao-dia:'.$sessao),
             ];
         });
 

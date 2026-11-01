@@ -4,12 +4,17 @@ import { computed } from 'vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
 import { useSwal } from '@/composables/useSwal';
-import * as inscricaoEvento from '@/routes/inscricao-evento';
 
-const props = defineProps<{
-    token: string;
-    pix: { copia_e_cola: string; qr_base64: string } | null;
-}>();
+const props = withDefaults(
+    defineProps<{
+        url: string;
+        /** Props que a tela recarrega para perceber a confirmação. */
+        recarregar?: string[];
+        pedeCpf?: boolean;
+        pix: { copia_e_cola: string; qr_base64: string } | null;
+    }>(),
+    { recarregar: () => ['inscricao'], pedeCpf: true },
+);
 
 const { toastError, toastSuccess } = useSwal();
 
@@ -20,10 +25,10 @@ const erroGeral = computed(
 );
 
 // Sem isto a pessoa pagaria e ficaria olhando um QR Code até recarregar a tela.
-usePoll(10000, { only: ['inscricao'] });
+usePoll(10000, { only: props.recarregar });
 
 function gerar(): void {
-    form.post(inscricaoEvento.pagar.url(props.token), { preserveScroll: true });
+    form.post(props.url, { preserveScroll: true });
 }
 
 async function copiar(): Promise<void> {
@@ -73,6 +78,7 @@ async function copiar(): Promise<void> {
 
     <form v-else class="space-y-4" @submit.prevent="gerar">
         <CampoTexto
+            v-if="pedeCpf"
             v-model="form.cpf"
             label="CPF de quem vai pagar"
             placeholder="000.000.000-00"

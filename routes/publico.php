@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ComunicacaoController;
+use App\Http\Controllers\ContribuicaoPublicaController;
 use App\Http\Controllers\DescadastroController;
 use App\Http\Controllers\GaleriaPublicaController;
 use App\Http\Controllers\InscricaoEventoPublicaController;
@@ -106,6 +107,29 @@ Route::middleware('noindex')->name('inscricao-evento.')->group(function (): void
         ->where('token', '[A-Za-z0-9]{48}')
         ->middleware('throttle:evento-pagamento')
         ->name('pagar');
+});
+
+// QR do telao. Anonima por padrao, e cartao tem limitador proprio.
+Route::middleware('noindex')->name('contribuicao.')->group(function (): void {
+    Route::get('contribuir', [ContribuicaoPublicaController::class, 'formulario'])->name('formulario');
+
+    Route::post('contribuir', [ContribuicaoPublicaController::class, 'iniciar'])
+        ->middleware(['sem-cabecalhos-limite', 'throttle:contribuicao-inicio'])
+        ->name('iniciar');
+
+    Route::prefix('contribuicao/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function (): void {
+        Route::get('/', [ContribuicaoPublicaController::class, 'acompanhar'])
+            ->middleware('throttle:evento-acompanhamento')
+            ->name('acompanhar');
+
+        Route::post('pagar', [ContribuicaoPublicaController::class, 'pagar'])
+            ->middleware('throttle:contribuicao-pagamento')
+            ->name('pagar');
+
+        Route::get('recibo', [ContribuicaoPublicaController::class, 'recibo'])
+            ->middleware('throttle:evento-acompanhamento')
+            ->name('recibo');
+    });
 });
 
 // Link que vai para o site da igreja. Mostra só álbum publicado e nunca quem está

@@ -22,7 +22,7 @@
     <div class="subtitulo">{{ $contribuicao->congregacao?->nome ?? 'IBPaz' }}</div>
     <div class="documento">Recibo de contribuição nº {{ $contribuicao->id }}</div>
 </div>
-<p>Recebemos de <strong>{{ $contribuicao->pessoaNome() ?? 'contribuinte anônimo' }}</strong> o valor de
+<p>Recebemos de <strong>{{ $nome ?? 'contribuinte anônimo' }}</strong> o valor de
 <strong>{{ $moeda((float) $contribuicao->valor) }}</strong>, referente a {{ $contribuicao->tipo?->nome }},
 em {{ $contribuicao->data->format('d/m/Y') }}.</p>
 </body>

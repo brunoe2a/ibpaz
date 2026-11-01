@@ -13,6 +13,7 @@ use App\Services\Lembretes\CultoEscalado;
 use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
 use App\Services\Lembretes\Lembrete;
+use App\Services\Lembretes\LembreteDeContribuicao;
 use App\Services\Lembretes\TarefaAtrasada;
 use App\Services\Lembretes\TarefaVencendo;
 use App\Services\Lembretes\VisitanteSemContato;
@@ -36,6 +37,7 @@ class DispararLembretes
         TarefaAtrasada::class,
         ContaAPagarVencendo::class,
         ContaAPagarAtrasada::class,
+        LembreteDeContribuicao::class,
     ];
 
     public function __construct(

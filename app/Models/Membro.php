@@ -73,6 +73,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $pertence_pg
  * @property CarbonInterface|null $email_optout_em
  * @property CarbonInterface|null $whatsapp_optout_em
+ * @property bool $lembrete_contribuicao
  * @property string|null $pg_qual
  * @property string|null $motivo_escolha_ibpaz
  * @property string|null $observacoes

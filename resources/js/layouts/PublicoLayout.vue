@@ -23,11 +23,15 @@ const page = usePage();
 
 const ehGaleria = computed(() => page.component.startsWith('Publico/Galeria'));
 
-const finalidade = computed(() =>
-    page.component.startsWith('Publico/Evento')
-        ? 'a inscrição neste evento'
-        : 'o cadastro de membros',
-);
+const finalidade = computed(() => {
+    if (page.component.startsWith('Publico/Evento')) {
+        return 'a inscrição neste evento';
+    }
+
+    return page.component.startsWith('Publico/Contribuicao')
+        ? 'registrar sua contribuição'
+        : 'o cadastro de membros';
+});
 </script>
 
 <template>

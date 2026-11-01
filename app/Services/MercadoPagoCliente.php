@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Contracts\CobrancaDoGateway;
 use App\Exceptions\FalhaNoGateway;
-use App\Models\EventoPagamento;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -49,25 +49,25 @@ class MercadoPagoCliente
      * @return array<string, mixed>
      */
     public function criarOrdem(
-        EventoPagamento $pagamento,
+        CobrancaDoGateway $cobranca,
         array $transacao,
         string $nome,
         string $email,
         string $cpf,
     ): array {
-        $valor = number_format((float) $pagamento->valor, 2, '.', '');
+        $valor = $cobranca->valorDaCobranca();
         [$primeiroNome, $sobrenome] = array_pad(explode(' ', trim($nome), 2), 2, '');
 
-        return $this->resultado(fn (): Response => $this->http('ibpaz-cobranca-'.$pagamento->id)->post('/v1/orders', [
+        return $this->resultado(fn (): Response => $this->http($cobranca->chaveDeIdempotencia())->post('/v1/orders', [
             'type' => 'online',
             'processing_mode' => 'automatic',
-            'external_reference' => $pagamento->referenciaExterna(),
+            'external_reference' => $cobranca->referenciaExterna(),
             'total_amount' => $valor,
             'payer' => array_filter([
                 'email' => $email,
                 'first_name' => $primeiroNome,
                 'last_name' => $sobrenome,
-                'identification' => ['type' => 'CPF', 'number' => $cpf],
+                'identification' => $cpf === '' ? '' : ['type' => 'CPF', 'number' => $cpf],
             ], fn (mixed $campo): bool => $campo !== ''),
             'transactions' => ['payments' => [['amount' => $valor, ...$transacao]]],
         ]), aceitaRecusa: true);

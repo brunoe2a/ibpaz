@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\OrigemVinculoFoto;
 use App\Enums\StatusVinculoFoto;
 use App\Models\AlbumFoto;
+use App\Models\Contribuicao;
+use App\Models\ContribuicaoConfiguracao;
 use App\Models\Membro;
-use App\Services\ArquivoDoSistema;
 use App\Models\Tarefa;
+use App\Services\ArquivoDoSistema;
 use App\Services\FotosDoAlbum;
 use App\Services\MuralDoUsuario;
 use App\Services\ReconhecimentoFacial;
@@ -52,6 +54,7 @@ class PortalMembroController extends Controller
             ],
             'agenda' => $this->vida->agenda($membro),
             'tarefas' => $this->tarefasDe($request),
+            'contribuir' => $this->contribuir($membro),
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),
@@ -80,6 +83,33 @@ class PortalMembroController extends Controller
                 'prazo' => $tarefa->prazo?->format('Y-m-d'),
             ])
             ->all());
+    }
+
+    /** @return array<string, mixed> */
+    private function contribuir(Membro $membro): array
+    {
+        $configuracao = ContribuicaoConfiguracao::atual();
+
+        return [
+            'tipos' => $configuracao->tiposOferecidos(),
+            'minimo' => (float) $configuracao->valor_minimo,
+            'maximo' => (float) $configuracao->valor_maximo,
+            'lembrete' => (bool) $membro->lembrete_contribuicao,
+            'historico' => array_values(Contribuicao::query()
+                ->validas()
+                ->where('membro_id', $membro->id)
+                ->with('tipo:id,nome')
+                ->latest('data')
+                ->limit(120)
+                ->get()
+                ->map(fn (Contribuicao $c): array => [
+                    'id' => $c->id,
+                    'data' => $c->data->toDateString(),
+                    'tipo' => $c->tipo?->nome,
+                    'valor' => $c->valor,
+                ])
+                ->all()),
+        ];
     }
 
     public function comunicacoes(Request $request): RedirectResponse

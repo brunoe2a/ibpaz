@@ -4,10 +4,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useSwal } from '@/composables/useSwal';
 import { criarBricks } from '@/composables/useMercadoPago';
 import type { DadosDoCartao } from '@/composables/useMercadoPago';
-import * as inscricaoEvento from '@/routes/inscricao-evento';
 
 const props = defineProps<{
-    token: string;
+    url: string;
     valor: number;
     chavePublica: string;
 }>();
@@ -38,7 +37,7 @@ function enviar(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         router.post(
-            inscricaoEvento.pagar.url(props.token),
+            props.url,
             {
                 metodo: 'cartao',
                 token: dados.token,

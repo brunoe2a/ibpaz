@@ -480,3 +480,18 @@ composer audit                       # CVEs nas dependências PHP
 npm audit                            # CVEs nas dependências JS
 php artisan route:list --except-vendor   # conferir permissão rota a rota
 ```
+
+## Contribuição online
+
+Formulário público de cartão é alvo de teste de cartão roubado, e aqui não há produto a entregar. As barreiras são:
+
+- Limitador `contribuicao-pagamento`: três tentativas em 10 minutos e dez por dia, por IP e por sessão, só em cartão.
+- Uma ordem por pagamento, e valor mínimo configurável.
+- Honeypot e tempo mínimo de 3 segundos, com resposta que não revela a recusa.
+- Alerta ao administrador acima das recusas por hora configuradas, e interruptor que desliga o cartão público mantendo o Pix.
+
+**Turnstile: decidido não adotar agora.** Exigiria abrir a CSP para mais um domínio, numa tela que já depende de exceções do Mercado Pago, e colocaria rastreador de terceiro numa página que promete não ter. Reavaliar se o alerta de recusas disparar em produção.
+
+O limite por IP é o mesmo para quem usa o Wi-Fi da igreja. Quem esbarrar nele no domingo ainda tem o Pix, que não entra nesse limite.
+
+Dados de cartão ficam só no Brick. O CPF digitado vai ao Mercado Pago e não é gravado nem logado. A CSP do Mercado Pago vale também nas rotas `contribuicao.*`.
