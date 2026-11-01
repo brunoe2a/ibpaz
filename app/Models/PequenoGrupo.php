@@ -111,4 +111,18 @@ class PequenoGrupo extends Model
     {
         return $this->lideres->first(fn (PgLider $l): bool => $l->papel === 'lider' && $l->fim === null);
     }
+
+    /**
+     * Quem era o titular naquela data, porque relatorio antigo nao pode sair com o
+     * nome de quem assumiu depois. Sem ninguem registrado no dia, vale o titular atual.
+     */
+    public function liderEm(string $data): ?PgLider
+    {
+        return $this->lideres
+            ->filter(fn (PgLider $l): bool => $l->papel === 'lider'
+                && $l->inicio->toDateString() <= $data
+                && ($l->fim === null || $l->fim->toDateString() >= $data))
+            ->sortByDesc(fn (PgLider $l): string => $l->inicio->toDateString().'-'.str_pad((string) $l->id, 10, '0', STR_PAD_LEFT))
+            ->first() ?? $this->liderTitular();
+    }
 }

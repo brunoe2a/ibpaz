@@ -508,4 +508,53 @@ class PequenosGruposTest extends TestCase
         $this->actingAs($admin)->post(route('pg.reunioes.store', $this->grupo), $this->dados(['tema_id' => $tema->id]))->assertSessionHasErrors('tema_id');
         $this->assertSame(0, PgReuniao::count());
     }
+
+    private function grupoDaFilial(): PequenoGrupo
+    {
+        return PequenoGrupo::create(['congregacao_id' => $this->filial->id, 'nome' => 'Filial PG', 'inicio_em' => '2026-01-01']);
+    }
+
+    public function test_lista_de_relatorios_filtra_e_fica_na_congregacao(): void
+    {
+        $outro = $this->novoGrupo('Outro');
+        $this->reuniaoComOracao();
+        PgReuniao::create(['pequeno_grupo_id' => $outro->id, 'data' => '2026-11-04', 'realizada' => false, 'motivo_nao_realizada' => 'Chuva']);
+        PgReuniao::create(['pequeno_grupo_id' => $this->grupoDaFilial()->id, 'data' => '2026-11-04']);
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->sede->id]);
+
+        $this->actingAs($secretaria)->get(route('pg.relatorios.index'))
+            ->assertInertia(fn ($p) => $p->component('Pg/Relatorios')->where('reunioes.total', 2));
+        $this->actingAs($secretaria)->get(route('pg.relatorios.index', ['realizada' => 'nao']))
+            ->assertInertia(fn ($p) => $p->where('reunioes.total', 1)->where('reunioes.data.0.pg', 'Outro'));
+        $this->actingAs($secretaria)->get(route('pg.relatorios.index', ['pequeno_grupo_id' => $this->grupo->id, 'de' => '2026-11-10']))
+            ->assertInertia(fn ($p) => $p->where('reunioes.total', 1));
+
+        $alheia = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]);
+        $this->actingAs($alheia)->get(route('pg.relatorios.index', ['pequeno_grupo_id' => $this->grupo->id]))
+            ->assertInertia(fn ($p) => $p->where('reunioes.total', 0));
+    }
+
+    public function test_busca_de_relatorios_escapa_curinga_e_nao_olha_o_sigilo(): void
+    {
+        $this->reuniaoComOracao();
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->sede->id]);
+
+        $this->actingAs($secretaria)->get(route('pg.relatorios.index', ['busca' => '%']))->assertInertia(fn ($p) => $p->where('reunioes.total', 0));
+        $this->actingAs($secretaria)->get(route('pg.relatorios.index', ['busca' => 'sigiloso']))->assertInertia(fn ($p) => $p->where('reunioes.total', 0));
+        $this->actingAs($secretaria)->get(route('pg.relatorios.index', ['busca' => 'Esper']))->assertInertia(fn ($p) => $p->where('reunioes.total', 1));
+    }
+
+    public function test_leitura_do_relatorio_segue_a_regra_da_oracao(): void
+    {
+        $reuniao = $this->reuniaoComOracao();
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui')->id, 'entrada' => '2026-01-01']);
+        $reuniao->presencas()->create(['participante_id' => $presente->id]);
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->get(route('pg.relatorios.show', $reuniao))
+            ->assertInertia(fn ($p) => $p->component('Pg/Relatorio')->where('reuniao.pedidos_oracao', 'Pedido sigiloso')->where('reuniao.presentes', ['Rui']));
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))->get(route('pg.relatorios.show', $reuniao))
+            ->assertInertia(fn ($p) => $p->where('reuniao.pedidos_oracao', null)->where('reuniao.obs_presenca', null)->where('reuniao.presentes', []));
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]))
+            ->get(route('pg.relatorios.show', $reuniao))->assertForbidden();
+    }
 }

@@ -40,6 +40,7 @@ use App\Http\Controllers\Patrimonio\RelatorioPatrimonioController;
 use App\Http\Controllers\Patrimonio\TombamentoController;
 use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\Pg\PgController;
+use App\Http\Controllers\Pg\RelatoriosController;
 use App\Http\Controllers\PortalContribuicaoController;
 use App\Http\Controllers\PortalEbdController;
 use App\Http\Controllers\PortalFilhosController;
@@ -825,6 +826,8 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::get('arvore', [PgController::class, 'arvore'])->name('arvore');
             Route::get('mapa', [PgController::class, 'mapa'])->name('mapa');
             Route::get('declarados', [PgController::class, 'declarados'])->name('declarados');
+            Route::get('relatorios', [RelatoriosController::class, 'index'])->name('relatorios.index');
+            Route::get('relatorios/{reuniao}', [RelatoriosController::class, 'show'])->whereNumber('reuniao')->name('relatorios.show');
             Route::get('consolidado', [PgController::class, 'consolidadoPdf'])->name('consolidado');
             Route::get('excel', [PgController::class, 'excel'])->name('excel');
             Route::get('{grupo}', [PgController::class, 'show'])->whereNumber('grupo')->name('show');

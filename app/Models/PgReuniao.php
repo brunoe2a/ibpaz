@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * O relatorio do lider. Reuniao nao realizada tambem e relatorio.
@@ -38,6 +39,9 @@ class PgReuniao extends Model
 {
     public const CONTADORES = ['crentes_maiores_12', 'crentes_menores_12', 'nao_crentes_maiores_12', 'nao_crentes_menores_12'];
 
+    /** O que `nomesDosPresentes` le. So carregar para quem pode ver a lista. */
+    public const COM_PRESENTES = ['presencas.participante.membro:id,nome', 'presencas.participante.visitante:id,nome'];
+
     protected $table = 'pg_reunioes';
 
     /** @var list<string> */
@@ -65,5 +69,20 @@ class PgReuniao extends Model
     public function presencas(): HasMany
     {
         return $this->hasMany(PgPresenca::class, 'reuniao_id');
+    }
+
+    /** @return list<string> */
+    public function nomesDosPresentes(): array
+    {
+        return array_values($this->presencas
+            ->map(fn (PgPresenca $p): ?string => $p->participante?->pessoaNome())
+            ->filter()
+            ->sortBy(fn (string $nome): string => Str::lower(Str::ascii($nome)))
+            ->all());
+    }
+
+    public function temaDoDia(): ?string
+    {
+        return $this->tema->titulo ?? $this->tema_livre;
     }
 }

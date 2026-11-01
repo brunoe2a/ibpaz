@@ -194,6 +194,11 @@ const itensDeGestao: NavItem[] = [
                 permission: 'pequenos-grupos.visualizar',
             },
             {
+                title: 'Relatórios',
+                href: pg.relatorios.index(),
+                permission: 'pequenos-grupos.visualizar',
+            },
+            {
                 title: 'Organização',
                 href: pg.organizacao(),
                 permission: 'pequenos-grupos.visualizar',

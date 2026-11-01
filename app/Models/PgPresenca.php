@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
@@ -14,4 +15,10 @@ use Illuminate\Database\Eloquent\Model;
 class PgPresenca extends Model
 {
     protected $table = 'pg_presencas';
+
+    /** @return BelongsTo<PgParticipante, $this> */
+    public function participante(): BelongsTo
+    {
+        return $this->belongsTo(PgParticipante::class, 'participante_id');
+    }
 }
