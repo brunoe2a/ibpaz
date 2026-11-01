@@ -18,6 +18,22 @@ describe('PasswordInput', () => {
         );
     });
 
+    it('aceita v-model', async () => {
+        const wrapper = mount(PasswordInput, {
+            props: {
+                modelValue: 'abc',
+                'onUpdate:modelValue': (valor: string | null | undefined) =>
+                    wrapper.setProps({ modelValue: valor }),
+            },
+        });
+
+        expect(wrapper.find('input').element.value).toBe('abc');
+
+        await wrapper.find('input').setValue('nova');
+
+        expect(wrapper.props('modelValue')).toBe('nova');
+    });
+
     it('revela a senha ao clicar e troca o rotulo', async () => {
         const wrapper = mount(PasswordInput);
 

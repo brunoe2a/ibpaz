@@ -10,6 +10,8 @@ const props = defineProps<{
     class?: HTMLAttributes['class'];
 }>();
 
+const model = defineModel<string | null>();
+
 const showPassword = ref(false);
 const inputRef = useTemplateRef<HTMLInputElement>('inputRef');
 
@@ -23,6 +25,7 @@ defineExpose({
     <div class="relative">
         <input
             ref="inputRef"
+            v-model="model"
             :type="showPassword ? 'text' : 'password'"
             :class="cn('field-input pr-10', props.class)"
             v-bind="$attrs"

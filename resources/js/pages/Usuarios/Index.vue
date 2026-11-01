@@ -20,6 +20,7 @@ import InputError from '@/components/InputError.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
 import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
+import PasswordInput from '@/components/PasswordInput.vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
@@ -512,11 +513,10 @@ useSenhaTemporaria();
                     <label class="field-label" for="usuario-senha">
                         {{ emEdicao ? 'Nova senha (opcional)' : 'Senha' }}
                     </label>
-                    <input
+                    <PasswordInput
                         id="usuario-senha"
+                        class="mt-1"
                         v-model="form.password"
-                        type="password"
-                        class="field-input mt-1"
                         autocomplete="new-password"
                     />
                     <InputError :message="form.errors.password" />
@@ -525,11 +525,10 @@ useSenhaTemporaria();
                     <label class="field-label" for="usuario-senha-confirmacao">
                         Confirmar senha
                     </label>
-                    <input
+                    <PasswordInput
                         id="usuario-senha-confirmacao"
+                        class="mt-1"
                         v-model="form.password_confirmation"
-                        type="password"
-                        class="field-input mt-1"
                         autocomplete="new-password"
                     />
                 </div>
