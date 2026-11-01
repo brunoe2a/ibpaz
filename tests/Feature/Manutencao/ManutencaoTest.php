@@ -293,4 +293,46 @@ class ManutencaoTest extends TestCase
             'data_abertura' => now()->toDateString(),
         ])->assertForbidden();
     }
+
+    public function test_edicao_de_setor_renomeia_e_inativa(): void
+    {
+        $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);
+        $setor = Setor::factory()->create(['nome' => 'Salão']);
+
+        $this->actingAs($pastor)->put(route('manutencao.setores.update', $setor), ['nome' => 'Salão social', 'ativo' => false])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $setor->refresh();
+        $this->assertSame('Salão social', $setor->nome);
+        $this->assertFalse($setor->ativo);
+    }
+
+    public function test_edicao_do_chamado_muda_titulo_e_prioridade(): void
+    {
+        $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);
+        $sede = Congregacao::factory()->sede()->create();
+        $setor = Setor::factory()->create(['congregacao_id' => $sede->id]);
+        $chamado = ChamadoManutencao::factory()->create(['congregacao_id' => $sede->id, 'setor_id' => $setor->id]);
+
+        $this->actingAs($pastor)->put(route('manutencao.update', $chamado), [
+            'congregacao_id' => $chamado->congregacao_id, 'setor_id' => $chamado->setor_id, 'titulo' => 'Goteira no telhado',
+            'prioridade' => PrioridadeChamado::Alta->value, 'data_abertura' => now()->toDateString(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $chamado->refresh();
+        $this->assertSame('Goteira no telhado', $chamado->titulo);
+        $this->assertSame(PrioridadeChamado::Alta, $chamado->prioridade);
+    }
+
+    public function test_ficha_do_chamado_entrega_o_que_o_formulario_de_edicao_precisa(): void
+    {
+        $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);
+        $chamado = ChamadoManutencao::factory()->create();
+
+        $this->actingAs($pastor)->get(route('manutencao.show', $chamado))->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->where('chamado.setor_id', $chamado->setor_id)
+                ->where('chamado.prioridade', $chamado->prioridade->value)
+                ->has('responsaveis')->has('opcoes.prioridades'));
+    }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     Archive,
@@ -9,20 +9,17 @@ import {
     ShieldCheck,
     Tag,
 } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
-import CampoSelect from '@/components/ficha/CampoSelect.vue';
-import CampoTexto from '@/components/ficha/CampoTexto.vue';
-import Modal from '@/components/Modal.vue';
-import MoneyInput from '@/components/MoneyInput.vue';
+import { ref } from 'vue';
 import PageHero from '@/components/PageHero.vue';
 import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
+import BemFormModal from '@/components/patrimonio/BemFormModal.vue';
+import type { OpcoesDoBem } from '@/components/patrimonio/BemFormModal.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { SimpleSelect } from '@/components/ui/searchable-select';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
-import { useSwal } from '@/composables/useSwal';
 import { formatarData, formatarMoeda } from '@/lib/mascaras';
 import patrimonio from '@/routes/patrimonio';
 
@@ -65,14 +62,7 @@ const props = defineProps<{
         previsao: string;
     }[];
     ver_valor: boolean;
-    opcoes: {
-        categorias: Opcao[];
-        setores: (Opcao & { congregacao_id: number })[];
-        congregacoes: Opcao[];
-        status: Opcao[];
-        formas: Opcao[];
-        congregacao_padrao: number | null;
-    };
+    opcoes: OpcoesDoBem & { status: Opcao[] };
 }>();
 
 defineOptions({
@@ -80,7 +70,6 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
-const { toastError } = useSwal();
 const { filtros } = useFiltrosListagem(
     patrimonio.index.url(),
     { ...props.filtros },
@@ -88,35 +77,6 @@ const { filtros } = useFiltrosListagem(
 );
 
 const modal = ref(false);
-const form = useForm({
-    congregacao_id: props.opcoes.congregacao_padrao?.toString() ?? null,
-    categoria_id: null as string | null,
-    nome: '',
-    setor_id: null as string | null,
-    forma_aquisicao: 'compra' as string | null,
-    doador: '',
-    valor_aquisicao: 0,
-    data_aquisicao: null as string | null,
-});
-
-watch(
-    () => form.congregacao_id,
-    () => {
-        form.setor_id = null;
-    },
-);
-
-function setoresDoFormulario(): Opcao[] {
-    return props.opcoes.setores.filter(
-        (setor) => String(setor.congregacao_id) === form.congregacao_id,
-    );
-}
-
-function salvar(): void {
-    form.post(patrimonio.store.url(), {
-        onError: () => toastError('Confira os campos destacados.'),
-    });
-}
 
 const tons = {
     ativo: 'success',
@@ -315,69 +275,5 @@ function tom(status: string): 'success' | 'info' | 'warning' | 'neutral' {
         </div>
     </div>
 
-    <Modal
-        :open="modal"
-        title="Novo bem"
-        max-width="2xl"
-        @close="modal = false"
-    >
-        <form class="flex flex-col gap-4" @submit.prevent="salvar">
-            <CampoTexto
-                v-model="form.nome"
-                label="Nome"
-                :error="form.errors.nome"
-            />
-            <div class="grid gap-4 sm:grid-cols-2">
-                <CampoSelect
-                    v-if="opcoes.congregacoes.length > 1"
-                    v-model="form.congregacao_id"
-                    label="Congregação"
-                    :opcoes="opcoes.congregacoes"
-                    :rotulo-vazio="null"
-                    :error="form.errors.congregacao_id"
-                />
-                <CampoSelect
-                    v-model="form.categoria_id"
-                    label="Categoria"
-                    :opcoes="opcoes.categorias"
-                    rotulo-vazio="Escolha"
-                    :error="form.errors.categoria_id"
-                />
-                <CampoSelect
-                    v-model="form.setor_id"
-                    label="Setor"
-                    :opcoes="setoresDoFormulario()"
-                    rotulo-vazio="Sem setor"
-                    :error="form.errors.setor_id"
-                />
-                <CampoSelect
-                    v-model="form.forma_aquisicao"
-                    label="Como chegou"
-                    :opcoes="opcoes.formas"
-                    :rotulo-vazio="null"
-                />
-                <CampoTexto
-                    v-if="form.forma_aquisicao === 'doacao'"
-                    v-model="form.doador"
-                    label="Doador"
-                    :error="form.errors.doador"
-                />
-                <div>
-                    <label class="field-label">Valor</label>
-                    <MoneyInput v-model="form.valor_aquisicao" />
-                </div>
-            </div>
-            <p class="text-xs text-muted-foreground">
-                Compra paga pela tesouraria não entra aqui: ela aparece em
-                Aguardando tombamento.
-            </p>
-            <button
-                type="submit"
-                class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
-                :disabled="form.processing"
-            >
-                Salvar
-            </button>
-        </form>
-    </Modal>
+    <BemFormModal :open="modal" :opcoes="opcoes" @close="modal = false" />
 </template>

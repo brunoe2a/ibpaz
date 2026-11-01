@@ -144,6 +144,8 @@ class PgController extends Controller
                 'valores' => array_values($reunioes->reverse()->map(fn (PgReuniao $r): int => $r->total)->all()),
             ],
             'membros' => $this->membros($grupo->congregacao_id),
+            'regioes' => $this->opcoesDeRegiao($usuario),
+            'publicos' => collect(PequenoGrupo::PUBLICOS)->map(fn (string $l, string $v): array => ['value' => $v, 'label' => $l])->values()->all(),
             'outros_grupos' => PequenoGrupo::query()->emAtividade()->where('congregacao_id', $grupo->congregacao_id)->whereKeyNot($grupo->id)->orderBy('nome')->get(['id', 'nome'])
                 ->map(fn (PequenoGrupo $g): array => ['value' => (string) $g->id, 'label' => $g->nome])->all(),
         ]);

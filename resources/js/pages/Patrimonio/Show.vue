@@ -4,6 +4,7 @@ import {
     ArrowLeftRight,
     HandHelping,
     Paperclip,
+    Pencil,
     Tag,
     Trash2,
     Wrench,
@@ -14,6 +15,8 @@ import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import Modal from '@/components/Modal.vue';
 import MoneyInput from '@/components/MoneyInput.vue';
 import PageHero from '@/components/PageHero.vue';
+import BemFormModal from '@/components/patrimonio/BemFormModal.vue';
+import type { OpcoesDoBem } from '@/components/patrimonio/BemFormModal.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
@@ -37,6 +40,11 @@ const props = defineProps<{
         doador: string | null;
         documento: string | null;
         congregacao_id: number;
+        categoria_id: number | null;
+        departamento_id: number | null;
+        responsavel_membro_id: number | null;
+        fornecedor_id: number | null;
+        forma_aquisicao: string;
         motivo_baixa: string | null;
         lancamento_baixa_id: number | null;
         categoria: string | null;
@@ -73,12 +81,7 @@ const props = defineProps<{
         custo: string | null;
     }[];
     ver_valor: boolean;
-    opcoes: {
-        setores: (Opcao & { congregacao_id: number })[];
-        congregacoes: Opcao[];
-        motivos: Opcao[];
-        membros: Opcao[];
-    } | null;
+    opcoes: (OpcoesDoBem & { motivos: Opcao[] }) | null;
     contas: Opcao[];
 }>();
 
@@ -94,6 +97,7 @@ defineOptions({
 const { pode } = usePermissoes();
 const { confirmAction, confirmDelete, toastError } = useSwal();
 const emUso = computed(() => props.bem.status !== 'baixado');
+const modalEdicao = ref(false);
 const aberto = ref<'transferir' | 'emprestar' | 'baixar' | 'venda' | null>(
     null,
 );
@@ -173,6 +177,15 @@ function anexar(evento: Event, tipo: string): void {
                     <Tag class="size-4" />
                     Etiqueta
                 </a>
+                <button
+                    v-if="pode('patrimonio.editar') && opcoes"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    @click="modalEdicao = true"
+                >
+                    <Pencil class="size-4" />
+                    Editar bem
+                </button>
             </template>
         </PageHero>
 
@@ -578,4 +591,12 @@ function anexar(evento: Event, tipo: string): void {
             </button>
         </form>
     </Modal>
+
+    <BemFormModal
+        v-if="opcoes"
+        :open="modalEdicao"
+        :bem="bem"
+        :opcoes="opcoes"
+        @close="modalEdicao = false"
+    />
 </template>

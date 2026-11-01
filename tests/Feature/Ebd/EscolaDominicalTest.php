@@ -333,4 +333,26 @@ class EscolaDominicalTest extends TestCase
             $this->actingAs($secretaria)->get($url)->assertOk();
         }
     }
+
+    public function test_edicao_da_classe_muda_os_dados_e_inativa(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->put(route('ebd.classes.update', $this->jovens), [
+            'congregacao_id' => $this->sede->id, 'nome' => 'Jovens e adolescentes', 'idade_minima' => 12, 'idade_maxima' => 29, 'ordem' => 3, 'ativa' => false,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->jovens->refresh();
+        $this->assertSame('Jovens e adolescentes', $this->jovens->nome);
+        $this->assertSame(12, $this->jovens->idade_minima);
+        $this->assertFalse($this->jovens->ativa);
+    }
+
+    public function test_ficha_da_classe_entrega_os_campos_de_edicao(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->get(route('ebd.classes.show', $this->jovens))->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina->where('classe.idade_minima', 15)->where('classe.ativa', true)->where('classe.ordem', 1));
+    }
 }

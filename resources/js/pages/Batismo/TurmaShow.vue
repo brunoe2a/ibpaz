@@ -6,11 +6,14 @@ import {
     Check,
     ClipboardCheck,
     Droplets,
+    Pencil,
     Trash2,
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 import { hojeIso } from '@/lib/datas';
+import TurmaFormModal from '@/components/batismo/TurmaFormModal.vue';
+import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
@@ -45,6 +48,7 @@ const props = defineProps<{
     turma: {
         id: number;
         nome: string;
+        congregacao_id: number | null;
         congregacao_nome: string | null;
         professor: string | null;
         data_inicio: string | null;
@@ -56,6 +60,8 @@ const props = defineProps<{
     };
     aulas: Aula[];
     candidatos: CandidatoDaTurma[];
+    congregacoes: OpcaoCongregacao[];
+    opcoes: { status_turma: { value: string; label: string }[] };
 }>();
 
 defineOptions({
@@ -68,6 +74,7 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
+const modalEdicao = ref(false);
 const { confirmDelete, confirmAction, toastError } = useSwal();
 
 const presencaMedia = computed(() => {
@@ -110,6 +117,13 @@ function salvarAula(): void {
         },
         onError: () => toastError('Confira os campos destacados.'),
     });
+}
+
+function removerTurma(): void {
+    void confirmDelete(
+        `A turma ${props.turma.nome} será removida.`,
+        turmasRoutes.destroy.url(props.turma.id),
+    );
 }
 
 function removerAula(aula: Aula): void {
@@ -263,6 +277,25 @@ const quantosViramMembros = computed(
                 >
                     <Droplets class="size-4" />
                     Batizar turma
+                </button>
+                <button
+                    v-if="pode('batismo.editar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="modalEdicao = true"
+                >
+                    <Pencil class="size-4" />
+                    Editar turma
+                </button>
+                <!-- O controller recusa turma com candidatos: o botão só aparece quando a exclusão é possível. -->
+                <button
+                    v-if="pode('batismo.deletar') && candidatos.length === 0"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-destructive/30 px-4 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+                    @click="removerTurma"
+                >
+                    <Trash2 class="size-4" />
+                    Remover turma
                 </button>
             </template>
         </PageHero>
@@ -639,4 +672,12 @@ const quantosViramMembros = computed(
             </button>
         </template>
     </Modal>
+
+    <TurmaFormModal
+        :open="modalEdicao"
+        :turma="turma"
+        :congregacoes="congregacoes"
+        :status="opcoes.status_turma"
+        @close="modalEdicao = false"
+    />
 </template>

@@ -6,6 +6,7 @@ import {
     Clock,
     LayoutGrid,
     Paperclip,
+    Pencil,
     Plus,
     Search,
     Trash2,
@@ -200,6 +201,30 @@ function salvarSetor(): void {
         preserveScroll: true,
         onSuccess: () => {
             formSetor.reset();
+        },
+        onError: () => toastError('Confira os campos destacados.'),
+    });
+}
+
+const setorEmEdicao = ref<Setor | null>(null);
+const formEdicaoSetor = useForm({ nome: '', ativo: true });
+
+function editarSetor(setor: Setor): void {
+    formEdicaoSetor.clearErrors();
+    formEdicaoSetor.nome = setor.nome;
+    formEdicaoSetor.ativo = setor.ativo;
+    setorEmEdicao.value = setor;
+}
+
+function salvarEdicaoSetor(): void {
+    if (setorEmEdicao.value === null) {
+        return;
+    }
+
+    formEdicaoSetor.put(setoresRoutes.update.url(setorEmEdicao.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            setorEmEdicao.value = null;
         },
         onError: () => toastError('Confira os campos destacados.'),
     });
@@ -645,7 +670,39 @@ const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
         @close="modalSetores = false"
     >
         <div
-            v-if="pode('manutencao.cadastrar')"
+            v-if="setorEmEdicao"
+            class="mb-4 flex flex-col gap-3 rounded-[10px] border border-dashed border-border p-4"
+        >
+            <CampoTexto
+                v-model="formEdicaoSetor.nome"
+                label="Editar setor"
+                :error="formEdicaoSetor.errors.nome"
+            />
+            <CheckboxField
+                v-model="formEdicaoSetor.ativo"
+                label="Setor ativo"
+                description="Inativo, ele deixa de aparecer para novos chamados."
+            />
+            <div class="flex justify-end gap-2">
+                <button
+                    type="button"
+                    class="rounded-[10px] border border-border px-4 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="setorEmEdicao = null"
+                >
+                    Cancelar
+                </button>
+                <button
+                    type="button"
+                    :disabled="formEdicaoSetor.processing"
+                    class="rounded-[10px] bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                    @click="salvarEdicaoSetor"
+                >
+                    Salvar alterações
+                </button>
+            </div>
+        </div>
+        <div
+            v-else-if="pode('manutencao.cadastrar')"
             class="mb-4 flex flex-col gap-3 rounded-[10px] border border-dashed border-border p-4"
         >
             <CampoTexto
@@ -691,8 +748,20 @@ const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
                     <StatusTag :tone="setor.ativo ? 'success' : 'neutral'">
                         {{ setor.ativo ? 'Ativo' : 'Inativo' }}
                     </StatusTag>
-                    <MenuDeAcoes v-if="pode('manutencao.deletar')">
+                    <MenuDeAcoes
+                        v-if="
+                            pode('manutencao.editar') ||
+                            pode('manutencao.deletar')
+                        "
+                    >
                         <ItemDeAcao
+                            v-if="pode('manutencao.editar')"
+                            :icone="Pencil"
+                            rotulo="Editar setor"
+                            @selecionar="editarSetor(setor)"
+                        />
+                        <ItemDeAcao
+                            v-if="pode('manutencao.deletar')"
                             :icone="Trash2"
                             rotulo="Remover setor"
                             destrutivo

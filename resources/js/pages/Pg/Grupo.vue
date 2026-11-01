@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { Pencil } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 import Abas from '@/components/Abas.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
@@ -8,6 +9,7 @@ import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import GraficoCard from '@/components/GraficoCard.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
+import PgFormModal from '@/components/pg/PgFormModal.vue';
 import PessoaSelect from '@/components/PessoaSelect.vue';
 import type { PessoaEncontrada } from '@/components/PessoaSelect.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -33,6 +35,12 @@ const props = defineProps<{
         status: string;
         status_rotulo: string;
         regiao: string | null;
+        regiao_id: number | null;
+        congregacao_id: number;
+        publico: string;
+        dia_semana: number | null;
+        horario: string | null;
+        anfitriao_membro_id: number | null;
         anfitriao: string | null;
         endereco: string | null;
         bairro: string | null;
@@ -60,6 +68,8 @@ const props = defineProps<{
     }[];
     evolucao: { rotulos: string[]; valores: number[] };
     membros: Opcao[];
+    regioes: Opcao[];
+    publicos: Opcao[];
     outros_grupos: Opcao[];
 }>();
 
@@ -76,6 +86,7 @@ const { pode } = usePermissoes();
 const { confirmAction, toastError } = useSwal();
 
 const aba = ref('reunioes');
+const modalEdicao = ref(false);
 
 const ativos = computed(() => props.participantes.filter((p) => !p.saida));
 
@@ -193,6 +204,15 @@ function encerrar(): void {
         >
             <template #actions>
                 <StatusTag tone="info">{{ grupo.status_rotulo }}</StatusTag>
+                <button
+                    v-if="pode('pequenos-grupos.editar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium"
+                    @click="modalEdicao = true"
+                >
+                    <Pencil class="size-4" />
+                    Editar PG
+                </button>
                 <template
                     v-if="
                         pode('pequenos-grupos.editar') &&
@@ -466,4 +486,14 @@ function encerrar(): void {
             </button>
         </div>
     </Modal>
+
+    <PgFormModal
+        :open="modalEdicao"
+        :grupo="grupo"
+        :regioes="regioes"
+        :publicos="publicos"
+        :membros="membros"
+        :ve-endereco="ve_endereco"
+        @close="modalEdicao = false"
+    />
 </template>

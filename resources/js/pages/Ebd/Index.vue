@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     BookOpen,
     CalendarDays,
@@ -8,11 +8,10 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { ref } from 'vue';
+import ClasseFormModal from '@/components/ebd/ClasseFormModal.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
-import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import GraficoCard from '@/components/GraficoCard.vue';
-import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
@@ -64,24 +63,6 @@ const { pode, veTodasCongregacoes } = usePermissoes();
 const { toastError } = useSwal();
 
 const modal = ref(false);
-const form = useForm({
-    congregacao_id: props.congregacao_id,
-    nome: '',
-    idade_minima: null as number | null,
-    idade_maxima: null as number | null,
-    ordem: 0,
-});
-
-function salvar(): void {
-    form.post(ebd.classes.store.url(), {
-        preserveScroll: true,
-        onError: () => toastError('Confira os campos destacados.'),
-        onSuccess: () => {
-            modal.value = false;
-            form.reset();
-        },
-    });
-}
 
 function navegar(mudanca: Record<string, string | number | null>): void {
     router.get(
@@ -264,49 +245,9 @@ function enviarOferta(): void {
         </div>
     </div>
 
-    <Modal :open="modal" title="Nova classe" @close="modal = false">
-        <form class="flex flex-col gap-4" @submit.prevent="salvar">
-            <CampoTexto
-                v-model="form.nome"
-                label="Nome"
-                :error="form.errors.nome"
-            />
-            <div class="grid grid-cols-3 gap-3">
-                <div>
-                    <label class="field-label">Idade mínima</label>
-                    <input
-                        v-model.number="form.idade_minima"
-                        type="number"
-                        min="0"
-                        class="field-input"
-                    />
-                </div>
-                <div>
-                    <label class="field-label">Idade máxima</label>
-                    <input
-                        v-model.number="form.idade_maxima"
-                        type="number"
-                        min="0"
-                        class="field-input"
-                    />
-                </div>
-                <div>
-                    <label class="field-label">Ordem</label>
-                    <input
-                        v-model.number="form.ordem"
-                        type="number"
-                        min="0"
-                        class="field-input"
-                    />
-                </div>
-            </div>
-            <button
-                type="submit"
-                class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
-                :disabled="form.processing"
-            >
-                Criar
-            </button>
-        </form>
-    </Modal>
+    <ClasseFormModal
+        :open="modal"
+        :congregacao-id="congregacao_id"
+        @close="modal = false"
+    />
 </template>

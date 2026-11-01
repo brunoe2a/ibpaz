@@ -338,4 +338,33 @@ class BatismoTest extends TestCase
         $this->assertStringContainsString('uso exclusivo da IBPaz', $html);
         $this->assertStringContainsString('Deseja se tornar membro', $html);
     }
+
+    public function test_secretaria_edita_a_turma_de_batismo(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $turma = TurmaBatismo::factory()->create();
+
+        $this->actingAs($secretaria)->put(route('turmas-batismo.update', $turma), [
+            'congregacao_id' => $turma->congregacao_id, 'nome' => 'Turma renomeada', 'status' => 'encerrada', 'professor' => 'Pr. Paulo',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $turma->refresh();
+        $this->assertSame('Turma renomeada', $turma->nome);
+        $this->assertSame('Pr. Paulo', $turma->professor);
+        $this->assertSame('encerrada', $turma->status->value);
+    }
+
+    public function test_turma_com_candidatos_nao_e_excluida_e_vazia_e(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $comCandidato = TurmaBatismo::factory()->create();
+        CandidatoBatismo::factory()->create(['turma_batismo_id' => $comCandidato->id]);
+        $vazia = TurmaBatismo::factory()->create();
+
+        $this->actingAs($admin)->delete(route('turmas-batismo.destroy', $comCandidato))->assertRedirect();
+        $this->assertModelExists($comCandidato);
+
+        $this->actingAs($admin)->delete(route('turmas-batismo.destroy', $vazia))->assertRedirect(route('batismo.index'));
+        $this->assertSoftDeleted($vazia);
+    }
 }

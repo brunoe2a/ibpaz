@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { Trash2 } from 'lucide-vue-next';
+import { Pencil, Trash2 } from 'lucide-vue-next';
+import { ref } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import Modal from '@/components/Modal.vue';
 import MoneyInput from '@/components/MoneyInput.vue';
 import PageHero from '@/components/PageHero.vue';
 import { useSwal } from '@/composables/useSwal';
@@ -46,6 +49,39 @@ const config = useForm({
     plano_venda_id: props.configuracao?.plano_venda_id ?? null,
 });
 
+type Categoria = (typeof props.categorias)[number];
+
+const editando = ref<Categoria | null>(null);
+const edicao = useForm({
+    nome: '',
+    tipo: 'equipamento' as string | null,
+    vida_util_meses: '120',
+    ativa: true,
+});
+
+function editar(item: Categoria): void {
+    edicao.clearErrors();
+    edicao.nome = item.nome;
+    edicao.tipo = item.tipo;
+    edicao.vida_util_meses = String(item.vida_util_meses);
+    edicao.ativa = item.ativa;
+    editando.value = item;
+}
+
+function salvarEdicao(): void {
+    if (editando.value === null) {
+        return;
+    }
+
+    edicao.put(patrimonio.categorias.update.url(editando.value.id), {
+        preserveScroll: true,
+        onError: () => toastError('Confira os campos destacados.'),
+        onSuccess: () => {
+            editando.value = null;
+        },
+    });
+}
+
 function salvar(): void {
     form.post(patrimonio.categorias.store.url(), {
         preserveScroll: true,
@@ -73,19 +109,29 @@ function salvar(): void {
                 :class="{ 'opacity-50': !item.ativa }"
             >
                 <span> {{ item.nome }}, {{ item.vida_util_meses }} meses </span>
-                <button
-                    type="button"
-                    aria-label="Remover categoria"
-                    class="text-destructive"
-                    @click="
-                        confirmDelete(
-                            'Com bens, a categoria é só inativada.',
-                            patrimonio.categorias.destroy.url(item.id),
-                        )
-                    "
-                >
-                    <Trash2 class="size-4" />
-                </button>
+                <span class="flex items-center gap-3">
+                    <button
+                        type="button"
+                        aria-label="Editar categoria"
+                        class="text-muted-foreground hover:text-foreground"
+                        @click="editar(item)"
+                    >
+                        <Pencil class="size-4" />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label="Remover categoria"
+                        class="text-destructive"
+                        @click="
+                            confirmDelete(
+                                'Com bens, a categoria é só inativada.',
+                                patrimonio.categorias.destroy.url(item.id),
+                            )
+                        "
+                    >
+                        <Trash2 class="size-4" />
+                    </button>
+                </span>
             </div>
             <form
                 class="grid items-end gap-3 sm:grid-cols-4"
@@ -146,4 +192,55 @@ function salvar(): void {
             </button>
         </form>
     </div>
+
+    <Modal
+        :open="editando !== null"
+        title="Editar categoria"
+        eyebrow="Patrimônio"
+        @close="editando = null"
+    >
+        <form class="flex flex-col gap-4" @submit.prevent="salvarEdicao">
+            <CampoTexto
+                v-model="edicao.nome"
+                label="Nome"
+                :error="edicao.errors.nome"
+            />
+            <CampoSelect
+                v-model="edicao.tipo"
+                label="Tipo"
+                :opcoes="tipos"
+                :rotulo-vazio="null"
+                :error="edicao.errors.tipo"
+            />
+            <CampoTexto
+                v-model="edicao.vida_util_meses"
+                label="Vida útil (meses)"
+                type="number"
+                :error="edicao.errors.vida_util_meses"
+            />
+            <CheckboxField
+                v-model="edicao.ativa"
+                label="Categoria ativa"
+                description="Inativa, ela deixa de aparecer ao cadastrar bens."
+            />
+        </form>
+
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="editando = null"
+            >
+                Cancelar
+            </button>
+            <button
+                type="button"
+                :disabled="edicao.processing"
+                class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                @click="salvarEdicao"
+            >
+                {{ edicao.processing ? 'Salvando...' : 'Salvar alterações' }}
+            </button>
+        </template>
+    </Modal>
 </template>

@@ -5,6 +5,7 @@ import {
     Camera,
     History,
     ListChecks,
+    Pencil,
     Receipt,
     Repeat,
     Trash2,
@@ -13,6 +14,7 @@ import { computed, ref } from 'vue';
 import { hojeIso } from '@/lib/datas';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
+import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import InputError from '@/components/InputError.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
@@ -50,6 +52,10 @@ const props = defineProps<{
         id: number;
         titulo: string;
         descricao: string | null;
+        setor_id: number;
+        congregacao_id: number;
+        responsavel_id: number | null;
+        prioridade: string;
         setor_nome: string | null;
         congregacao_nome: string | null;
         aberto_por: string | null;
@@ -69,6 +75,8 @@ const props = defineProps<{
     };
     anexos: Anexo[];
     movimentos: Movimento[];
+    responsaveis: { value: string; label: string }[];
+    opcoes: { prioridades: { value: string; label: string }[] };
 }>();
 
 defineOptions({
@@ -132,6 +140,46 @@ function salvarMover(): void {
         preserveScroll: true,
         onSuccess: () => {
             modalMover.value = false;
+        },
+        onError: () => toastError('Confira os campos destacados.'),
+    });
+}
+
+// -------------------------------------------------------------- Edição
+const modalEdicao = ref(false);
+
+// Congregação e setor ficam como estão: o bem do chamado pertence ao setor.
+const formEdicao = useForm({
+    congregacao_id: 0,
+    setor_id: 0,
+    titulo: '',
+    descricao: null as string | null,
+    prioridade: '' as string | null,
+    responsavel_id: null as string | null,
+    data_abertura: '' as string | null,
+    data_prevista: null as string | null,
+});
+
+function abrirEdicao(): void {
+    const c = props.chamado;
+    formEdicao.clearErrors();
+    formEdicao.congregacao_id = c.congregacao_id;
+    formEdicao.setor_id = c.setor_id;
+    formEdicao.titulo = c.titulo;
+    formEdicao.descricao = c.descricao;
+    formEdicao.prioridade = c.prioridade;
+    formEdicao.responsavel_id =
+        c.responsavel_id !== null ? String(c.responsavel_id) : null;
+    formEdicao.data_abertura = c.data_abertura;
+    formEdicao.data_prevista = c.data_prevista;
+    modalEdicao.value = true;
+}
+
+function salvarEdicao(): void {
+    formEdicao.put(manutencaoRoutes.update.url(props.chamado.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            modalEdicao.value = false;
         },
         onError: () => toastError('Confira os campos destacados.'),
     });
@@ -225,6 +273,15 @@ function excluirChamado(): void {
                     <ListChecks class="size-4" />
                     Criar tarefa
                 </Link>
+                <button
+                    v-if="pode('manutencao.editar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="abrirEdicao"
+                >
+                    <Pencil class="size-4" />
+                    Editar chamado
+                </button>
                 <button
                     v-if="pode('manutencao.editar')"
                     type="button"
@@ -557,6 +614,75 @@ function excluirChamado(): void {
                 @click="enviarFotos"
             >
                 {{ formFotos.processing ? 'Enviando...' : 'Enviar' }}
+            </button>
+        </template>
+    </Modal>
+
+    <!-- Modal: editar chamado -->
+    <Modal
+        :open="modalEdicao"
+        title="Editar chamado"
+        eyebrow="Manutenção"
+        max-width="xl"
+        @close="modalEdicao = false"
+    >
+        <form class="flex flex-col gap-4" @submit.prevent="salvarEdicao">
+            <CampoTexto
+                v-model="formEdicao.titulo"
+                label="Título"
+                :error="formEdicao.errors.titulo"
+            />
+            <CampoArea
+                v-model="formEdicao.descricao"
+                label="Descrição"
+                :error="formEdicao.errors.descricao"
+            />
+            <div class="grid gap-4 sm:grid-cols-2">
+                <CampoSelect
+                    v-model="formEdicao.prioridade"
+                    label="Prioridade"
+                    :opcoes="opcoes.prioridades"
+                    :rotulo-vazio="null"
+                    :error="formEdicao.errors.prioridade"
+                />
+                <CampoSelect
+                    v-model="formEdicao.responsavel_id"
+                    label="Responsável"
+                    :opcoes="responsaveis"
+                    rotulo-vazio="Sem responsável"
+                    :error="formEdicao.errors.responsavel_id"
+                />
+                <CampoData
+                    v-model="formEdicao.data_abertura"
+                    label="Data de abertura"
+                    :error="formEdicao.errors.data_abertura"
+                />
+                <CampoData
+                    v-model="formEdicao.data_prevista"
+                    label="Previsão"
+                    :error="formEdicao.errors.data_prevista"
+                />
+            </div>
+            <InputError :message="formEdicao.errors.setor_id" />
+        </form>
+
+        <template #footer>
+            <button
+                type="button"
+                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                @click="modalEdicao = false"
+            >
+                Cancelar
+            </button>
+            <button
+                type="button"
+                :disabled="formEdicao.processing"
+                class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                @click="salvarEdicao"
+            >
+                {{
+                    formEdicao.processing ? 'Salvando...' : 'Salvar alterações'
+                }}
             </button>
         </template>
     </Modal>

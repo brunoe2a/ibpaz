@@ -376,4 +376,45 @@ class PatrimonioTest extends TestCase
         $this->assertTrue($this->sede->temVinculos());
         $this->assertSame(0, Inventario::count());
     }
+
+    public function test_edicao_do_bem_grava_os_dados_e_nao_move_de_setor(): void
+    {
+        $bem = $this->bem();
+
+        $this->actingAs($this->pastor)->put(route('patrimonio.update', $bem), [
+            'categoria_id' => $this->categoria->id, 'nome' => 'Mesa digital', 'marca' => 'Yamaha', 'forma_aquisicao' => 'compra',
+            'valor_aquisicao' => '750.00', 'setor_id' => $this->cozinha->id, 'congregacao_id' => $this->filial->id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $bem->refresh();
+        $this->assertSame('Mesa digital', $bem->nome);
+        $this->assertSame('Yamaha', $bem->marca);
+        $this->assertSame('750.00', $bem->valor_aquisicao);
+        // Setor e congregação só mudam por transferência, com histórico.
+        $this->assertSame($this->templo->id, $bem->setor_id);
+        $this->assertSame($this->sede->id, $bem->congregacao_id);
+    }
+
+    public function test_ficha_do_bem_entrega_os_ids_para_o_formulario_de_edicao(): void
+    {
+        $bem = $this->bem();
+
+        $this->actingAs($this->pastor)->get(route('patrimonio.show', $bem))->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->where('bem.categoria_id', $this->categoria->id)
+                ->where('bem.forma_aquisicao', 'compra')
+                ->has('opcoes.categorias')->has('opcoes.fornecedores')->has('opcoes.departamentos'));
+    }
+
+    public function test_edicao_de_categoria_altera_e_inativa(): void
+    {
+        $this->actingAs($this->pastor)->put(route('patrimonio.categorias.update', $this->categoria), [
+            'nome' => 'Áudio', 'tipo' => 'equipamento', 'vida_util_meses' => 60, 'ativa' => false,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->categoria->refresh();
+        $this->assertSame('Áudio', $this->categoria->nome);
+        $this->assertSame(60, $this->categoria->vida_util_meses);
+        $this->assertFalse($this->categoria->ativa);
+    }
 }

@@ -122,6 +122,7 @@ class BemController extends Controller
                 'departamento' => $bem->departamento?->nome,
                 'responsavel' => $bem->responsavel?->nome,
                 'fornecedor' => $veValor ? $bem->fornecedor?->nome : null,
+                'fornecedor_id' => $veValor ? $bem->fornecedor_id : null,
                 'data_aquisicao' => $bem->data_aquisicao?->toDateString(),
                 'garantia_ate' => $bem->garantia_ate?->toDateString(),
                 'previsao_devolucao' => $bem->previsao_devolucao?->toDateString(),

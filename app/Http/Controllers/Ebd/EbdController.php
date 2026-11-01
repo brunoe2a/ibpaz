@@ -155,7 +155,7 @@ class EbdController extends Controller
             ->sortBy(fn (EbdMatricula $m): string => (string) $m->pessoaNome());
 
         return inertia('Ebd/Classe', [
-            'classe' => $classe->only(['id', 'nome', 'congregacao_id']),
+            'classe' => $classe->only(['id', 'nome', 'congregacao_id', 'idade_minima', 'idade_maxima', 'ordem', 'ativa']),
             'periodo' => $periodo?->only(['id', 'nome', 'status']),
             'periodos' => EbdPeriodo::query()->where('congregacao_id', $classe->congregacao_id)->orderByDesc('inicio')->get(['id', 'nome'])
                 ->map(fn (EbdPeriodo $p): array => ['value' => (string) $p->id, 'label' => $p->nome])->all(),

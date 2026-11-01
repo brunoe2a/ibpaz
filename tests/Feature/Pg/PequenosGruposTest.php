@@ -422,4 +422,29 @@ class PequenosGruposTest extends TestCase
             $this->actingAs($admin)->get($url)->assertOk();
         }
     }
+
+    public function test_edicao_do_pg_muda_os_dados_e_preserva_o_endereco_nao_enviado(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $anfitriao = $this->membro('Anfitriã');
+
+        $this->actingAs($admin)->put(route('pg.update', $this->grupo), [
+            'congregacao_id' => $this->sede->id, 'nome' => 'Esperança Viva', 'publico' => 'jovens',
+            'dia_semana' => 5, 'horario' => '19:30', 'anfitriao_membro_id' => $anfitriao->id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->grupo->refresh();
+        $this->assertSame('Esperança Viva', $this->grupo->nome);
+        $this->assertSame('jovens', $this->grupo->publico);
+        $this->assertSame($anfitriao->id, $this->grupo->anfitriao_membro_id);
+        $this->assertSame('Rua das Flores, 10', $this->grupo->endereco);
+    }
+
+    public function test_ficha_do_pg_entrega_regioes_e_publicos_para_o_formulario(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->get(route('pg.show', $this->grupo))->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina->has('regioes', 1)->has('publicos', 5)->where('grupo.regiao_id', $this->regiao->id));
+    }
 }

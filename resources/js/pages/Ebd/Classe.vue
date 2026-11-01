@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Pencil } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import Abas from '@/components/Abas.vue';
+import ClasseFormModal from '@/components/ebd/ClasseFormModal.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import PageHero from '@/components/PageHero.vue';
@@ -17,7 +19,15 @@ import ebd from '@/routes/ebd';
 type Opcao = { value: string; label: string };
 
 const props = defineProps<{
-    classe: { id: number; nome: string; congregacao_id: number };
+    classe: {
+        id: number;
+        nome: string;
+        congregacao_id: number;
+        idade_minima: number | null;
+        idade_maxima: number | null;
+        ordem: number | null;
+        ativa: boolean;
+    };
     periodo: { id: number; nome: string; status: string } | null;
     periodos: Opcao[];
     alunos: {
@@ -56,6 +66,7 @@ const { pode } = usePermissoes();
 const { toastError } = useSwal();
 
 const aba = ref('alunos');
+const modalEdicao = ref(false);
 const crianca = ref<string | null>(null);
 const transferindo = ref<number | null>(null);
 const destino = ref<string | null>(null);
@@ -183,6 +194,15 @@ function trocarPeriodo(valor: string | null): void {
                 >
                     Excel
                 </a>
+                <button
+                    v-if="pode('ebd.editar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+                    @click="modalEdicao = true"
+                >
+                    <Pencil class="size-4" />
+                    Editar classe
+                </button>
             </template>
         </PageHero>
 
@@ -436,4 +456,10 @@ function trocarPeriodo(valor: string | null): void {
             </table>
         </section>
     </div>
+
+    <ClasseFormModal
+        :open="modalEdicao"
+        :classe="classe"
+        @close="modalEdicao = false"
+    />
 </template>

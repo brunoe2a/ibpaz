@@ -14,11 +14,10 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { hojeIso } from '@/lib/datas';
+import TurmaFormModal from '@/components/batismo/TurmaFormModal.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
-import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
-import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
@@ -141,32 +140,6 @@ function inscreverMembro(): void {
     );
 }
 
-const formTurma = useForm({
-    congregacao_id: null as number | null,
-    nome: '',
-    data_inicio: null as string | null,
-    data_fim: null as string | null,
-    professor: null as string | null,
-    status: 'aberta',
-    observacoes: null as string | null,
-});
-
-function abrirNovaTurma(): void {
-    formTurma.reset();
-    formTurma.clearErrors();
-    formTurma.status = 'aberta';
-    modalTurma.value = true;
-}
-
-function salvarTurma(): void {
-    formTurma.post(turmasRoutes.store.url(), {
-        onSuccess: () => {
-            modalTurma.value = false;
-        },
-        onError: () => toastError('Confira os campos destacados.'),
-    });
-}
-
 // -------------------------------------------------- Registrar batismo (1)
 const modalBatismo = ref(false);
 const candidatoSelecionado = ref<Candidato | null>(null);
@@ -244,7 +217,7 @@ const opcoesDeTurma = computed(() => opcoesPorNome(props.turmas));
                     v-if="pode('batismo.cadastrar')"
                     type="button"
                     class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                    @click="abrirNovaTurma"
+                    @click="modalTurma = true"
                 >
                     <GraduationCap class="size-4" />
                     Nova turma
@@ -595,85 +568,12 @@ const opcoesDeTurma = computed(() => opcoesPorNome(props.turmas));
         </template>
     </Modal>
 
-    <!-- Modal: nova turma -->
-    <Modal
+    <TurmaFormModal
         :open="modalTurma"
-        title="Nova turma de batismo"
-        eyebrow="Aulas e presença"
-        max-width="lg"
+        :congregacoes="congregacoes"
+        :status="opcoes.status_turma"
         @close="modalTurma = false"
-    >
-        <form class="flex flex-col gap-4" @submit.prevent="salvarTurma">
-            <CampoTexto
-                v-model="formTurma.nome"
-                label="Nome da turma"
-                placeholder="Turma 2026.1"
-                :error="formTurma.errors.nome"
-            />
-
-            <div>
-                <label class="field-label">Congregação</label>
-                <CongregacaoSelect
-                    v-model="formTurma.congregacao_id"
-                    :congregacoes="congregacoes"
-                    class="mt-1"
-                />
-                <InputError :message="formTurma.errors.congregacao_id" />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <CampoData
-                    v-model="formTurma.data_inicio"
-                    label="Início"
-                    :error="formTurma.errors.data_inicio"
-                />
-                <CampoData
-                    v-model="formTurma.data_fim"
-                    label="Término"
-                    :error="formTurma.errors.data_fim"
-                />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <CampoTexto
-                    v-model="formTurma.professor"
-                    label="Professor"
-                    :error="formTurma.errors.professor"
-                />
-                <CampoSelect
-                    v-model="formTurma.status"
-                    label="Situação"
-                    :opcoes="opcoes.status_turma"
-                    :rotulo-vazio="null"
-                    :error="formTurma.errors.status"
-                />
-            </div>
-
-            <CampoArea
-                v-model="formTurma.observacoes"
-                label="Observações"
-                :error="formTurma.errors.observacoes"
-            />
-        </form>
-
-        <template #footer>
-            <button
-                type="button"
-                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                @click="modalTurma = false"
-            >
-                Cancelar
-            </button>
-            <button
-                type="button"
-                :disabled="formTurma.processing"
-                class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-                @click="salvarTurma"
-            >
-                {{ formTurma.processing ? 'Criando...' : 'Criar turma' }}
-            </button>
-        </template>
-    </Modal>
+    />
 
     <!-- Modal: registrar batismo -->
     <Modal
