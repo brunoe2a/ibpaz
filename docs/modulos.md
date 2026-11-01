@@ -251,6 +251,22 @@ Criança só sai com quem pode retirá-la. `criancas` é cadastro próprio, porq
 
 **Proteção.** Alergias, medicamentos, necessidades e observações ficam criptografados e fora de Excel, PDF de lista, campanha e lembrete. Etiqueta leva primeiro nome, sala e código. Abrir a ficha fica no log. Foto só com `autoriza_imagem`, e tirar a autorização apaga a foto. Criança fica fora do reconhecimento facial. Responsável anonimizado sai do cadastro, e se a criança ficar sem ninguém a equipe é avisada. `ibpaz:anonimizar-criancas` roda todo dia e anonimiza aos 18 anos (`IBPAZ_INFANTIL_IDADE_LIMITE`), mantendo os check-ins para os números.
 
+## Escola Dominical
+
+Períodos, classes, professores, matrículas de membro, visitante ou criança, aulas e chamada. Só um período ativo por congregação. Encerrado é leitura, menos para o administrador.
+
+**Chamada.** Idempotente, com `updateOrCreate`. Quem se matriculou depois da aula fica fora da conta dela. Justificada não entra no percentual, e sem chamada o percentual é nulo: "ainda não houve aula" é diferente de "faltou a todas".
+
+**Matrícula.** Uma ativa por período e pessoa, garantida pela coluna `chave_ativa`, que só a ativa preenche. Transferir encerra a matrícula e abre outra, e o histórico fica na classe anterior.
+
+**Promoção.** A tela sugere a classe da idade em Cuiabá, permite ajustar cada aluno e só grava ao confirmar, numa transação. Rodar de novo não duplica. Quem fica sem classe não segue.
+
+**Oferta.** "Enviar oferta à tesouraria" soma as ofertas do domingo e abre uma contagem de culto, sem lançamento direto: a dupla conferência continua. Aula enviada não muda de oferta nem entra de novo na soma.
+
+**Faltas.** Três faltas seguidas põem o aluno em "Precisa de contato", e o titular recebe lembrete. Nada vai para o aluno. Outro lembrete avisa o titular, no domingo à tarde, se a chamada não foi lançada.
+
+**Professor.** Age pelo portal, pelo vínculo da ficha com a classe, sem papel novo. Classe alheia dá 404. Vê nome, foto e frequência. Em criança com dado de saúde vê só "ver orientação com o departamento infantil".
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

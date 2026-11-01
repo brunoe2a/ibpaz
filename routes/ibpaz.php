@@ -10,6 +10,7 @@ use App\Http\Controllers\ComunicacaoController;
 use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\CozinhaController;
 use App\Http\Controllers\DepartamentoController;
+use App\Http\Controllers\Ebd\EbdController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\Financeiro\CadastrosController;
 use App\Http\Controllers\Financeiro\ConciliacaoController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\PortalContribuicaoController;
+use App\Http\Controllers\PortalEbdController;
 use App\Http\Controllers\PortalFilhosController;
 use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortariaController;
@@ -718,6 +720,40 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->middleware('permission:contribuicoes.editar')->name('contribuicoes.estornar');
     });
 
+    // ---------------------------------------------------- Escola Dominical
+    Route::prefix('ebd')->name('ebd.')->group(function (): void {
+        Route::middleware('permission:ebd.visualizar')->group(function (): void {
+            Route::get('/', [EbdController::class, 'index'])->name('index');
+            Route::get('periodos', [EbdController::class, 'periodos'])->name('periodos.index');
+            Route::get('classes/{classe}', [EbdController::class, 'classe'])->name('classes.show');
+            Route::get('classes/{classe}/chamada', [EbdController::class, 'chamada'])->name('classes.chamada');
+            Route::get('classes/{classe}/caderneta', [EbdController::class, 'caderneta'])->name('classes.caderneta');
+            Route::get('classes/{classe}/excel', [EbdController::class, 'alunosExcel'])->name('classes.excel');
+            Route::get('quadro', [EbdController::class, 'quadroPdf'])->name('quadro');
+            Route::get('periodos/{periodo}/relatorio', [EbdController::class, 'relatorioPeriodo'])->name('periodos.relatorio');
+            Route::get('periodos/{periodo}/promocao', [EbdController::class, 'promocao'])->name('periodos.promocao');
+        });
+
+        Route::middleware('permission:ebd.cadastrar')->group(function (): void {
+            Route::post('classes', [EbdController::class, 'guardarClasse'])->name('classes.store');
+            Route::post('periodos', [EbdController::class, 'guardarPeriodo'])->name('periodos.store');
+            Route::post('classes/{classe}/matriculas', [EbdController::class, 'matricular'])->name('matriculas.store');
+            Route::post('classes/{classe}/professores', [EbdController::class, 'guardarProfessor'])->name('professores.store');
+            Route::post('classes/{classe}/aulas', [EbdController::class, 'guardarAula'])->name('aulas.store');
+        });
+
+        Route::middleware('permission:ebd.editar')->group(function (): void {
+            Route::put('classes/{classe}', [EbdController::class, 'atualizarClasse'])->name('classes.update');
+            Route::post('periodos/{periodo}/status', [EbdController::class, 'mudarPeriodo'])->name('periodos.status');
+            Route::post('periodos/{periodo}/promover', [EbdController::class, 'promover'])->name('periodos.promover');
+            Route::post('classes/{classe}/matriculas/{matricula}/transferir', [EbdController::class, 'transferir'])->name('matriculas.transferir');
+            Route::post('classes/{classe}/matriculas/{matricula}/desistir', [EbdController::class, 'desistir'])->name('matriculas.desistir');
+            Route::delete('classes/{classe}/professores/{professor}', [EbdController::class, 'removerProfessor'])->name('professores.destroy');
+            Route::post('classes/{classe}/aulas/{aula}/chamada', [EbdController::class, 'registrarChamada'])->name('aulas.chamada');
+            Route::post('oferta', [EbdController::class, 'enviarOferta'])->name('oferta');
+        });
+    });
+
     // ---------------------------------------------------- Departamento infantil
     Route::prefix('infantil')->name('infantil.')->group(function (): void {
         Route::middleware('permission:infantil.visualizar')->group(function (): void {
@@ -862,6 +898,9 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
         // Sem ID na URL: vale sempre a ficha de quem esta logado.
+        Route::get('ebd/{classe}', [PortalEbdController::class, 'classe'])->name('ebd.classe');
+        Route::post('ebd/{classe}/chamada', [PortalEbdController::class, 'chamada'])->name('ebd.chamada');
+        Route::post('ebd/{classe}/matriculas', [PortalEbdController::class, 'matricular'])->name('ebd.matricular');
         Route::post('filhos', [PortalFilhosController::class, 'store'])->name('filhos.store');
         Route::post('filhos/trazer', [PortalFilhosController::class, 'trazer'])->name('filhos.trazer');
         Route::put('filhos/{crianca}', [PortalFilhosController::class, 'update'])->name('filhos.update');

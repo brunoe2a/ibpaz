@@ -20,6 +20,7 @@ use App\Models\Visitante;
 use App\Services\AcessoAoPortal;
 use App\Services\ArquivoDoSistema;
 use App\Services\ConverterVisitanteEmMembro;
+use App\Services\Ebd\EstatisticasDaEbd;
 use App\Services\GerenciarStatusDoMembro;
 use App\Services\ReconhecimentoFacial;
 use App\Services\VinculoDeConjuge;
@@ -150,6 +151,7 @@ class MembroController extends Controller
             ]),
             // A vida da pessoa na igreja, reunida: candidatura ao batismo e
             // transferências saem das próprias tabelas, sem cópia de dado.
+            'ebd' => app(EstatisticasDaEbd::class)->historicoDoMembro($membro),
             'batismos' => $membro->candidaturasAoBatismo->map(fn (CandidatoBatismo $candidato): array => [
                 'id' => $candidato->id,
                 'turma_nome' => $candidato->turma?->nome,

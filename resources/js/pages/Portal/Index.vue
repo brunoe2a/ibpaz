@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     CalendarDays,
     ChefHat,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import MeusFilhos from '@/components/portal/MeusFilhos.vue';
+import * as portalEbd from '@/routes/portal/ebd';
 import type { DadosDosFilhos } from '@/components/portal/MeusFilhos.vue';
 import SecaoContribuir from '@/components/portal/SecaoContribuir.vue';
 import type { DadosDeContribuir } from '@/components/portal/SecaoContribuir.vue';
@@ -51,6 +52,14 @@ const props = defineProps<{
     comunicacoes: { email: boolean; whatsapp: boolean };
     contribuir: DadosDeContribuir;
     filhos: DadosDosFilhos;
+    ebd: {
+        minhas_classes: { id: number; nome: string | null; papel: string }[];
+        minha_turma: {
+            classe: string | null;
+            professor: string | null;
+            percentual: number | null;
+        }[];
+    };
     membro: {
         nome: string;
         foto_url: string | null;
@@ -371,6 +380,39 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
                     </span>
                 </li>
             </ul>
+        </section>
+
+        <section
+            v-if="ebd.minhas_classes.length > 0"
+            class="adm-card flex flex-col gap-3 p-5"
+        >
+            <h2 class="adm-title text-sm">Minhas classes</h2>
+            <Link
+                v-for="classe in ebd.minhas_classes"
+                :key="classe.id"
+                :href="portalEbd.classe.url(classe.id)"
+                class="rounded-[10px] border border-border p-3 text-sm font-medium hover:bg-secondary"
+            >
+                {{ classe.nome }}
+            </Link>
+        </section>
+
+        <section
+            v-if="ebd.minha_turma.length > 0"
+            class="adm-card flex flex-col gap-2 p-5 text-sm"
+        >
+            <h2 class="adm-title text-sm">Minha turma</h2>
+            <p v-for="turma in ebd.minha_turma" :key="turma.classe ?? ''">
+                {{ turma.classe }}
+                <template v-if="turma.professor">
+                    , com {{ turma.professor }}</template
+                >.
+                {{
+                    turma.percentual === null
+                        ? 'Ainda não houve aula.'
+                        : `Frequência: ${turma.percentual}%.`
+                }}
+            </p>
         </section>
 
         <MeusFilhos :dados="filhos" />

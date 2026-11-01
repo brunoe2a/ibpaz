@@ -11,6 +11,7 @@ use App\Models\Campanha;
 use App\Models\CampanhaDestinatario;
 use App\Models\Congregacao;
 use App\Models\Departamento;
+use App\Models\EbdClasse;
 use App\Models\WhatsAppConexao;
 use App\Services\PublicoDaComunicacao;
 use App\Services\WhatsApp\AgendaDeEnvio;
@@ -251,6 +252,8 @@ class CampanhaController extends Controller
                 ->get(['id', 'nome'])
                 ->map(fn (Departamento $d): array => ['value' => (string) $d->id, 'label' => $d->nome])
                 ->all(),
+            'classes_ebd' => EbdClasse::query()->visiveisPara($usuario)->where('ativa', true)->orderBy('ordem')->get(['id', 'nome'])
+                ->map(fn (EbdClasse $c): array => ['value' => (string) $c->id, 'label' => $c->nome])->all(),
             'sexos' => Sexo::paraSelect(),
             'somente_departamento' => $lider,
             'conexoes' => WhatsAppConexao::query()

@@ -98,6 +98,13 @@ const props = defineProps<{
     membro: Ficha;
     historico: LinhaHistorico[];
     departamentos: ParticipacaoEmDepartamento[];
+    ebd: {
+        id: number;
+        classe: string | null;
+        periodo: string | null;
+        status: string;
+        percentual: number | null;
+    }[];
     batismos: CandidaturaAoBatismo[];
     transferencias: TransferenciaDeSaida[];
     opcoes: { status: { value: string; label: string }[] };
@@ -774,12 +781,39 @@ function excluir(): void {
                     dado nenhum.
                 -->
                 <section
-                    v-if="batismos.length > 0 || transferencias.length > 0"
+                    v-if="
+                        batismos.length > 0 ||
+                        transferencias.length > 0 ||
+                        ebd.length > 0
+                    "
                     class="adm-card p-5 sm:p-6"
                 >
                     <div class="mb-4 flex items-center gap-2">
                         <Link2 class="size-4 text-primary" />
                         <h3 class="adm-title text-sm">Vida na igreja</h3>
+                    </div>
+
+                    <div v-if="ebd.length > 0" class="mb-4">
+                        <p class="field-label mb-2">Escola Dominical</p>
+                        <ul class="flex flex-col gap-1 text-[13px]">
+                            <li
+                                v-for="item in ebd"
+                                :key="item.id"
+                                class="flex justify-between gap-3"
+                            >
+                                <span
+                                    >{{ item.classe }} ·
+                                    {{ item.periodo }}</span
+                                >
+                                <span class="text-muted-foreground">
+                                    {{
+                                        item.percentual === null
+                                            ? 'Sem aula ainda'
+                                            : `${item.percentual}%`
+                                    }}
+                                </span>
+                            </li>
+                        </ul>
                     </div>
 
                     <div v-if="batismos.length > 0">

@@ -178,6 +178,10 @@ Contas a pagar, conciliação, orçamento, fornecedores e exportação seguem a 
 
 Módulo restrito a administrador e pastor, com as ações extras `infantil.excepcional` e `infantil.exportar`. O papel `kids` tem só `visualizar` e `cadastrar`: entrada, saída, cadastro mínimo e chamado. Lista de crianças, ficha e salas pedem `infantil.editar`. A tela `/infantil/sessoes/{sessao}/checkin` libera câmera, e por isso se chega a ela por link comum. No portal, `/portal/filhos/*` parte do vínculo da ficha logada, e só o responsável principal altera.
 
+### Escola Dominical
+
+Módulo `ebd`, CRUD para a secretaria. `lider-departamento` tem visualizar, cadastrar e editar, mas o controller só deixa entrar quem lidera o departamento chamado EBD. Professor age só por `/portal/ebd/{classe}`.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

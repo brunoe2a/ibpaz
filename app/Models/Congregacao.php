@@ -58,6 +58,8 @@ class Congregacao extends Model
         ChamadoManutencao::class,
         Departamento::class,
         EscalaRefeicao::class,
+        EbdClasse::class,
+        EbdPeriodo::class,
         Evento::class,
         Membro::class,
         PreCadastro::class,

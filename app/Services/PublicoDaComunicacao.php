@@ -7,6 +7,8 @@ use App\Enums\SituacaoVisitante;
 use App\Enums\StatusMembro;
 use App\Models\Departamento;
 use App\Models\DepartamentoParticipante;
+use App\Models\EbdClasseProfessor;
+use App\Models\EbdMatricula;
 use App\Models\Membro;
 use App\Models\User;
 use App\Models\Visitante;
@@ -114,6 +116,14 @@ class PublicoDaComunicacao
             ->visiveisPara($usuario, $congregacaoId ?: null)
             ->where('status', StatusMembro::Ativo)
             ->when($filtros['sexo'] ?? null, fn ($consulta, $sexo) => $consulta->where('sexo', $sexo))
+            ->when(($filtros['ebd_classe_id'] ?? null) !== null, fn ($consulta) => $consulta->whereIn(
+                'id',
+                EbdMatricula::query()->where('classe_id', (int) $filtros['ebd_classe_id'])->where('status', 'ativa')->whereNotNull('membro_id')->select('membro_id'),
+            ))
+            ->when((bool) ($filtros['ebd_professores'] ?? false), fn ($consulta) => $consulta->whereIn(
+                'id',
+                EbdClasseProfessor::query()->whereHas('periodo', fn ($p) => $p->where('status', 'ativo'))->select('membro_id'),
+            ))
             ->when($departamentos !== null, fn ($consulta) => $consulta->whereIn(
                 'id',
                 DepartamentoParticipante::query()->ativos()->whereIn('departamento_id', $departamentos ?? [])->select('membro_id'),

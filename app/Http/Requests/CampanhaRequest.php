@@ -31,6 +31,8 @@ class CampanhaRequest extends FormRequest
             'publico.congregacao_id' => ['nullable', 'integer'],
             'publico.departamento_ids' => ['array'],
             'publico.departamento_ids.*' => ['integer'],
+            'publico.ebd_classe_id' => ['nullable', 'integer'],
+            'publico.ebd_professores' => ['boolean'],
             'publico.sexo' => ['nullable', Rule::enum(Sexo::class)],
             'publico.idade_min' => ['nullable', 'integer', 'min:0', 'max:120'],
             'publico.idade_max' => ['nullable', 'integer', 'min:0', 'max:120'],

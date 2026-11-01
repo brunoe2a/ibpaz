@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     Baby,
+    BookOpen,
     Building2,
     CalendarDays,
     FileBarChart,
@@ -47,6 +48,7 @@ import * as portal from '@/routes/portal';
 import * as preCadastros from '@/routes/pre-cadastros';
 import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
+import ebd from '@/routes/ebd';
 import financeiro from '@/routes/financeiro';
 import infantil from '@/routes/infantil';
 import * as tarefas from '@/routes/tarefas';
@@ -141,6 +143,22 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'Escola Dominical',
+        icon: BookOpen,
+        items: [
+            {
+                title: 'Painel',
+                href: ebd.index(),
+                permission: 'ebd.visualizar',
+            },
+            {
+                title: 'Períodos',
+                href: ebd.periodos.index(),
+                permission: 'ebd.visualizar',
             },
         ],
     },

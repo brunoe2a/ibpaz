@@ -38,6 +38,7 @@ final class Permissoes
         'financeiro',
         'contribuicoes',
         'infantil',
+        'ebd',
         'relatorios',
     ];
 
@@ -158,7 +159,7 @@ final class Permissoes
         // Secretaria: CRUD completo do que e trabalho de secretaria; o resto so leitura.
         // Pre-cadastro entra aqui porque aprovar ficha nova e, literalmente, o
         // trabalho dela — o Administrador aprova tambem, por herdar tudo.
-        $modulosSecretaria = ['membros', 'pre-cadastros', 'visitantes', 'batismo', 'transferencias', 'calendario', 'agenda', 'tarefas', 'eventos', 'portaria', 'galeria', 'comunicacao'];
+        $modulosSecretaria = ['membros', 'pre-cadastros', 'visitantes', 'batismo', 'transferencias', 'calendario', 'agenda', 'tarefas', 'ebd', 'eventos', 'portaria', 'galeria', 'comunicacao'];
         $secretaria = [];
 
         foreach ($modulosSecretaria as $modulo) {
@@ -181,6 +182,8 @@ final class Permissoes
             'comunicacao.cadastrar',
             'comunicacao.editar',
             'comunicacao.enviar',
+            // O recorte fica no controller: so quem lidera o departamento EBD.
+            ...(in_array('ebd', $modulos, true) ? ['ebd.visualizar', 'ebd.cadastrar', 'ebd.editar'] : []),
         ];
 
         $papeis = [

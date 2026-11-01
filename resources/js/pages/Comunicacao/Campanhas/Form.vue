@@ -19,6 +19,8 @@ type Opcao = { value: string; label: string };
 type Publico = {
     congregacao_id: number | null;
     departamento_ids: number[];
+    ebd_classe_id: string | null;
+    ebd_professores: boolean;
     sexo: string | null;
     idade_min: number | null;
     idade_max: number | null;
@@ -40,6 +42,7 @@ const props = defineProps<{
     congregacoes: OpcaoCongregacao[];
     departamentos: Opcao[];
     sexos: Opcao[];
+    classes_ebd: Opcao[];
     conexoes: Opcao[];
     somente_departamento: boolean;
 }>();
@@ -77,6 +80,8 @@ const form = useForm({
     publico: {
         congregacao_id: null,
         departamento_ids: [],
+        ebd_classe_id: null,
+        ebd_professores: false,
         sexo: null,
         idade_min: null,
         idade_max: null,
@@ -258,6 +263,19 @@ function salvar(): void {
                         />
                     </div>
                 </div>
+
+                <CampoSelect
+                    v-if="!somente_departamento && classes_ebd.length > 0"
+                    v-model="form.publico.ebd_classe_id"
+                    label="Classe da EBD"
+                    :opcoes="classes_ebd"
+                    rotulo-vazio="Todas"
+                />
+                <CheckboxField
+                    v-if="!somente_departamento && classes_ebd.length > 0"
+                    v-model="form.publico.ebd_professores"
+                    label="Só professores da EBD"
+                />
 
                 <CampoSelect
                     v-model="form.publico.sexo"

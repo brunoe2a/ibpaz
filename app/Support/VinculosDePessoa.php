@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\CandidatoBatismo;
+use App\Models\EbdMatricula;
 use App\Services\Infantil\CadastroDeCriancas;
 use Illuminate\Support\Facades\DB;
 
@@ -39,6 +40,8 @@ final class VinculosDePessoa
             // A linha sai em `aposAnonimizarResponsavel`, que avisa se a crianca ficou sozinha.
             'crianca_responsaveis' => ['nome' => null, 'telefone' => null],
             'contagem_itens' => ['membro_id' => null, 'visitante_id' => null],
+            // O historico fica para os numeros da classe; some quem era.
+            'ebd_matriculas' => ['membro_id' => null, 'visitante_id' => null, 'chave_ativa' => null, 'status' => 'desistente'],
             'contribuicao_pagamentos' => [
                 'membro_id' => null, 'visitante_id' => null, 'nome_informado' => null,
                 'email' => null, 'consentimento_ip' => null,
@@ -53,6 +56,20 @@ final class VinculosDePessoa
             DB::table($tabela)
                 ->where('visitante_id', $visitanteId)
                 ->update(['membro_id' => $membroId, 'visitante_id' => null]);
+        }
+
+        self::reatribuirChavesDaEbd($membroId);
+    }
+
+    /** A chave da matricula guardava o visitante. Se o membro ja estava na classe, fica a dele. */
+    private static function reatribuirChavesDaEbd(int $membroId): void
+    {
+        foreach (EbdMatricula::query()->where('membro_id', $membroId)->where('chave_ativa', 'like', '%:v%')->get() as $matricula) {
+            $chave = $matricula->chave();
+
+            EbdMatricula::query()->where('chave_ativa', $chave)->exists()
+                ? $matricula->update(['chave_ativa' => null, 'status' => 'transferida'])
+                : $matricula->update(['chave_ativa' => $chave]);
         }
     }
 

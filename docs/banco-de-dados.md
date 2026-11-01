@@ -242,6 +242,10 @@ só a frequência.
 
 **`infantil_salas`**, **`infantil_sessoes`**, **`infantil_checkins`** (único por sessão e criança, `codigo_retirada` é hash, `tentativas_codigo`, `sem_consentimento`) e **`infantil_chamados`**.
 
+## Escola Dominical
+
+`ebd_periodos`, `ebd_classes`, `ebd_classe_professores`, `ebd_matriculas` (membro, visitante ou criança, com `chave_ativa` única), `ebd_aulas` (única por classe e data, `contagem_id` marca a oferta enviada) e `ebd_presencas` (única por aula e matrícula). `ebd_matriculas` entra em `VinculosDePessoa`.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

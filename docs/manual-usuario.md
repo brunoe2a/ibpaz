@@ -561,6 +561,20 @@ Criança nova? Use o cadastro mínimo, com nome, nascimento, responsável e tele
 
 **Fim do culto.** A sessão só encerra quando todas as crianças tiverem saído.
 
+## Professores da EBD
+
+Abra o portal. Em **Minhas classes**, toque na sua classe.
+
+**Chamada.** Toque no aluno para trocar entre Presente, Justificada e Falta. O que você marca fica salvo no celular, mesmo sem sinal, até clicar em **Enviar chamada**. Preencha também tema, lição, números da aula e oferta.
+
+**Aluno novo.** Digite o nome completo, igual ao cadastro. Se não encontrar, peça à secretaria.
+
+**Precisa de contato.** Quem faltou às três últimas aulas aparece no topo. O aviso vai só para você.
+
+Se aparecer "ver orientação com o departamento infantil", fale com o Kid's antes da aula.
+
+Para a secretaria: ao abrir um período novo, use **Promoção** em Períodos. Confira a lista e grave.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

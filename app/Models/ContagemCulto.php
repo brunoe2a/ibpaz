@@ -36,6 +36,8 @@ class ContagemCulto extends Model
 
     protected $table = 'contagens_culto';
 
+    protected $attributes = ['status' => self::ABERTA];
+
     /** @return array<string, string> */
     protected function casts(): array
     {

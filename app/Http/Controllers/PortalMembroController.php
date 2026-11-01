@@ -7,6 +7,8 @@ use App\Enums\StatusVinculoFoto;
 use App\Models\AlbumFoto;
 use App\Models\Contribuicao;
 use App\Models\ContribuicaoConfiguracao;
+use App\Models\EbdClasseProfessor;
+use App\Models\EbdMatricula;
 use App\Models\Membro;
 use App\Models\Tarefa;
 use App\Services\ArquivoDoSistema;
@@ -58,6 +60,7 @@ class PortalMembroController extends Controller
             'tarefas' => $this->tarefasDe($request),
             'contribuir' => $this->contribuir($membro),
             'filhos' => $this->filhos->resumo($membro),
+            'ebd' => $this->ebd($membro),
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),
@@ -86,6 +89,32 @@ class PortalMembroController extends Controller
                 'prazo' => $tarefa->prazo?->format('Y-m-d'),
             ])
             ->all());
+    }
+
+    /** @return array<string, mixed> */
+    private function ebd(Membro $membro): array
+    {
+        return [
+            'minhas_classes' => array_values(EbdClasseProfessor::query()
+                ->where('membro_id', $membro->id)
+                ->whereHas('periodo', fn ($q) => $q->where('status', 'ativo'))
+                ->with('classe:id,nome')
+                ->get()
+                ->map(fn (EbdClasseProfessor $p): array => ['id' => $p->classe_id, 'nome' => $p->classe?->nome, 'papel' => $p->papel])
+                ->all()),
+            'minha_turma' => array_values(EbdMatricula::query()
+                ->where('membro_id', $membro->id)
+                ->where('status', 'ativa')
+                ->whereHas('periodo', fn ($q) => $q->where('status', 'ativo'))
+                ->with(['classe:id,nome', 'presencas:id,matricula_id,status'])
+                ->get()
+                ->map(fn (EbdMatricula $m): array => [
+                    'classe' => $m->classe?->nome,
+                    'professor' => EbdClasseProfessor::query()->where('classe_id', $m->classe_id)->where('periodo_id', $m->periodo_id)->where('papel', 'titular')->with('membro:id,nome')->first()?->membro?->nome,
+                    'percentual' => $m->percentual(),
+                ])
+                ->all()),
+        ];
     }
 
     /** @return array<string, mixed> */
