@@ -41,7 +41,9 @@ use App\Http\Controllers\Patrimonio\TombamentoController;
 use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\Pg\PessoasController;
 use App\Http\Controllers\Pg\PgController;
+use App\Http\Controllers\Pg\RegioesController;
 use App\Http\Controllers\Pg\RelatoriosController;
+use App\Http\Controllers\Pg\TemasController;
 use App\Http\Controllers\PortalContribuicaoController;
 use App\Http\Controllers\PortalEbdController;
 use App\Http\Controllers\PortalFilhosController;
@@ -823,7 +825,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
         Route::middleware('permission:pequenos-grupos.visualizar')->group(function (): void {
             Route::get('/', [PgController::class, 'index'])->name('index');
             Route::get('organizacao', [PgController::class, 'organizacao'])->name('organizacao');
-            Route::get('temas', [PgController::class, 'temas'])->name('temas.index');
+            Route::get('temas', [TemasController::class, 'index'])->name('temas.index');
             Route::get('arvore', [PgController::class, 'arvore'])->name('arvore');
             Route::get('mapa', [PgController::class, 'mapa'])->name('mapa');
             Route::get('declarados', [PgController::class, 'declarados'])->name('declarados');
@@ -841,7 +843,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::post('/', [PgController::class, 'store'])->name('store');
             Route::post('redes', [PgController::class, 'guardarRede'])->name('redes.store');
             Route::post('redes/{rede}/regioes', [PgController::class, 'guardarRegiao'])->name('regioes.store');
-            Route::post('temas', [PgController::class, 'guardarTema'])->name('temas.store');
+            Route::post('temas', [TemasController::class, 'store'])->name('temas.store');
             Route::post('{grupo}/lideres', [PgController::class, 'guardarLider'])->whereNumber('grupo')->name('lideres.store');
             Route::post('{grupo}/participantes', [PgController::class, 'guardarParticipante'])->whereNumber('grupo')->name('participantes.store');
             Route::get('{grupo}/reunioes/lancar', [PgController::class, 'formularioDeRelatorio'])->whereNumber('grupo')->name('reunioes.lancar');
@@ -850,11 +852,18 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
 
         Route::middleware('permission:pequenos-grupos.editar')->group(function (): void {
             Route::put('{grupo}', [PgController::class, 'update'])->whereNumber('grupo')->name('update');
+            Route::put('temas/{tema}', [TemasController::class, 'update'])->whereNumber('tema')->name('temas.update');
+            Route::put('regioes/{regiao}', [RegioesController::class, 'update'])->whereNumber('regiao')->name('regioes.update');
             Route::put('participantes/{participante}/observacao', [PessoasController::class, 'guardarObservacao'])->whereNumber('participante')->name('participantes.observacao');
             Route::post('{grupo}/lideres/{lider}/encerrar', [PgController::class, 'encerrarLider'])->whereNumber('grupo')->name('lideres.encerrar');
             Route::post('{grupo}/participantes/{participante}/saida', [PgController::class, 'registrarSaida'])->whereNumber('grupo')->name('participantes.saida');
             Route::post('{grupo}/multiplicar', [PgController::class, 'multiplicar'])->whereNumber('grupo')->name('multiplicar');
             Route::post('{grupo}/encerrar', [PgController::class, 'encerrar'])->whereNumber('grupo')->name('encerrar');
+        });
+
+        Route::middleware('permission:pequenos-grupos.deletar')->group(function (): void {
+            Route::delete('temas/{tema}', [TemasController::class, 'destroy'])->whereNumber('tema')->name('temas.destroy');
+            Route::delete('regioes/{regiao}', [RegioesController::class, 'destroy'])->whereNumber('regiao')->name('regioes.destroy');
         });
     });
 

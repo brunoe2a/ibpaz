@@ -20,6 +20,8 @@ export type TemaDoRelatorio = {
     value: string;
     label: string;
     material_url: string | null;
+    material_antes_url: string | null;
+    material_depois_url: string | null;
 };
 
 export type RelatorioGravado = {
@@ -81,9 +83,7 @@ const total = computed(
         (form.nao_crentes_menores_12 || 0),
 );
 
-const material = computed(
-    () => props.temas.find((t) => t.value === form.tema_id)?.material_url,
-);
+const tema = computed(() => props.temas.find((t) => t.value === form.tema_id));
 
 function sugerir(): void {
     const presentes = props.participantes.filter((p) =>
@@ -142,13 +142,26 @@ function enviar(): void {
                 rotulo-vazio="Outro tema"
                 :error="form.errors.tema_id"
             />
-            <a
-                v-if="material"
-                :href="material"
-                class="text-sm font-medium text-primary"
+            <p
+                v-if="tema"
+                class="flex flex-wrap gap-4 text-sm font-medium text-primary"
             >
-                Baixar material
-            </a>
+                <a v-if="tema.material_url" :href="tema.material_url">
+                    Baixar material
+                </a>
+                <a
+                    v-if="tema.material_antes_url"
+                    :href="tema.material_antes_url"
+                >
+                    Material PRÉ
+                </a>
+                <a
+                    v-if="tema.material_depois_url"
+                    :href="tema.material_depois_url"
+                >
+                    Material PÓS
+                </a>
+            </p>
             <CampoTexto
                 v-if="!form.tema_id"
                 v-model="form.tema_livre"

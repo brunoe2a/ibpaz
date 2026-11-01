@@ -186,6 +186,15 @@ Módulo `ebd`, CRUD para a secretaria. `lider-departamento` tem visualizar, cada
 
 Módulo `pequenos-grupos`, sob `/pgs`. Secretaria lê. `lider-departamento` tem CRUD, mas só passa quem lidera o departamento PG's (`RecorteDeLider`, que a EBD também usa). Líder, supervisor e coordenador agem por `/portal/pg/*`, pelo vínculo da ficha (`AcessoAoPg`). PG alheio dá 404.
 
+| Rotas | Acesso |
+|---|---|
+| `GET /pgs/relatorios`, `/pgs/relatorios/{reuniao}`, `/pgs/participantes`, `/pgs/lideres` | `pequenos-grupos.visualizar` |
+| `GET /pgs/{grupo}/reunioes/lancar` | `pequenos-grupos.cadastrar` |
+| `PUT /pgs/temas/{tema}`, `/pgs/regioes/{regiao}`, `/pgs/participantes/{participante}/observacao` | `pequenos-grupos.editar` |
+| `DELETE /pgs/temas/{tema}`, `/pgs/regioes/{regiao}` | `pequenos-grupos.deletar` |
+
+Todas passam pelo recorte de `RecorteDeLider` e pela congregação do registro. Excel, consolidado e PDF de reunião usam `throttle:relatorios`.
+
 ## Gabinete pastoral
 
 | Rotas | Acesso |

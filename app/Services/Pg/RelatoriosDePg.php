@@ -25,6 +25,8 @@ class RelatoriosDePg
                 'value' => (string) $t->id,
                 'label' => $t->titulo,
                 'material_url' => $this->arquivos->url($t->material_pdf),
+                'material_antes_url' => $this->arquivos->url($t->material_antes),
+                'material_depois_url' => $this->arquivos->url($t->material_depois),
             ])->all());
     }
 

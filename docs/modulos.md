@@ -273,6 +273,16 @@ Na interface é PG. Rede, região, PG, líderes e participantes, tudo com histó
 
 **Relatório.** O líder lança pelo portal: data, tema, os quatro contadores, observações, pedidos de oração e presença. O total é sempre a soma feita no servidor. Marcar presença sugere os contadores pela idade e pelo batismo na ficha, e o líder ajusta para somar quem veio sem cadastro. Reunião não realizada também é relatório: exige motivo e zera os números. O portal aceita até 15 dias depois (`IBPAZ_PG_DIAS_PARA_LANCAR`). Mais antigo só pela tela interna, com a permissão do módulo.
 
+A tela interna é `/pgs/{grupo}/reunioes/lancar`. Corrigir é relançar a mesma data, e o formulário abre com o que está gravado. Relatório não tem exclusão. Quem não lê pedidos, observação de presença e lista de presentes corrige sem vê-los: o que vai em branco fica como estava, no portal também. Marcar a reunião como não realizada continua limpando tudo.
+
+Em `/pgs/relatorios` ficam todos os relatórios, com filtros, busca por PG e tema, e leitura de cada um. A busca não olha pedidos nem observações. O PDF traz o líder titular na data da reunião e os presentes, que seguem a regra da observação de presença. O Excel leva líder, região, tema e lista de presença, esta por PG e só para quem pode vê-la. Se a pessoa não vê nenhuma, a coluna não sai. Pedidos e observações continuam fora. Consolidado e Excel usam o período, a região e a rede da tela de PGs.
+
+**Participantes e líderes.** `/pgs/participantes` lista quem está em PG, com a última reunião tirada de `pg_presencas`. O cálculo é por vínculo com o PG, então quem foi multiplicado começa do zero no PG novo. Passou de 29 dias, a linha ganha destaque. Quem nunca veio conta desde a entrada. A observação do participante segue a regra dos pedidos de oração. `/pgs/lideres` mostra os vínculos abertos, sem telefone.
+
+**Temas e regiões.** Cada tema tem o material da semana, o PRÉ e o PÓS, em PDF de até 20 MB. Tema usado em relatório não pode ser excluído, porque a chave é `nullOnDelete` e o histórico perderia o título. Dá para editar. Região só sai sem nenhum PG, contando encerrados e excluídos.
+
+**Localização.** Com latitude e longitude, o detalhe e o mapa mostram o link do Waze e o de compartilhar no WhatsApp, sem número. Só para quem vê o endereço.
+
 **Vínculos.** Um titular por vez. Pessoa em outro PG ativo pede confirmação, e quem lidera outro passa direto.
 
 **Multiplicação.** O assistente escolhe líder, anfitrião e quem vai. Cria o PG com `origem_pg_id`, muda os vínculos com data e marca `multiplicado_em`. O PG de origem continua ativo.

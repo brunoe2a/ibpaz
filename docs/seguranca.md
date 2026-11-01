@@ -508,6 +508,8 @@ A retirada excepcional pede a senha do segundo operador na tela do primeiro. É 
 
 Pedido de oração cita terceiros e assunto íntimo. `AcessoAoPg` concentra quem vê, e o model esconde o campo por padrão. Endereço é a casa de alguém: fora de link público, e o ponto no mapa segue a mesma regra. Os blocos do mapa vêm de `tile.openstreetmap.org`, então o OpenStreetMap recebe o IP de quem abre a tela, que é autenticada.
 
+Lista de presentes e observação do participante seguem a regra dos pedidos de oração, na tela, no PDF e no Excel. A correção feita por quem não vê esses dados não recebe o conteúdo e não o apaga. Listagens amarram em `gruposDaTela`, e o id que chega por filtro só estreita o resultado. Excluir a pessoa anfitriã limpa endereço, bairro e coordenadas.
+
 O repositório legado tem dados reais. Nada dele entra aqui nem no Obsidian.
 
 ## Gabinete pastoral

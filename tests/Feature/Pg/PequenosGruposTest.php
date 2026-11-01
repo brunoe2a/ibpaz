@@ -23,7 +23,10 @@ use App\Services\Pg\PequenosGrupos;
 use App\Services\Pg\RelatoriosDePg;
 use App\Services\PublicoDaComunicacao;
 use App\Support\Permissoes;
+use App\Support\VinculosDePessoa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Tests\Concerns\CriaUsuariosComPapel;
@@ -742,5 +745,103 @@ class PequenosGruposTest extends TestCase
         $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->put(route('pg.update', $this->grupo), [
             'congregacao_id' => $this->sede->id, 'nome' => 'X', 'publico' => 'geral', 'regiao_id' => $alheia->id,
         ])->assertSessionHasErrors('regiao_id');
+    }
+
+    private function pdf(string $nome = 'material.pdf'): UploadedFile
+    {
+        return UploadedFile::fake()->create($nome, 100, 'application/pdf');
+    }
+
+    public function test_tema_guarda_pre_e_pos_e_recusa_outro_tipo_e_excesso(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $base = ['congregacao_id' => $this->sede->id, 'data_tema' => '2026-11-10', 'titulo' => 'Graça'];
+
+        $this->actingAs($admin)->post(route('pg.temas.store'), [...$base, 'material_antes' => UploadedFile::fake()->create('x.exe', 10, 'application/x-msdownload')])->assertSessionHasErrors('material_antes');
+        $this->actingAs($admin)->post(route('pg.temas.store'), [...$base, 'material_depois' => UploadedFile::fake()->create('x.pdf', 30000, 'application/pdf')])->assertSessionHasErrors('material_depois');
+        $this->actingAs($admin)->post(route('pg.temas.store'), [...$base, 'material_antes' => $this->pdf(), 'material_depois' => $this->pdf()])->assertSessionHasNoErrors();
+
+        $tema = PgTema::query()->sole();
+        Storage::disk()->assertExists($tema->material_antes);
+        $this->assertStringStartsWith(trim((string) config('ibpaz.storage.prefixo'), '/').'/pg-temas/', $tema->material_depois);
+
+        $antigo = $tema->material_antes;
+        $this->actingAs($admin)->put(route('pg.temas.update', $tema), ['data_tema' => '2026-11-12', 'titulo' => 'Graça viva', 'material_antes' => $this->pdf()])->assertSessionHasNoErrors();
+
+        $tema->refresh();
+        $this->assertSame('Graça viva', $tema->titulo);
+        $this->assertNotSame($antigo, $tema->material_antes);
+        Storage::disk()->assertMissing($antigo);
+    }
+
+    public function test_tema_em_uso_nao_sai_e_livre_leva_os_arquivos(): void
+    {
+        Storage::fake(config('filesystems.default'));
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $this->actingAs($admin)->post(route('pg.temas.store'), ['congregacao_id' => $this->sede->id, 'data_tema' => '2026-11-10', 'titulo' => 'Livre', 'material' => $this->pdf()]);
+        $livre = PgTema::query()->sole();
+        $usado = PgTema::create(['congregacao_id' => $this->sede->id, 'data' => '2026-11-03', 'titulo' => 'Usado']);
+        $reuniao = PgReuniao::create(['pequeno_grupo_id' => $this->grupo->id, 'data' => '2026-11-04', 'tema_id' => $usado->id]);
+
+        $this->actingAs($admin)->delete(route('pg.temas.destroy', $usado))->assertSessionHasErrors('tema');
+        $this->assertSame($usado->id, $reuniao->fresh()->tema_id);
+
+        $this->actingAs($admin)->delete(route('pg.temas.destroy', $livre))->assertSessionHasNoErrors();
+        $this->assertNull(PgTema::find($livre->id));
+        Storage::disk()->assertMissing($livre->material_pdf);
+    }
+
+    public function test_tema_de_outra_congregacao_nao_se_edita_nem_se_exclui(): void
+    {
+        $tema = PgTema::create(['congregacao_id' => $this->sede->id, 'data' => '2026-11-03', 'titulo' => 'Nosso']);
+        $alheio = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]);
+        $alheio->givePermissionTo(['pequenos-grupos.editar', 'pequenos-grupos.deletar']);
+
+        $this->actingAs($alheio->fresh())->put(route('pg.temas.update', $tema), ['data_tema' => '2026-11-03', 'titulo' => 'Trocado'])->assertForbidden();
+        $this->actingAs($alheio->fresh())->delete(route('pg.temas.destroy', $tema))->assertForbidden();
+        $this->actingAs($alheio->fresh())->get(route('pg.temas.index'))->assertInertia(fn ($p) => $p->has('temas', 0));
+        $this->assertSame('Nosso', $tema->fresh()->titulo);
+    }
+
+    public function test_regiao_edita_troca_supervisor_e_so_sai_sem_pg(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $sup = $this->membro('Sup');
+
+        $this->actingAs($admin)->put(route('pg.regioes.update', $this->regiao), ['nome' => 'Centro', 'supervisor_membro_id' => $sup->id])->assertSessionHasNoErrors();
+        $this->assertSame($sup->id, $this->regiao->fresh()->supervisor_membro_id);
+
+        $fora = Membro::create(['congregacao_id' => $this->filial->id, 'nome' => 'Fora', 'status' => StatusMembro::Ativo, 'forma_entrada' => FormaEntrada::CadastroInicial]);
+        $this->actingAs($admin)->put(route('pg.regioes.update', $this->regiao), ['nome' => 'Centro', 'supervisor_membro_id' => $fora->id])->assertSessionHasErrors('supervisor_membro_id');
+
+        $this->actingAs($admin)->delete(route('pg.regioes.destroy', $this->regiao))->assertSessionHasErrors('regiao');
+        $this->grupo->delete();
+        $this->actingAs($admin)->delete(route('pg.regioes.destroy', $this->regiao))->assertSessionHasErrors('regiao');
+
+        $vazia = $this->regiao->rede->regioes()->create(['nome' => 'Vazia']);
+        $this->actingAs($admin)->delete(route('pg.regioes.destroy', $vazia))->assertSessionHasNoErrors();
+        $this->assertNull(PgRegiao::find($vazia->id));
+    }
+
+    public function test_regiao_de_outra_congregacao_nao_se_edita(): void
+    {
+        $alheio = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]);
+        $alheio->givePermissionTo(['pequenos-grupos.editar', 'pequenos-grupos.deletar']);
+
+        $this->actingAs($alheio->fresh())->put(route('pg.regioes.update', $this->regiao), ['nome' => 'Trocada'])->assertForbidden();
+        $this->actingAs($alheio->fresh())->delete(route('pg.regioes.destroy', $this->regiao))->assertForbidden();
+    }
+
+    public function test_excluir_a_pessoa_anfitria_limpa_as_coordenadas(): void
+    {
+        $anfitria = $this->membro('Anfitriã');
+        $this->grupo->update(['anfitriao_membro_id' => $anfitria->id, 'lat' => '-15.6', 'lng' => '-56.1']);
+
+        VinculosDePessoa::anonimizar('membro_id', $anfitria->id);
+
+        $this->grupo->refresh();
+        $this->assertNull($this->grupo->lat);
+        $this->assertNull($this->grupo->lng);
     }
 }

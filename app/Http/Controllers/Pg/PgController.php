@@ -14,10 +14,8 @@ use App\Models\PgParticipante;
 use App\Models\PgRede;
 use App\Models\PgRegiao;
 use App\Models\PgReuniao;
-use App\Models\PgTema;
 use App\Rules\CongregacaoPermitida;
 use App\Rules\PertenceAMesmaCongregacao;
-use App\Services\ArquivoDoSistema;
 use App\Services\Pg\AcessoAoPg;
 use App\Services\Pg\PequenosGrupos;
 use App\Services\Pg\RelatoriosDePg;
@@ -41,7 +39,6 @@ class PgController extends Controller
         private readonly PequenosGrupos $pgs,
         private readonly RelatoriosDePg $relatorios,
         private readonly AcessoAoPg $acesso,
-        private readonly ArquivoDoSistema $arquivos,
     ) {}
 
     public function index(Request $request): Response
@@ -317,12 +314,15 @@ class PgController extends Controller
 
         return inertia('Pg/Organizacao', [
             'congregacao_id' => $congregacao,
-            'redes' => PgRede::query()->where('congregacao_id', $congregacao)->with(['coordenador:id,nome', 'regioes.supervisor:id,nome'])->orderBy('nome')->get()
+            'redes' => PgRede::query()->where('congregacao_id', $congregacao)->with(['coordenador:id,nome', 'regioes' => fn ($q) => $q->withCount('grupos'), 'regioes.supervisor:id,nome'])->orderBy('nome')->get()
                 ->map(fn (PgRede $r): array => [
                     'id' => $r->id,
                     'nome' => $r->nome,
                     'coordenador' => $r->coordenador?->nome,
-                    'regioes' => $r->regioes->map(fn (PgRegiao $g): array => ['id' => $g->id, 'nome' => $g->nome, 'supervisor' => $g->supervisor?->nome])->all(),
+                    'regioes' => $r->regioes->map(fn (PgRegiao $g): array => [
+                        ...$g->only(['id', 'nome', 'supervisor_membro_id', 'grupos_count']),
+                        'supervisor' => $g->supervisor?->nome,
+                    ])->all(),
                 ])->all(),
             'membros' => $this->membros($congregacao),
         ]);
@@ -352,44 +352,6 @@ class PgController extends Controller
             'nome' => ['required', 'string', 'max:255'],
             'supervisor_membro_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('membros', $rede->congregacao_id)],
         ]));
-
-        return back();
-    }
-
-    public function temas(Request $request): Response
-    {
-        $this->garantirRecorte($request);
-        $congregacao = $this->congregacaoDaTela($request);
-
-        return inertia('Pg/Temas', [
-            'congregacao_id' => $congregacao,
-            'temas' => PgTema::query()->where('congregacao_id', $congregacao)->latest('data')->limit(100)->get()
-                ->map(fn (PgTema $t): array => [
-                    'id' => $t->id,
-                    'data' => $t->data->toDateString(),
-                    'titulo' => $t->titulo,
-                    'material_url' => $this->arquivos->url($t->material_pdf),
-                ])->all(),
-        ]);
-    }
-
-    public function guardarTema(Request $request): RedirectResponse
-    {
-        $this->garantirRecorte($request);
-
-        $dados = $request->validate([
-            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($request->user())],
-            'data_tema' => ['required', 'date'],
-            'titulo' => ['required', 'string', 'max:255'],
-            'material' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
-        ]);
-
-        PgTema::create([
-            'congregacao_id' => $dados['congregacao_id'],
-            'data' => $dados['data_tema'],
-            'titulo' => $dados['titulo'],
-            'material_pdf' => $request->hasFile('material') ? $this->arquivos->guardar($request->file('material'), 'pg-temas') : null,
-        ]);
 
         return back();
     }

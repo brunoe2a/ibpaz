@@ -1,12 +1,24 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { Pencil, Trash2 } from 'lucide-vue-next';
+import { ref } from 'vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
+import { useSwal } from '@/composables/useSwal';
 import pg from '@/routes/pg';
 
 type Opcao = { value: string; label: string };
+
+type Regiao = {
+    id: number;
+    nome: string;
+    supervisor: string | null;
+    supervisor_membro_id: number | null;
+    grupos_count: number;
+};
 
 const props = defineProps<{
     congregacao_id: number | null;
@@ -14,7 +26,7 @@ const props = defineProps<{
         id: number;
         nome: string;
         coordenador: string | null;
-        regioes: { id: number; nome: string; supervisor: string | null }[];
+        regioes: Regiao[];
     }[];
     membros: Opcao[];
 }>();
@@ -29,6 +41,7 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
+const { confirmDelete, toastError } = useSwal();
 
 const rede = useForm({
     congregacao_id: props.congregacao_id,
@@ -41,6 +54,49 @@ const regiao = useForm({
     nome: '',
     supervisor_membro_id: null as string | null,
 });
+
+const editando = ref<Regiao | null>(null);
+const edicao = useForm({
+    nome: '',
+    supervisor_membro_id: null as string | null,
+});
+
+function editar(item: Regiao): void {
+    edicao.clearErrors();
+    edicao.nome = item.nome;
+    edicao.supervisor_membro_id = item.supervisor_membro_id
+        ? String(item.supervisor_membro_id)
+        : null;
+    editando.value = item;
+}
+
+function salvarEdicao(): void {
+    if (!editando.value) {
+        return;
+    }
+
+    edicao.put(pg.regioes.update.url(editando.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            editando.value = null;
+        },
+        onError: () => toastError('Confira os campos destacados.'),
+    });
+}
+
+function excluir(item: Regiao): void {
+    void confirmDelete(
+        `A região ${item.nome} será removida.`,
+        pg.regioes.destroy.url(item.id),
+        {
+            preserveState: true,
+            onError: () =>
+                toastError(
+                    'Esta região tem PG vinculado. Mude o PG de região antes.',
+                ),
+        },
+    );
+}
 
 function salvarRede(): void {
     rede.post(pg.redes.store.url(), {
@@ -80,9 +136,40 @@ function salvarRegiao(): void {
                     · {{ item.coordenador }}
                 </span>
             </h2>
-            <p v-for="linha in item.regioes" :key="linha.id">
-                {{ linha.nome }} · Supervisor: {{ linha.supervisor ?? '—' }}
-            </p>
+            <div
+                v-for="linha in item.regioes"
+                :key="linha.id"
+                class="flex items-center justify-between gap-3"
+            >
+                <span>
+                    {{ linha.nome }} · Supervisor:
+                    {{ linha.supervisor ?? 'nenhum' }} ·
+                    {{ linha.grupos_count }} PG(s)
+                </span>
+                <span class="flex items-center gap-3">
+                    <button
+                        v-if="pode('pequenos-grupos.editar')"
+                        type="button"
+                        class="text-muted-foreground hover:text-primary"
+                        aria-label="Editar região"
+                        @click="editar(linha)"
+                    >
+                        <Pencil class="size-4" />
+                    </button>
+                    <button
+                        v-if="
+                            pode('pequenos-grupos.deletar') &&
+                            linha.grupos_count === 0
+                        "
+                        type="button"
+                        class="text-muted-foreground hover:text-destructive"
+                        aria-label="Excluir região"
+                        @click="excluir(linha)"
+                    >
+                        <Trash2 class="size-4" />
+                    </button>
+                </span>
+            </div>
         </section>
 
         <div
@@ -148,4 +235,32 @@ function salvarRegiao(): void {
             </form>
         </div>
     </div>
+
+    <Modal
+        :open="editando !== null"
+        title="Editar região"
+        @close="editando = null"
+    >
+        <form class="flex flex-col gap-4" @submit.prevent="salvarEdicao">
+            <CampoTexto
+                v-model="edicao.nome"
+                label="Nome"
+                :error="edicao.errors.nome"
+            />
+            <CampoSelect
+                v-model="edicao.supervisor_membro_id"
+                label="Supervisor"
+                :opcoes="membros"
+                rotulo-vazio="Nenhum"
+                :error="edicao.errors.supervisor_membro_id"
+            />
+            <button
+                type="submit"
+                class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                :disabled="edicao.processing"
+            >
+                Salvar
+            </button>
+        </form>
+    </Modal>
 </template>
