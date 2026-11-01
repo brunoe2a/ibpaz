@@ -523,14 +523,13 @@ class EventoController extends Controller
             ]);
         }
 
-        $evento->movimentos()->create([
+        $this->financeiro->registrarManual($evento, [
             'tipo' => $dados['tipo'],
             'categoria' => $dados['categoria'],
             'descricao' => $dados['descricao'],
             'valor' => $dados['valor'],
             'data' => $dados['data_movimento'],
-            'registrado_por' => $request->user()->getKey(),
-        ]);
+        ], $request->user());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Lançamento registrado.']);
 
@@ -551,7 +550,7 @@ class EventoController extends Controller
             return back();
         }
 
-        $movimento->delete();
+        $this->financeiro->removerManual($movimento, $request->user());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Lançamento removido.']);
 

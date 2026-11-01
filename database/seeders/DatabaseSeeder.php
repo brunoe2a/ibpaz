@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             DepartamentoSeeder::class,
             SetorSeeder::class,
+            FinanceiroSeeder::class,
         ]);
     }
 }

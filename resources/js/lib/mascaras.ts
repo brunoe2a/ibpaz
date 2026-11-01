@@ -130,3 +130,11 @@ export const UNIDADES_FEDERATIVAS = [
     'SE',
     'TO',
 ] as const;
+
+/** R$ 1.234,56. Aceita o texto decimal que vem do backend. */
+export function formatarMoeda(valor?: number | string | null): string {
+    return Number(valor ?? 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+    });
+}

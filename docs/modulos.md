@@ -189,6 +189,24 @@ nunca a classe, e origem de outra congregação é ignorada.
 Lembretes novos: pessoa escalada em culto (3 dias antes), tarefa perto do prazo (1 dia) e tarefa atrasada,
 um por dia, até 3. A variante do `Lembrete` é o que permite repetir o aviso da mesma tarefa.
 
+## Financeiro
+
+O saldo nunca é guardado: sai do saldo inicial mais o que foi lançado. Toda escrita passa por `LivroCaixa`, onde moram as regras. Soma é feita em centavos.
+
+**Estorno.** O lançamento vira `estornado` e nasce o contrário como `realizado`. O saldo conta os dois, porque os dois aconteceram, e assim um mês fechado continua batendo. Receita e despesa saem do plano de contas: o contrário de uma entrada abate a receita e não aparece como despesa.
+
+**Transferência.** Duas linhas com o mesmo `transferencia_id` e sem plano de contas, o que já as deixa fora de receita e despesa.
+
+**Fundo.** Saída acima do saldo pede confirmação e fica no Activity Log.
+
+**Contagem do culto.** Aberta, conferida, lançada. Quem contou não confere: a segunda conferência precisa vir de outra conta. Lançar gera uma linha no livro por tipo e forma e uma contribuição por item. Sem nome, a contribuição é anônima. Repetir não duplica.
+
+**Fechamento.** Mês fechado recusa lançamento novo e baixa. Estorno passa, e o contrário cai no mês aberto. Só fecha mês já encerrado, com os anteriores fechados desde `data_inicio`. Só o último mês fechado reabre, com motivo: abrir um do meio deixaria o seguinte com saldo velho.
+
+**Eventos.** `evento_movimentos` continua sendo a origem. `EspelhoDoEvento` copia para o livro o que aconteceu a partir de `data_inicio`. Editar sem mudar valor só repõe o vínculo. Sem configuração, conta ou plano, o evento segue e nada é espelhado. Espelho em mês fechado cai no mês aberto, para não travar o evento. Espelho não se estorna pela tela do financeiro: a origem é o evento. Reembolso de inscrição paga antes de `data_inicio` entra como saída nova.
+
+**Contribuição individual.** Nome e valor só com `contribuicoes.visualizar`. O pastor e o conselho fiscal veem totais por tipo. A descrição no livro nunca leva o nome, a grade da contagem vem somada para quem não vê pessoa e nada aparece na ficha do membro. Consulta por pessoa, recibo, informe e Excel entram no Activity Log, sem o valor. Na anonimização, a contribuição perde a pessoa e mantém o valor.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

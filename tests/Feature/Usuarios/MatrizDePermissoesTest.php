@@ -33,10 +33,12 @@ class MatrizDePermissoesTest extends TestCase
         $tudoMenosApagar = ['visualizar', 'cadastrar', 'editar'];
 
         return [
-            Permissoes::PAPEL_ADMINISTRADOR => ['comunicacao' => [...self::TUDO, 'enviar']] + array_fill_keys(Permissoes::MODULOS, self::TUDO),
-            Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar, 'comunicacao' => [...self::TUDO, 'enviar'], 'whatsapp' => self::NADA]
+            Permissoes::PAPEL_ADMINISTRADOR => ['comunicacao' => [...self::TUDO, 'enviar'], 'financeiro' => [...self::TUDO, 'fechar', 'aprovar']] + array_fill_keys(Permissoes::MODULOS, self::TUDO),
+            Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar, 'comunicacao' => [...self::TUDO, 'enviar'], 'whatsapp' => self::NADA, 'financeiro' => [...self::TUDO, 'fechar', 'aprovar'], 'contribuicoes' => self::NADA]
                 + array_fill_keys(Permissoes::MODULOS, self::TUDO),
             Permissoes::PAPEL_SECRETARIA => [
+                'financeiro' => self::NADA,
+                'contribuicoes' => self::NADA,
                 'usuarios' => self::LER,
                 'congregacoes' => self::LER,
                 'membros' => self::TUDO,
@@ -67,6 +69,9 @@ class MatrizDePermissoesTest extends TestCase
                 + array_fill_keys(Permissoes::MODULOS, self::NADA),
             Permissoes::PAPEL_RECEPCAO => ['visitantes' => ['visualizar', 'cadastrar']]
                 + array_fill_keys(Permissoes::MODULOS, self::NADA),
+            Permissoes::PAPEL_TESOUREIRO => ['financeiro' => [...self::TUDO, 'fechar', 'aprovar'], 'contribuicoes' => self::TUDO]
+                + array_fill_keys(Permissoes::MODULOS, self::NADA),
+            Permissoes::PAPEL_CONSELHO_FISCAL => ['financeiro' => self::LER] + array_fill_keys(Permissoes::MODULOS, self::NADA),
             Permissoes::PAPEL_MEMBRO => array_fill_keys(Permissoes::MODULOS, self::NADA),
         ];
     }
@@ -152,7 +157,6 @@ class MatrizDePermissoesTest extends TestCase
     {
         $this->assertNotContains('gabinete.visualizar', Permissoes::todas());
         $this->assertNotContains('gabinete.visualizar', Permissoes::porPapel()[Permissoes::PAPEL_PASTOR]);
-        $this->assertNotContains('financeiro.fechar', Permissoes::todas());
     }
 
     public function test_acao_extra_entra_junto_com_o_modulo(): void

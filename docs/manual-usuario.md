@@ -509,6 +509,20 @@ As tarefas ficam em **Agenda > Tarefas**, em lista ou em quadro. No quadro, use 
 a coluna. A ficha de um visitante e a de um chamado têm o botão **Criar tarefa**. Tarefa com repetição
 cria a próxima sozinha quando você conclui a atual.
 
+## Tesouraria
+
+Antes de começar, abra **Financeiro > Contas**, cadastre o caixa e os bancos com o saldo de hoje e defina a **data de início**. O que aconteceu antes dessa data já está no saldo inicial.
+
+**Depois do culto.** Em **Contagem do culto**, clique em **Nova contagem**, preencha a grade de tipo por forma e registre os envelopes com nome. Salve. Outra pessoa entra com o próprio login e clica em **Conferir**. Por último, **Lançar no financeiro**.
+
+**Contribuição fora do culto.** Em **Contribuições**, use **Nova contribuição**. Sem pessoa, ela fica anônima. Pelo menu da linha saem o recibo e o informe do ano passado.
+
+**Lançamento errado não se apaga.** Use **Estornar**: o sistema cria o lançamento contrário. Só previsto pode ser removido.
+
+**Fim do mês.** Em **Fechamento**, feche os meses em ordem. Precisa corrigir algo? Reabra o último, informando o motivo. O balancete em PDF fica no painel do financeiro.
+
+Quem contribuiu com quanto é sigiloso. Pastor e conselho fiscal veem totais por tipo, e cada consulta por pessoa fica registrada.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

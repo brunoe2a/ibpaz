@@ -6,6 +6,7 @@ import {
     FileBarChart,
     HeartHandshake,
     Images,
+    Landmark,
     LayoutGrid,
     NotebookPen,
     UserRound,
@@ -45,6 +46,7 @@ import * as portal from '@/routes/portal';
 import * as preCadastros from '@/routes/pre-cadastros';
 import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
+import financeiro from '@/routes/financeiro';
 import * as tarefas from '@/routes/tarefas';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
@@ -137,6 +139,52 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'Financeiro',
+        icon: Landmark,
+        items: [
+            {
+                title: 'Painel',
+                href: financeiro.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Lançamentos',
+                href: financeiro.lancamentos.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Contagem do culto',
+                href: financeiro.contagens.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Contribuições',
+                href: financeiro.contribuicoes.index(),
+                permission: 'contribuicoes.visualizar',
+            },
+            {
+                title: 'Contas',
+                href: financeiro.contas.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Plano de contas',
+                href: financeiro.plano.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Fundos',
+                href: financeiro.fundos.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Fechamento',
+                href: financeiro.fechamento.index(),
+                permission: 'financeiro.visualizar',
             },
         ],
     },

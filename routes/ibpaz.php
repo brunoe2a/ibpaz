@@ -11,6 +11,12 @@ use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\CozinhaController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
+use App\Http\Controllers\Financeiro\CadastrosController;
+use App\Http\Controllers\Financeiro\ContagemController;
+use App\Http\Controllers\Financeiro\ContribuicaoController;
+use App\Http\Controllers\Financeiro\FechamentoController;
+use App\Http\Controllers\Financeiro\LancamentoController;
+use App\Http\Controllers\Financeiro\PainelController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\PessoaController;
@@ -587,6 +593,67 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             Route::delete('{recado}', [RecadoController::class, 'destroy'])
                 ->middleware('permission:comunicacao.deletar')->name('destroy');
         });
+    });
+
+    // ---------------------------------------------------- Financeiro
+    Route::prefix('financeiro')->name('financeiro.')->group(function (): void {
+        Route::middleware('permission:financeiro.visualizar')->group(function (): void {
+            Route::get('/', [PainelController::class, 'index'])->name('index');
+            Route::get('balancete', [PainelController::class, 'balancete'])->name('balancete');
+            Route::get('lancamentos', [LancamentoController::class, 'index'])->name('lancamentos.index');
+            Route::get('contas', [CadastrosController::class, 'contas'])->name('contas.index');
+            Route::get('plano', [CadastrosController::class, 'plano'])->name('plano.index');
+            Route::get('fundos', [CadastrosController::class, 'fundos'])->name('fundos.index');
+            Route::get('fechamento', [FechamentoController::class, 'index'])->name('fechamento.index');
+            Route::get('contagens', [ContagemController::class, 'index'])->name('contagens.index');
+            Route::get('contagens/{contagem}', [ContagemController::class, 'show'])->name('contagens.show');
+        });
+
+        Route::middleware('permission:financeiro.cadastrar')->group(function (): void {
+            Route::post('lancamentos', [LancamentoController::class, 'store'])->name('lancamentos.store');
+            Route::post('transferencias', [LancamentoController::class, 'transferir'])->name('transferencias.store');
+            Route::post('contas', [CadastrosController::class, 'guardarConta'])->name('contas.store');
+            Route::post('plano', [CadastrosController::class, 'guardarPlano'])->name('plano.store');
+            Route::post('fundos', [CadastrosController::class, 'guardarFundo'])->name('fundos.store');
+        });
+
+        Route::middleware('permission:financeiro.editar')->group(function (): void {
+            Route::post('lancamentos/{lancamento}/baixar', [LancamentoController::class, 'baixar'])->name('lancamentos.baixar');
+            Route::post('lancamentos/{lancamento}/estornar', [LancamentoController::class, 'estornar'])->name('lancamentos.estornar');
+            Route::put('contas/{conta}', [CadastrosController::class, 'atualizarConta'])->name('contas.update');
+            Route::post('configuracao', [CadastrosController::class, 'configurar'])->name('configuracao');
+            Route::put('plano/{plano}', [CadastrosController::class, 'atualizarPlano'])->name('plano.update');
+            Route::put('fundos/{fundo}', [CadastrosController::class, 'atualizarFundo'])->name('fundos.update');
+        });
+
+        Route::middleware('permission:financeiro.deletar')->group(function (): void {
+            Route::delete('lancamentos/{lancamento}', [LancamentoController::class, 'destroy'])->name('lancamentos.destroy');
+            Route::delete('plano/{plano}', [CadastrosController::class, 'removerPlano'])->name('plano.destroy');
+        });
+
+        Route::middleware('permission:financeiro.fechar')->group(function (): void {
+            Route::post('fechamento', [FechamentoController::class, 'fechar'])->name('fechamento.fechar');
+            Route::post('fechamento/{fechamento}/reabrir', [FechamentoController::class, 'reabrir'])->name('fechamento.reabrir');
+        });
+
+        // A contagem traz envelope com nome: escrever nela e escrever contribuicao.
+        Route::middleware('permission:contribuicoes.cadastrar')->group(function (): void {
+            Route::post('contagens', [ContagemController::class, 'store'])->name('contagens.store');
+            Route::put('contagens/{contagem}/itens', [ContagemController::class, 'guardarItens'])->name('contagens.itens');
+            Route::post('contagens/{contagem}/conferir', [ContagemController::class, 'conferir'])->name('contagens.conferir');
+            Route::post('contagens/{contagem}/lancar', [ContagemController::class, 'lancar'])->name('contagens.lancar');
+            Route::post('contribuicoes', [ContribuicaoController::class, 'store'])->name('contribuicoes.store');
+        });
+
+        Route::middleware('permission:contribuicoes.visualizar')->group(function (): void {
+            Route::get('contribuicoes', [ContribuicaoController::class, 'index'])->name('contribuicoes.index');
+            Route::get('contribuicoes/exportar', [ContribuicaoController::class, 'exportar'])->name('contribuicoes.exportar');
+            Route::get('contribuicoes/informe/{membro}', [ContribuicaoController::class, 'informe'])->name('contribuicoes.informe');
+            Route::get('contribuicoes/{contribuicao}/recibo', [ContribuicaoController::class, 'recibo'])->name('contribuicoes.recibo');
+        });
+
+        Route::post('contribuicoes/{contribuicao}/estornar', [ContribuicaoController::class, 'estornar'])
+            ->middleware('permission:contribuicoes.editar')->name('contribuicoes.estornar');
     });
 
     // ---------------------------------------------------- Agenda e tarefas

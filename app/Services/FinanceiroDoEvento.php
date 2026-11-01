@@ -11,7 +11,9 @@ use App\Models\EventoCompra;
 use App\Models\EventoInscricao;
 use App\Models\EventoMovimento;
 use App\Models\User;
+use App\Services\Financeiro\EspelhoDoEvento;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * O financeiro do evento reflete o que aconteceu nas outras abas.
@@ -28,6 +30,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class FinanceiroDoEvento
 {
+    public function __construct(private readonly EspelhoDoEvento $espelho) {}
+
     /** Inscrição paga → entrada. Valor zero (ou cancelada) → nenhum movimento. */
     public function sincronizarInscricao(EventoInscricao $inscricao, ?User $responsavel = null): void
     {
@@ -62,7 +66,7 @@ class FinanceiroDoEvento
             return null;
         }
 
-        return EventoMovimento::create([
+        $estorno = EventoMovimento::create([
             'evento_id' => $inscricao->evento_id,
             'tipo' => TipoMovimentoEvento::Saida,
             'categoria' => CategoriaMovimentoEvento::Inscricao,
@@ -71,6 +75,39 @@ class FinanceiroDoEvento
             'data' => now()->format('Y-m-d'),
             'registrado_por' => $responsavel?->getKey(),
         ]);
+
+        // Entrada anterior ao financeiro nao tem espelho: ai o que sai e saida nova no livro.
+        $entrada = EventoMovimento::query()
+            ->where('origem_type', $inscricao->getMorphClass())
+            ->where('origem_id', $inscricao->getKey())
+            ->first();
+
+        if ($entrada === null || ! $this->espelho->estornar($entrada->id, $responsavel)) {
+            $this->espelho->espelhar($estorno, $responsavel);
+        }
+
+        return $estorno;
+    }
+
+    /**
+     * Lancamento feito a mao na aba do evento.
+     *
+     * @param  array<string, mixed>  $dados
+     */
+    public function registrarManual(Evento $evento, array $dados, User $responsavel): void
+    {
+        DB::transaction(function () use ($evento, $dados, $responsavel): void {
+            $movimento = $evento->movimentos()->create([...$dados, 'registrado_por' => $responsavel->getKey()]);
+            $this->espelho->espelhar($movimento, $responsavel);
+        });
+    }
+
+    public function removerManual(EventoMovimento $movimento, User $responsavel): void
+    {
+        DB::transaction(function () use ($movimento, $responsavel): void {
+            $this->espelho->estornar($movimento->id, $responsavel);
+            $movimento->delete();
+        });
     }
 
     /** Item comprado com valor pago → saída. */
@@ -160,16 +197,34 @@ class FinanceiroDoEvento
         string $data,
         ?User $responsavel,
     ): void {
-        EventoMovimento::query()
-            ->where('origem_type', $origem->getMorphClass())
-            ->where('origem_id', $origem->getKey())
-            ->delete();
+        DB::transaction(function () use ($evento, $origem, $gera, $tipo, $categoria, $descricao, $valor, $data, $responsavel): void {
+            $anterior = EventoMovimento::query()
+                ->where('origem_type', $origem->getMorphClass())
+                ->where('origem_id', $origem->getKey())
+                ->first();
 
-        if (! $gera) {
-            return;
-        }
+            EventoMovimento::query()
+                ->where('origem_type', $origem->getMorphClass())
+                ->where('origem_id', $origem->getKey())
+                ->delete();
 
-        EventoMovimento::create([
+            $novo = $gera ? $this->gravar($evento, $origem, $tipo, $categoria, $descricao, $valor, $data, $responsavel) : null;
+
+            $this->espelho->substituir($anterior, $novo, $responsavel);
+        });
+    }
+
+    private function gravar(
+        Evento $evento,
+        Model $origem,
+        TipoMovimentoEvento $tipo,
+        CategoriaMovimentoEvento $categoria,
+        string $descricao,
+        float $valor,
+        string $data,
+        ?User $responsavel,
+    ): EventoMovimento {
+        return EventoMovimento::create([
             'evento_id' => $evento->getKey(),
             'tipo' => $tipo,
             'categoria' => $categoria,

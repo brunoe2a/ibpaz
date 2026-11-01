@@ -164,6 +164,12 @@ módulos `agenda.cadastrar` e `agenda.editar`.
 ### Dashboard
 `dashboard` (aceita `?congregacao_id=` para quem vê todas)
 
+### Financeiro
+
+Tudo sob `/financeiro`. Telas com `financeiro.visualizar`; escrita com `financeiro.cadastrar`, `editar` e `deletar`. Fechar e reabrir pedem `financeiro.fechar`. Escrever na contagem e em contribuição pede `contribuicoes.cadastrar`, porque a contagem traz envelope com nome. `/financeiro/contribuicoes`, recibo, informe e Excel pedem `contribuicoes.visualizar`.
+
+Papéis novos: `tesoureiro` (`financeiro.*` e `contribuicoes.*`) e `conselho-fiscal` (só `financeiro.visualizar`). Fundos e a configuração do financeiro só mudam com `veTodasCongregacoes()`.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

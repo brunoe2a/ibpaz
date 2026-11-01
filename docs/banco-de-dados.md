@@ -212,6 +212,16 @@ e `ativa`. `programacoes` ganhou `serie_id`, `editada_manualmente`, `setor_id` e
 Filhas: `tarefa_itens`, `tarefa_comentarios`, `tarefa_anexos` e `tarefa_movimentos`. `tarefa_series` guarda
 só a frequência.
 
+## Financeiro
+
+**`contas_financeiras`:** por congregação, com saldo inicial e data. **`plano_contas`:** da igreja toda, em árvore. Só folha aceita lançamento, e `automatica` não aceita lançamento à mão. **`fundos`:** dinheiro com destino.
+
+**`lancamentos`:** `valor` sempre positivo em `decimal(12,2)`, `tipo` dá o sinal. Status `previsto`, `realizado` ou `estornado`. Usa soft delete, só para previsto.
+
+**`contribuicoes`** e **`contagem_itens`:** pessoa no padrão `membro_id` + `visitante_id`, nulos quando anônima. `contribuicoes.estornada_em` marca a que saiu. **`contribuicao_tipos`:** liga tipo a plano e fundo. **`contagens_culto`:** status e os dois contadores, que são usuários.
+
+**`fechamentos`:** único por congregação e mês. Reaberto continua na linha, com `fechado_em` vazio. **`financeiro_configuracoes`:** linha única com `data_inicio`, conta padrão por congregação e forma, e sobreposição opcional do plano por categoria de evento.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

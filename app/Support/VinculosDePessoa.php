@@ -33,6 +33,9 @@ final class VinculosDePessoa
             'candidatos_batismo' => self::camposDaCandidatura(),
             'whatsapp_mensagens' => ['telefone' => null, 'texto' => null, 'erro' => null],
             'campanha_destinatarios' => ['nome' => 'Anonimizado', 'endereco' => null, 'erro' => null],
+            // O valor fica, porque e dinheiro que entrou. Some so quem deu.
+            'contribuicoes' => ['membro_id' => null, 'visitante_id' => null],
+            'contagem_itens' => ['membro_id' => null, 'visitante_id' => null],
         ];
     }
 

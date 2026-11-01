@@ -35,6 +35,8 @@ final class Permissoes
         'galeria',
         'comunicacao',
         'whatsapp',
+        'financeiro',
+        'contribuicoes',
         'relatorios',
     ];
 
@@ -51,6 +53,10 @@ final class Permissoes
 
     public const PAPEL_RECEPCAO = 'recepcao';
 
+    public const PAPEL_TESOUREIRO = 'tesoureiro';
+
+    public const PAPEL_CONSELHO_FISCAL = 'conselho-fiscal';
+
     public const PAPEL_MEMBRO = 'membro';
 
     public const PAPEIS = [
@@ -60,6 +66,8 @@ final class Permissoes
         self::PAPEL_LIDER_DEPARTAMENTO,
         self::PAPEL_PORTARIA,
         self::PAPEL_RECEPCAO,
+        self::PAPEL_TESOUREIRO,
+        self::PAPEL_CONSELHO_FISCAL,
         self::PAPEL_MEMBRO,
     ];
 
@@ -71,6 +79,8 @@ final class Permissoes
         self::PAPEL_LIDER_DEPARTAMENTO => 'Líder de departamento',
         self::PAPEL_PORTARIA => 'Portaria',
         self::PAPEL_RECEPCAO => 'Recepção',
+        self::PAPEL_TESOUREIRO => 'Tesoureiro',
+        self::PAPEL_CONSELHO_FISCAL => 'Conselho fiscal',
         self::PAPEL_MEMBRO => 'Membro (portal)',
     ];
 
@@ -87,8 +97,8 @@ final class Permissoes
         // Nem o administrador do sistema le atendimento pastoral.
         'gabinete' => [self::PAPEL_PASTOR],
         // Quem contribuiu com quanto. O pastor ve totais pelo modulo financeiro.
-        'contribuicoes' => [self::PAPEL_ADMINISTRADOR],
-        'financeiro' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR],
+        'contribuicoes' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_TESOUREIRO],
+        'financeiro' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR, self::PAPEL_TESOUREIRO],
         // Guarda a chave da Evolution e aponta o sistema para uma URL digitada na tela.
         'whatsapp' => [self::PAPEL_ADMINISTRADOR],
     ];
@@ -175,6 +185,9 @@ final class Permissoes
             // Equipe da recepcao no domingo: recebe quem chega e mais nada.
             self::PAPEL_RECEPCAO => ['visitantes.visualizar', 'visitantes.cadastrar'],
             // O portal vale pelo vinculo com a ficha, nao por permissao de modulo.
+            self::PAPEL_TESOUREIRO => [],
+            // Le o livro e nao escreve. Contribuicao individual fica de fora.
+            self::PAPEL_CONSELHO_FISCAL => in_array('financeiro', $modulos, true) ? ['financeiro.visualizar'] : [],
             self::PAPEL_MEMBRO => [],
         ];
 

@@ -50,6 +50,7 @@ echo "⛪ Verificando dados base (sede, departamentos e setores)..."
 php artisan db:seed --class=CongregacaoSeeder --force
 php artisan db:seed --class=DepartamentoSeeder --force
 php artisan db:seed --class=SetorSeeder --force
+php artisan db:seed --class=FinanceiroSeeder --force
 
 echo "⚡ Otimizando para producao..."
 php artisan config:cache
