@@ -447,3 +447,33 @@ mariadb --ssl-ca="$BACKUP_MYSQL_SSL_CA" -h HOST -u USUARIO -p BANCO_NOVO < /tmp/
 Guarde fora da VPS a `BACKUP_SENHA` e a `APP_KEY`. Sem a primeira, o zip não abre. Sem a segunda, o
 banco volta com os campos criptografados ilegíveis: hoje os rostos do reconhecimento facial e, a
 partir da Etapa 25, os atendimentos pastorais.
+
+## Agendamentos
+
+Rodam por `schedule:work`, no Supervisor. Horários em America/Cuiaba.
+
+| Comando | Quando |
+|---|---|
+| `ibpaz:verificar-whatsapp` | A cada 5 min |
+| `ibpaz:disparar-lembretes` | A cada 15 min |
+| `ibpaz:expirar-inscricoes` | De hora em hora |
+| `backup:clean` | Diário, 02:30 |
+| `backup:run --only-db` | Diário, 03:00 |
+| `ibpaz:estender-agenda` | Dia 1, 03:30 |
+| `ibpaz:anonimizar-visitantes` | Diário, 04:00 |
+| `ibpaz:anonimizar-criancas` | Diário, 04:15 |
+| `ibpaz:limpar-observacoes-de-pg` | Dia 2, 04:30 |
+| `ibpaz:parabenizar-aniversariantes` | Diário, 08:00 |
+| `backup:monitor` | Diário, 09:00 |
+
+## Filas
+
+Um worker só, com `--queue=default,comunicacao`. A ordem dá prioridade a recibos e e-mails de confirmação sobre campanhas, e uma VPS pequena não pede mais. Se campanhas grandes atrasarem recibos, separar um segundo programa só para `comunicacao`.
+
+## Variáveis da expansão para o EasyPanel de Produção
+
+Sem valores aqui. Conferir com `.env.example`.
+
+`MERCADOPAGO_AMBIENTE`, `MERCADOPAGO_PRODUCAO_ACCESS_TOKEN`, `MERCADOPAGO_PRODUCAO_PUBLIC_KEY`, `MERCADOPAGO_PRODUCAO_WEBHOOK_SECRET`, `MERCADOPAGO_PRAZO_PAGAMENTO_DIAS`, `MERCADOPAGO_PIX_EXIGE_CPF`, `WHATSAPP_INTERVALO_MIN`, `WHATSAPP_INTERVALO_MAX`, `WHATSAPP_JANELA_INICIO`, `WHATSAPP_JANELA_FIM`, `WHATSAPP_TETO_DIARIO`, `BACKUP_ATIVO`, `BACKUP_SENHA`, `BACKUP_AVISO_EMAIL`, `BACKUP_MYSQL_SSL_CA`, `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY`, mais as variáveis `MAIL_*` e da Evolution.
+
+A `APP_KEY` cifra o gabinete. Guarde uma cópia fora do servidor antes do primeiro atendimento: sem ela, os registros não abrem.

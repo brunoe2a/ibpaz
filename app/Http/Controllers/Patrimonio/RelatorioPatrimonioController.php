@@ -26,7 +26,8 @@ class RelatorioPatrimonioController extends Controller
         $veValor = BemController::veValor($usuario);
         abort_if($relatorio === 'valor' && ! $veValor, 403);
 
-        $bens = Bem::query()->visiveisPara($usuario)->with(['setor:id,nome', 'categoria']);
+        $bens = Bem::query()->visiveisPara($usuario)->with(['setor:id,nome', 'categoria'])
+            ->when($request->filled('congregacao_id'), fn (Builder $q) => $q->where('congregacao_id', $request->integer('congregacao_id')));
 
         $tabela = match ($relatorio) {
             'por-setor' => $this->agrupado((clone $bens)->emUso(), 'setor', 'Setor', $veValor),
@@ -45,7 +46,8 @@ class RelatorioPatrimonioController extends Controller
             ...$tabela,
             'totais' => null,
             'congregacaoNome' => $usuario->veTodasCongregacoes() ? 'IBPaz' : Congregacao::query()->whereKey($usuario->congregacao_id)->value('nome'),
-            'avisoLgpd' => false,
+            // Quem esta com o bem e dado pessoal.
+            'avisoLgpd' => $relatorio === 'emprestimos',
         ])->setPaper('a4')->download("patrimonio-{$relatorio}.pdf");
     }
 

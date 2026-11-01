@@ -2,12 +2,18 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
+    Baby,
+    BookOpen,
     Boxes,
     Cake,
+    CalendarClock,
     CalendarDays,
     ChefHat,
     Droplets,
     GraduationCap,
+    Landmark,
+    Network,
+    UserPlus,
     UsersRound,
     Wrench,
 } from 'lucide-vue-next';
@@ -24,6 +30,7 @@ import StatusTag from '@/components/StatusTag.vue';
 import { dashboard } from '@/routes';
 import * as calendarioRoutes from '@/routes/calendario';
 import * as cozinhaRoutes from '@/routes/cozinha';
+import { formatarMoeda } from '@/lib/mascaras';
 import * as manutencaoRoutes from '@/routes/manutencao';
 import * as membrosRoutes from '@/routes/membros';
 
@@ -48,7 +55,16 @@ defineProps<{
         saidas: number[];
     } | null;
     batismo: { em_aulas: number } | null;
-    patrimonio?: { ativos: number; aguardando: number };
+    patrimonio: { ativos: number; aguardando: number } | null;
+    visitantes_mes: number | null;
+    tesouraria: {
+        saldo: string;
+        resultado_mes: string;
+        contas_semana: number;
+    } | null;
+    ebd_presentes: number | null;
+    pgs_pendentes: number | null;
+    criancas_presentes: number | null;
     manutencao: {
         abertos: number;
         urgentes: number;
@@ -182,6 +198,49 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
                 label="Em aulas de batismo"
                 :value="String(batismo.em_aulas)"
                 :icon="GraduationCap"
+                tone="purple"
+            />
+            <StatCard
+                v-if="tesouraria"
+                label="Saldo em contas"
+                :value="formatarMoeda(tesouraria.saldo)"
+                :icon="Landmark"
+                tone="success"
+                :footer="`Resultado do mês: ${formatarMoeda(tesouraria.resultado_mes)}`"
+            />
+            <StatCard
+                v-if="tesouraria"
+                label="Contas nesta semana"
+                :value="String(tesouraria.contas_semana)"
+                :icon="CalendarClock"
+                tone="warning"
+            />
+            <StatCard
+                v-if="visitantes_mes !== null"
+                label="Visitantes no mês"
+                :value="String(visitantes_mes)"
+                :icon="UserPlus"
+                tone="info"
+            />
+            <StatCard
+                v-if="ebd_presentes !== null"
+                label="Presentes na EBD"
+                :value="String(ebd_presentes)"
+                :icon="BookOpen"
+                footer="Último domingo"
+            />
+            <StatCard
+                v-if="pgs_pendentes !== null"
+                label="PGs sem relatório"
+                :value="String(pgs_pendentes)"
+                :icon="Network"
+                :tone="pgs_pendentes > 0 ? 'warning' : 'success'"
+            />
+            <StatCard
+                v-if="criancas_presentes !== null && criancas_presentes > 0"
+                label="Crianças agora"
+                :value="String(criancas_presentes)"
+                :icon="Baby"
                 tone="purple"
             />
             <StatCard

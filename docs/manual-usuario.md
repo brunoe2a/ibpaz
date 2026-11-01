@@ -617,3 +617,21 @@ Aparelhos conectados**. O cartão mostra o estado do número, e **Verificar agor
 
 Para enviar, escolha **WhatsApp** ao criar a campanha. As mensagens saem aos poucos, das 8h às 20h, para
 proteger o número, e a tela mostra a previsão. Quem responder PARAR não recebe mais.
+
+## Por onde começar, por função
+
+**Secretaria:** Membros, Pré-cadastros, Visitantes, Agenda, Comunicação e Agenda do gabinete, onde você marca horários sem ver o assunto.
+
+**Tesouraria:** Financeiro, com lançamentos, contas a pagar, contagem do culto, conciliação e fechamento do mês. Compra em conta de imobilizado segue para o Tombamento.
+
+**Recepção:** Visitantes, com o cadastro rápido e o cartaz com QR.
+
+**Voluntário do infantil:** Check-in da sessão, entrega da etiqueta e retirada com o código. Retirada fora do combinado pede a permissão excepcional.
+
+**Professor:** no Meu portal, aba Início, Minhas classes: chamada, oferta e lição.
+
+**Líder de PG:** no Meu portal, aba Início, Liderança de PG: relatório da semana. Supervisor vê a região.
+
+**Pastor:** Gabinete, com a agenda, os atendimentos e os acompanhamentos. Só você lê o que escreveu, a menos que compartilhe.
+
+**Membro:** Meu portal, com as abas Início, Igreja, Família, Pastor e oferta, Fotos e Conta.

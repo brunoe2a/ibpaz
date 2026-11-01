@@ -110,7 +110,7 @@ class CabecalhosDeSeguranca
             ...($pagamento ? ['frame-src https://*.mercadopago.com https://*.mercadolibre.com'] : []),
 
             // O decodificador de QR roda num worker criado a partir de um blob.
-            ...($request->routeIs('portaria.show', 'infantil.checkin') ? ["worker-src 'self' blob:"] : []),
+            ...($request->routeIs('portaria.show', 'infantil.checkin', 'patrimonio.inventarios.conferencia') ? ["worker-src 'self' blob:"] : []),
 
             // Nada de plugin, nada de <base> trocado, e o formulario so posta
             // para o proprio sistema.

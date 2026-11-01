@@ -7,12 +7,16 @@ use App\Enums\StatusPreCadastro;
 use App\Models\Membro;
 use App\Models\PreCadastro;
 use App\Models\User;
+use App\Models\Visitante;
+use App\Services\AnonimizacaoDeVisitante;
 use App\Services\AprovarPreCadastro;
 use App\Services\ArquivoDoSistema;
 use App\Support\VinculosDePessoa;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Direito de exclusao da LGPD (art. 18, VI).
@@ -35,6 +39,7 @@ class AnonimizarMembro extends Command
 
     public function __construct(
         private readonly ArquivoDoSistema $arquivos,
+        private readonly AnonimizacaoDeVisitante $visitantes,
     ) {
         parent::__construct();
     }
@@ -74,6 +79,7 @@ class AnonimizarMembro extends Command
             // `Membro` (sem isso ela sobreviveria intacta ao pedido de
             // exclusao, com o mesmo CPF que acabou de sair da ficha).
             $cpfAnterior = $membro->cpf;
+            $identificadores = array_values(array_filter([$membro->nome, $membro->cpf, $membro->email, $membro->celular]));
 
             // A foto sai do S3 junto — um arquivo com o rosto da pessoa
             // identifica tanto quanto o nome.
@@ -85,10 +91,25 @@ class AnonimizarMembro extends Command
             $membro->vinculosEmFotos()->delete();
 
             // Sem isto a conta continuaria entrando, agora numa ficha sem dono.
-            User::query()->where('membro_id', $membro->id)->update([
-                'ativo' => false,
-                'membro_id' => null,
-            ]);
+            // Nome, e-mail e foto da conta identificam tanto quanto os da ficha.
+            User::query()->where('membro_id', $membro->id)->get()->each(function (User $conta): void {
+                $this->arquivos->apagar($conta->foto);
+                $conta->notifications()->delete();
+                $conta->syncRoles([]);
+                activity()->withoutLogging(fn () => $conta->forceFill([
+                    'name' => "Conta anonimizada #{$conta->id}",
+                    'email' => "anonimizada-{$conta->id}@removido.invalid",
+                    'foto' => null,
+                    'password' => Str::random(64),
+                    'remember_token' => null,
+                    'ativo' => false,
+                    'membro_id' => null,
+                ])->save());
+            });
+
+            // Se a pessoa chegou como visitante, a ficha antiga continua com os dados.
+            Visitante::withTrashed()->where('membro_id', $membro->id)->get()
+                ->each(fn (Visitante $visitante) => $this->visitantes->anonimizar($visitante));
 
             // Os filhos sao dados de terceiros (muitas vezes menores) que so
             // existem por causa desta ficha: saem junto.
@@ -120,6 +141,18 @@ class AnonimizarMembro extends Command
             // A inscrição fica para a contagem do evento e a candidatura para a do
             // batismo; o que identifica a pessoa sai das duas.
             VinculosDePessoa::anonimizar('membro_id', $membro->id);
+
+            // O log da criacao e de cada edicao guarda os valores antigos da ficha.
+            Activity::query()->where('subject_type', $membro->getMorphClass())->where('subject_id', $membro->id)
+                ->update(['attribute_changes' => null, 'properties' => null]);
+
+            // E o de outras fichas pode citar a pessoa: o conjuge guarda o nome dela.
+            foreach ($identificadores as $valor) {
+                $trecho = trim((string) json_encode($valor), '"');
+
+                Activity::query()->where(fn ($q) => $q->where('attribute_changes', 'like', "%{$trecho}%")->orWhere('properties', 'like', "%{$trecho}%"))
+                    ->update(['attribute_changes' => null, 'properties' => null]);
+            }
 
             activity('membro')
                 ->performedOn($membro)

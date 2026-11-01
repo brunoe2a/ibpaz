@@ -524,3 +524,31 @@ O repositório legado tem dados reais. Nada dele entra aqui nem no Obsidian.
 - Valor de aquisição, valor de baixa e fornecedor saem da resposta para quem não tem `patrimonio.editar` nem `financeiro.visualizar`, e o relatório de valor devolve 403.
 - Documentos saem por rota autenticada. Fotos por URL assinada temporária.
 - Anonimização limpa `responsavel_membro_id` e `destino_membro_id`.
+
+## Dados pessoais por módulo
+
+Revisar a coluna de retenção com o contador antes de produção: os prazos fiscais são dele.
+
+| Dados | Finalidade | Base legal | Retenção | Quem acessa |
+|---|---|---|---|---|
+| Ficha do membro, família | Cadastro e cuidado da igreja | Legítimo interesse e, para convicção religiosa, atividade de organização religiosa (art. 11) | Enquanto houver vínculo ou até pedido de exclusão | Secretaria, pastor, administrador |
+| Visitantes | Acompanhamento | Consentimento | Anonimização automática por `ibpaz:anonimizar-visitantes` | Recepção, secretaria, pastor |
+| Crianças e responsáveis | Segurança no culto | Consentimento do responsável | Anonimização automática por `ibpaz:anonimizar-criancas` | Equipe do infantil, pastor |
+| Atendimento pastoral | Cuidado pastoral | Atividade de organização religiosa | Até exclusão da pessoa, com apagamento real | Autor, ou equipe pastoral quando compartilhado |
+| Contribuições e lançamentos | Obrigação contábil | Obrigação legal | Prazo de guarda do contador; sem identificação após exclusão | Tesouraria, pastor, conselho fiscal |
+| PG: observações e pedidos | Cuidado do grupo | Legítimo interesse | Limpeza mensal por `ibpaz:limpar-observacoes-de-pg` | Líder, supervisor, coordenação |
+| Biometria facial | Marcação em fotos | Consentimento específico | Até retirada da autorização | Sistema; confirmação humana |
+| Patrimônio: responsável e empréstimo | Controle de bens | Legítimo interesse | Até exclusão da pessoa | Equipe do patrimônio |
+| Conta de usuário | Acesso | Execução de atividade | Até desligamento | Administrador |
+
+## Auditoria de exclusão
+
+`AuditoriaDeFechamentoTest` percorre todas as tabelas depois de `ibpaz:anonimizar-membro` e falha se o nome, o e-mail ou o celular continuarem em qualquer lugar, `activity_log` incluído. Coluna nova de pessoa precisa entrar em `VinculosDePessoa` (`tabelas`, `SO_REFERENCIA` ou `TRATADAS_A_PARTE`), ou o teste falha.
+
+A exclusão passou a cobrir conta de usuário, notificações, ficha de visitante convertido, endereço de PG na casa da pessoa, observações de inscrição e transferência, nome no registro do cônjuge e histórico de outras fichas que citem a pessoa.
+
+## Riscos conhecidos
+
+- `style-src` mantém `unsafe-inline` porque o Vue aplica `:style`. `script-src` não tem `unsafe-inline` nem `unsafe-eval`.
+- CPF e data de nascimento abrem a ficha no pré-cadastro público. Limites de 5 por hora por CPF e 10 por IP freiam varredura, mas não quem já tem os dois dados. Decisão pendente.
+- Inscrição pública em evento não confirma o e-mail, então é possível ocupar vagas com CPFs inventados. Decisão pendente.

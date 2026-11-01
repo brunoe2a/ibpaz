@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Bem;
 use App\Models\Congregacao;
 use App\Models\Tarefa;
 use App\Models\User;
 use App\Services\MuralDoUsuario;
 use App\Services\PainelDaIgreja;
-use App\Services\Patrimonio\CadastroDeBens;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -48,6 +46,12 @@ class DashboardController extends Controller
             'proximas_programacoes' => null,
             'proxima_escala' => null,
             'ultimos_chamados' => null,
+            'patrimonio' => null,
+            'visitantes_mes' => null,
+            'tesouraria' => null,
+            'ebd_presentes' => null,
+            'pgs_pendentes' => null,
+            'criancas_presentes' => null,
         ];
 
         if ($usuario->can('membros.visualizar')) {
@@ -83,10 +87,27 @@ class DashboardController extends Controller
         }
 
         if ($usuario->can('patrimonio.visualizar')) {
-            $blocos['patrimonio'] = [
-                'ativos' => Bem::query()->visiveisPara($usuario)->emUso()->count(),
-                'aguardando' => $usuario->can('patrimonio.editar') ? app(CadastroDeBens::class)->aguardando($usuario)->count() : 0,
-            ];
+            $blocos['patrimonio'] = $this->painel->patrimonio($usuario);
+        }
+
+        if ($usuario->can('visitantes.visualizar')) {
+            $blocos['visitantes_mes'] = $this->painel->visitantesDoMes($usuario, $congregacaoId);
+        }
+
+        if ($usuario->can('financeiro.visualizar')) {
+            $blocos['tesouraria'] = $this->painel->tesouraria($usuario, $congregacaoId);
+        }
+
+        if ($usuario->can('ebd.visualizar')) {
+            $blocos['ebd_presentes'] = $this->painel->presentesNaEbd($usuario, $congregacaoId);
+        }
+
+        if ($usuario->can('pequenos-grupos.visualizar')) {
+            $blocos['pgs_pendentes'] = $this->painel->pgsPendentes($usuario, $congregacaoId);
+        }
+
+        if ($usuario->can('infantil.visualizar')) {
+            $blocos['criancas_presentes'] = $this->painel->criancasPresentes($usuario, $congregacaoId);
         }
 
         return inertia('Dashboard', [

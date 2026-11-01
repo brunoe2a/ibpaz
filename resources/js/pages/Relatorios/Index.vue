@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import {
     Baby,
+    Boxes,
     CalendarDays,
     ChefHat,
     Download,
@@ -10,6 +11,7 @@ import {
     FileText,
     HeartHandshake,
     Landmark,
+    Network,
     UsersRound,
     Wrench,
 } from 'lucide-vue-next';
@@ -21,6 +23,8 @@ import { SimpleSelect } from '@/components/ui/searchable-select';
 import { usePermissoes } from '@/composables/usePermissoes';
 import * as calendarioRoutes from '@/routes/calendario';
 import financeiro from '@/routes/financeiro';
+import patrimonioRoutes from '@/routes/patrimonio';
+import pgRoutes from '@/routes/pg';
 import * as infantilRoutes from '@/routes/infantil';
 import * as cozinhaRoutes from '@/routes/cozinha';
 import * as membrosRel from '@/routes/relatorios/membros';
@@ -154,7 +158,60 @@ function relatorioFinanceiro(
     };
 }
 
+const relatoriosDePatrimonio = [
+    ['Inventário por setor', 'Bens em uso por setor.', 'por-setor'],
+    ['Inventário por categoria', 'Bens em uso por categoria.', 'por-categoria'],
+    ['Bens baixados', 'Baixas, com motivo.', 'baixados'],
+    ['Empréstimos em aberto', 'Com quem está cada bem.', 'emprestimos'],
+    ...(pode('patrimonio.editar') || pode('financeiro.visualizar')
+        ? [
+              [
+                  'Valor total e depreciado',
+                  'Depreciação linear, só para consulta.',
+                  'valor',
+              ],
+          ]
+        : []),
+];
+
 const grupos = computed<Grupo[]>(() => [
+    {
+        titulo: 'Patrimônio',
+        icone: Boxes,
+        permissao: 'patrimonio.visualizar',
+        relatorios: relatoriosDePatrimonio.flatMap(
+            ([titulo, descricao, chave]) =>
+                (['PDF', 'Excel'] as const).map((formato) => {
+                    const url = comFiltros(
+                        patrimonioRoutes.relatorios.url(chave),
+                        ['congregacao_id'],
+                    );
+
+                    return {
+                        titulo,
+                        descricao,
+                        formato,
+                        url:
+                            formato === 'PDF'
+                                ? url
+                                : `${url}${url.includes('?') ? '&' : '?'}formato=excel`,
+                    };
+                }),
+        ),
+    },
+    {
+        titulo: 'Pequenos grupos',
+        icone: Network,
+        permissao: 'pequenos-grupos.visualizar',
+        relatorios: [
+            {
+                titulo: 'Grupos e participantes',
+                descricao: 'Planilha de todos os PGs.',
+                formato: 'Excel' as const,
+                url: pgRoutes.excel.url(),
+            },
+        ],
+    },
     {
         titulo: 'Departamento infantil',
         icone: Baby,

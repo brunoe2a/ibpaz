@@ -8,16 +8,29 @@ use App\Enums\StatusCandidato;
 use App\Enums\StatusChamado;
 use App\Enums\StatusMembro;
 use App\Enums\TipoMovimentoEvento;
+use App\Models\Bem;
 use App\Models\CandidatoBatismo;
 use App\Models\ChamadoManutencao;
+use App\Models\ContaFinanceira;
+use App\Models\ContaPagar;
 use App\Models\Departamento;
 use App\Models\DepartamentoParticipante;
+use App\Models\EbdAula;
+use App\Models\EbdPresenca;
 use App\Models\EscalaRefeicao;
 use App\Models\Evento;
+use App\Models\InfantilCheckin;
+use App\Models\Lancamento;
 use App\Models\Membro;
 use App\Models\Programacao;
 use App\Models\User;
+use App\Models\Visitante;
+use App\Models\VisitanteVisita;
+use App\Services\Financeiro\LivroCaixa;
+use App\Services\Patrimonio\CadastroDeBens;
+use App\Services\Pg\RelatoriosDePg;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
@@ -389,6 +402,104 @@ class PainelDaIgreja
 
             return $lista;
         });
+    }
+
+    /** Visitantes diferentes neste mes. Conta so: nome fica na tela do modulo. */
+    public function visitantesDoMes(User $usuario, ?int $congregacaoId): int
+    {
+        return (int) $this->comCache('visitantes', $usuario, $congregacaoId, function () use ($usuario, $congregacaoId): int {
+            $hoje = now('America/Cuiaba');
+
+            return VisitanteVisita::query()
+                ->whereBetween('data', [$hoje->copy()->startOfMonth()->toDateString(), $hoje->toDateString()])
+                ->whereIn('visitante_id', Visitante::query()
+                    ->when($this->alvo($usuario, $congregacaoId) !== null, fn (Builder $q) => $q->where('congregacao_id', $this->alvo($usuario, $congregacaoId)))
+                    ->select('id'))
+                ->distinct()
+                ->count('visitante_id');
+        });
+    }
+
+    /**
+     * Totais da igreja, sem nenhuma contribuicao por pessoa.
+     *
+     * @return array<string, mixed>
+     */
+    public function tesouraria(User $usuario, ?int $congregacaoId): array
+    {
+        return $this->comCache('tesouraria', $usuario, $congregacaoId, function () use ($usuario, $congregacaoId): array {
+            $alvo = $this->alvo($usuario, $congregacaoId);
+            $hoje = now('America/Cuiaba');
+            $livro = app(LivroCaixa::class);
+
+            $saldo = ContaFinanceira::query()->when($alvo !== null, fn (Builder $q) => $q->where('congregacao_id', $alvo))->get()
+                ->sum(fn (ContaFinanceira $conta): float => (float) $livro->saldoDaConta($conta));
+
+            $mes = Lancamento::query()->efetivos()->whereNull('transferencia_id')
+                ->when($alvo !== null, fn (Builder $q) => $q->where('congregacao_id', $alvo))
+                ->whereBetween('data_competencia', [$hoje->copy()->startOfMonth()->toDateString(), $hoje->copy()->endOfMonth()->toDateString()]);
+
+            $contas = ContaPagar::query()
+                ->whereIn('status', [ContaPagar::ABERTA, ContaPagar::APROVADA])
+                ->when($alvo !== null, fn (Builder $q) => $q->where('congregacao_id', $alvo))
+                ->whereBetween('vencimento', [$hoje->toDateString(), $hoje->copy()->addDays(7)->toDateString()]);
+
+            return [
+                'saldo' => number_format($saldo, 2, '.', ''),
+                'resultado_mes' => number_format(Lancamento::saldoEmCentavos($mes) / 100, 2, '.', ''),
+                'contas_semana' => $contas->count(),
+            ];
+        });
+    }
+
+    public function presentesNaEbd(User $usuario, ?int $congregacaoId): int
+    {
+        return (int) $this->comCache('ebd', $usuario, $congregacaoId, function () use ($usuario, $congregacaoId): int {
+            $alvo = $this->alvo($usuario, $congregacaoId);
+            $hoje = now('America/Cuiaba');
+            $data = $hoje->isSunday() ? $hoje->toDateString() : $hoje->copy()->previous(CarbonInterface::SUNDAY)->toDateString();
+
+            return EbdPresenca::query()->where('status', 'presente')
+                ->whereIn('aula_id', EbdAula::query()->whereDate('data', $data)
+                    ->when($alvo !== null, fn (Builder $a) => $a->whereHas('classe', fn (Builder $c) => $c->where('congregacao_id', $alvo)))
+                    ->select('id'))
+                ->count();
+        });
+    }
+
+    public function pgsPendentes(User $usuario, ?int $congregacaoId): int
+    {
+        return (int) $this->comCache('pgs', $usuario, $congregacaoId, fn (): int => count(app(RelatoriosDePg::class)->pendentes($this->alvo($usuario, $congregacaoId))));
+    }
+
+    public function criancasPresentes(User $usuario, ?int $congregacaoId): int
+    {
+        return (int) $this->comCache('infantil', $usuario, $congregacaoId, function () use ($usuario, $congregacaoId): int {
+            $alvo = $this->alvo($usuario, $congregacaoId);
+
+            return InfantilCheckin::query()->whereNull('checkout_em')
+                ->whereHas('sessao', fn (Builder $q) => $q->whereDate('data', now('America/Cuiaba')->toDateString())
+                    ->when($alvo !== null, fn (Builder $s) => $s->where('congregacao_id', $alvo)))
+                ->count();
+        });
+    }
+
+    /**
+     * Por usuario, e nao por congregacao: o lider ve so os bens do departamento dele.
+     *
+     * @return array{ativos: int, aguardando: int}
+     */
+    public function patrimonio(User $usuario): array
+    {
+        return Cache::remember("painel:patrimonio:{$usuario->id}", now()->addMinutes(self::MINUTOS_DE_CACHE), fn (): array => [
+            'ativos' => Bem::query()->visiveisPara($usuario)->emUso()->count(),
+            'aguardando' => $usuario->can('patrimonio.editar') ? app(CadastroDeBens::class)->aguardando($usuario)->count() : 0,
+        ]);
+    }
+
+    private function alvo(User $usuario, ?int $congregacaoId): ?int
+    {
+        return $usuario->veTodasCongregacoes() ? $congregacaoId : $usuario->congregacao_id;
     }
 
     /** Limpa o cache do painel — usado quando um teste precisa do número novo. */

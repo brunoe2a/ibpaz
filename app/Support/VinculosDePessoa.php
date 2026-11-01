@@ -19,6 +19,23 @@ final class VinculosDePessoa
     private const APAGADAS = ['gabinete_agendamentos', 'gabinete_atendimentos', 'gabinete_acompanhamentos'];
 
     /**
+     * Apontam para a pessoa sem guardar copia de dado pessoal: a ficha anonimizada ja
+     * responde por elas. Tabela nova com coluna de pessoa entra aqui, em `tabelas()` ou
+     * em `TRATADAS_A_PARTE`, e o teste de auditoria derruba quem esquecer.
+     */
+    public const SO_REFERENCIA = [
+        'album_foto_membros', 'departamento_lideres', 'departamento_participantes', 'ebd_classe_professores',
+        'escala_refeicao_equipe', 'escalas_refeicao', 'evento_equipe_membros', 'membro_rostos', 'parabens_enviados',
+        'pg_lideres', 'pg_redes', 'pg_regioes', 'programacao_responsaveis', 'visitante_acompanhamentos', 'visitante_visitas',
+    ];
+
+    /** Tem regra propria em `anonimizar()` ou no comando `ibpaz:anonimizar-membro`. */
+    public const TRATADAS_A_PARTE = [
+        'bens', 'bem_movimentos', 'pequenos_grupos', 'transferencias_saida', 'membro_filhos', 'membro_historico_status',
+        'membros', 'pre_cadastros', 'users', 'visitantes',
+    ];
+
+    /**
      * Tabela e o que sai dela quando a pessoa pede exclusao. A linha continua, para a
      * contagem: quantos se inscreveram no retiro nao deixa de ser verdade.
      *
@@ -31,6 +48,7 @@ final class VinculosDePessoa
                 'nome_visitante' => null,
                 'telefone_visitante' => null,
                 'email' => null,
+                'observacoes' => null,
                 'token' => null,
                 'documento_hash' => null,
                 'consentimento_ip' => null,
@@ -97,7 +115,15 @@ final class VinculosDePessoa
         // O patrimonio aponta para a pessoa por outro nome de coluna.
         if ($coluna === 'membro_id') {
             DB::table('bens')->where('responsavel_membro_id', $id)->update(['responsavel_membro_id' => null]);
-            DB::table('bem_movimentos')->where('destino_membro_id', $id)->update(['destino_membro_id' => null, 'destino_pessoa' => 'Anonimizado']);
+            DB::table('bem_movimentos')->where('destino_membro_id', $id)->update(['destino_membro_id' => null, 'destino_pessoa' => 'Anonimizado', 'observacao' => null]);
+            // O endereco do PG era a casa dela.
+            DB::table('pequenos_grupos')->where('anfitriao_membro_id', $id)->update(['anfitriao_membro_id' => null, 'endereco' => null, 'bairro' => null]);
+            DB::table('transferencias_saida')->where('membro_id', $id)->update(['observacoes' => null]);
+
+            // O nome dela tambem esta na ficha e na candidatura de quem foi casado com ela.
+            $conjuge = ['conjuge_membro_id' => null, 'conjuge_nome' => null, 'conjuge_escolaridade' => null, 'conjuge_profissao' => null, 'conjuge_religiao' => null];
+            DB::table('membros')->where('conjuge_membro_id', $id)->update($conjuge);
+            DB::table('candidatos_batismo')->where('conjuge_membro_id', $id)->update($conjuge);
         }
 
         // Reserva na agenda antes do agendamento, que guarda o vinculo.

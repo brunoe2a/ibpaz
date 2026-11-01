@@ -75,7 +75,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->group(function (): void {
+Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->group(function (): void {
     // -------------------------------------------------------------- Relatorios
     // O conselho fiscal chega a central so pelos relatorios financeiros.
     Route::get('relatorios', [RelatorioController::class, 'index'])
@@ -736,7 +736,7 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         Route::middleware('permission:patrimonio.visualizar')->group(function (): void {
             Route::get('/', [BemController::class, 'index'])->name('index');
             Route::get('plaqueta/{plaqueta}', [BemController::class, 'porPlaqueta'])->name('plaqueta');
-            Route::get('relatorios/{relatorio}', [RelatorioPatrimonioController::class, 'gerar'])->name('relatorios');
+            Route::get('relatorios/{relatorio}', [RelatorioPatrimonioController::class, 'gerar'])->middleware('throttle:relatorios')->name('relatorios');
         });
 
         Route::middleware('permission:patrimonio.editar')->group(function (): void {
