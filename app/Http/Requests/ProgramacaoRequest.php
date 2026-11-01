@@ -51,6 +51,11 @@ class ProgramacaoRequest extends FormRequest
                     'O evento selecionado é de outra congregação.',
                 ),
             ],
+            'setor_id' => [
+                'nullable', 'integer',
+                new PertenceAMesmaCongregacao('setores', $congregacao, 'O setor selecionado é de outra congregação.'),
+            ],
+            'visibilidade' => ['nullable', Rule::in(['publica', 'lideranca', 'interna'])],
             'descricao' => ['nullable', 'string', 'max:2000'],
             'cor' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ];

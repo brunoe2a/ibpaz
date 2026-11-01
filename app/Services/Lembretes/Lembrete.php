@@ -14,5 +14,7 @@ final readonly class Lembrete
         public string $titulo,
         public string $texto,
         public ?string $url = null,
+        /** Separa avisos repetidos da mesma referencia, como cada dia de atraso. */
+        public ?string $variante = null,
     ) {}
 }

@@ -45,6 +45,7 @@ import * as portal from '@/routes/portal';
 import * as preCadastros from '@/routes/pre-cadastros';
 import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
+import * as tarefas from '@/routes/tarefas';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
 import * as visitantes from '@/routes/visitantes';
@@ -116,6 +117,10 @@ const itensDeGestao: NavItem[] = [
                 title: 'Portaria',
                 href: portaria.index(),
                 permission: 'portaria.visualizar',
+            },
+            {
+                title: 'Tarefas',
+                href: tarefas.index(),
             },
         ],
     },

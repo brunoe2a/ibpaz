@@ -10,6 +10,8 @@ import {
     UsersRound,
     Wrench,
 } from 'lucide-vue-next';
+import MinhasTarefas from '@/components/tarefas/MinhasTarefas.vue';
+import type { TarefaResumida } from '@/components/tarefas/MinhasTarefas.vue';
 import MuralDeRecados from '@/components/MuralDeRecados.vue';
 import type { RecadoDoMural } from '@/components/MuralDeRecados.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
@@ -29,6 +31,7 @@ type Serie = { rotulos: string[]; valores: number[] };
 defineProps<{
     saudacao: string;
     recados: RecadoDoMural[];
+    minhas_tarefas: TarefaResumida[];
     membros: {
         ativos: number;
         novos_no_mes: number;
@@ -152,6 +155,7 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
 
         <!-- Indicadores -->
         <MuralDeRecados :recados="recados" />
+        <MinhasTarefas :tarefas="minhas_tarefas" />
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard

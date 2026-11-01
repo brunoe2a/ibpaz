@@ -201,6 +201,17 @@ campanha e pessoa impedem linha duplicada.
 `membros` e `visitantes` ganharam `email_optout_em` e `whatsapp_optout_em`. O sino usa a tabela
 `notifications` do Laravel.
 
+## Agenda e tarefas
+
+**`programacao_series`:** regra de recorrência, com frequência, dia da semana, semana do mês, início, fim
+e `ativa`. `programacoes` ganhou `serie_id`, `editada_manualmente`, `setor_id` e `visibilidade`.
+
+**`programacao_responsaveis`:** função e membro, departamento ou `nome_livre`.
+
+**`tarefas`:** tipo, status, prioridade, prazo, responsável, origem polimórfica e `serie_id`. Usa soft delete.
+Filhas: `tarefa_itens`, `tarefa_comentarios`, `tarefa_anexos` e `tarefa_movimentos`. `tarefa_series` guarda
+só a frequência.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

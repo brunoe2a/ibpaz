@@ -48,6 +48,8 @@ class MatrizDePermissoesTest extends TestCase
                 'manutencao' => self::LER,
                 'cozinha' => self::LER,
                 'calendario' => self::TUDO,
+                'agenda' => self::TUDO,
+                'tarefas' => self::TUDO,
                 'eventos' => self::TUDO,
                 'portaria' => self::TUDO,
                 'galeria' => self::TUDO,

@@ -136,6 +136,15 @@ vir antes de `pre-cadastros.aprovar`: invertida, o Laravel casaria `lote` como s
 ### Calendário
 `calendario.index` · `.store` · `.update` · `.destroy` · `calendario.pdf`
 
+`/agenda/series` cria e encerra séries; `/agenda/{programacao}/responsaveis` mantém a escala. Pedem os
+módulos `agenda.cadastrar` e `agenda.editar`.
+
+### Tarefas
+
+`/tarefas` não exige o módulo, porque o escopo está em `Tarefa::visiveisPara`. Criar pede
+`tarefas.cadastrar`. Editar vale para responsável, criador ou `tarefas.editar`. Remover, para criador ou
+`tarefas.deletar`. Secretaria tem CRUD dos dois módulos novos.
+
 ### Eventos
 `eventos.index` · `.show` · `.store` · `.update` · `.destroy`
 `eventos.equipes.*` · `eventos.inscricoes.*` · `eventos.cardapios.*` · `eventos.compras.*` ·

@@ -9,6 +9,8 @@ import {
     ScanFace,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import MinhasTarefas from '@/components/tarefas/MinhasTarefas.vue';
+import type { TarefaResumida } from '@/components/tarefas/MinhasTarefas.vue';
 import MuralDeRecados from '@/components/MuralDeRecados.vue';
 import type { RecadoDoMural } from '@/components/MuralDeRecados.vue';
 import PreferenciasDeComunicacao from '@/components/PreferenciasDeComunicacao.vue';
@@ -34,6 +36,14 @@ type FotoDoPortal = {
 
 const props = defineProps<{
     recados: RecadoDoMural[];
+    tarefas: TarefaResumida[];
+    agenda: {
+        id: number;
+        titulo: string;
+        data_inicio: string;
+        hora_inicio: string | null;
+        local: string | null;
+    }[];
     comunicacoes: { email: boolean; whatsapp: boolean };
     membro: {
         nome: string;
@@ -166,6 +176,7 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
         </PageHero>
 
         <MuralDeRecados :recados="recados" />
+        <MinhasTarefas :tarefas="tarefas" />
 
         <div class="grid gap-5 xl:grid-cols-2">
             <section class="adm-card flex flex-col gap-3 p-5">
@@ -335,6 +346,25 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
                 :ate="fotos.to"
                 :total="fotos.total"
             />
+        </section>
+
+        <section
+            v-if="agenda.length > 0"
+            class="adm-card flex flex-col gap-3 p-5"
+        >
+            <h2 class="adm-title text-sm">Agenda da igreja</h2>
+            <ul class="flex flex-col gap-2 text-sm">
+                <li v-for="item in agenda" :key="item.id">
+                    <span class="font-mono text-xs text-muted-foreground">
+                        {{ formatarData(item.data_inicio).slice(0, 5) }}
+                        {{ item.hora_inicio?.slice(0, 5) }}
+                    </span>
+                    {{ item.titulo }}
+                    <span v-if="item.local" class="text-muted-foreground">
+                        · {{ item.local }}
+                    </span>
+                </li>
+            </ul>
         </section>
 
         <PreferenciasDeComunicacao :valores="comunicacoes" />

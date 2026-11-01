@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Congregacao;
+use App\Models\Tarefa;
 use App\Models\User;
 use App\Services\MuralDoUsuario;
 use App\Services\PainelDaIgreja;
@@ -83,6 +84,18 @@ class DashboardController extends Controller
             ...$blocos,
             'saudacao' => $this->saudacao($usuario->name),
             'recados' => $this->mural->recados($usuario, 3),
+            'minhas_tarefas' => array_values(Tarefa::query()
+                ->where('responsavel_id', $usuario->id)
+                ->abertas()
+                ->orderBy('prazo')
+                ->limit(5)
+                ->get(['id', 'titulo', 'prazo'])
+                ->map(fn (Tarefa $tarefa): array => [
+                    'id' => $tarefa->id,
+                    'titulo' => $tarefa->titulo,
+                    'prazo' => $tarefa->prazo?->format('Y-m-d'),
+                ])
+                ->all()),
             'congregacoes' => Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']),
             'filtros' => ['congregacao_id' => $congregacaoId === null ? '' : (string) $congregacaoId],
         ]);

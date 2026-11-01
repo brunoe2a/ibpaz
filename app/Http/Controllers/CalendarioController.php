@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusMembro;
 use App\Enums\TipoProgramacao;
 use App\Http\Requests\ProgramacaoRequest;
 use App\Models\Congregacao;
 use App\Models\Departamento;
 use App\Models\Evento;
+use App\Models\Membro;
 use App\Models\Programacao;
+use App\Models\ProgramacaoResponsavel;
+use App\Models\ProgramacaoSerie;
+use App\Models\Setor;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -25,7 +31,7 @@ class CalendarioController extends Controller
     public function index(Request $request): Response
     {
         $ano = $this->anoDaTela($request);
-        $visao = $request->query('visao') === 'mes' ? 'mes' : 'ano';
+        $visao = in_array($request->query('visao'), ['mes', 'semana'], true) ? (string) $request->query('visao') : 'ano';
         $mes = $this->mesDaTela($request);
         $filtros = [
             'ano' => (string) $ano,
@@ -33,15 +39,28 @@ class CalendarioController extends Controller
             'visao' => $visao,
             'tipo' => (string) $request->query('tipo', ''),
             'departamento_id' => (string) $request->query('departamento_id', ''),
+            'setor_id' => (string) $request->query('setor_id', ''),
+            'semana' => $this->semanaDaTela($request),
+            'meus' => $request->boolean('meus') ? '1' : '',
             'congregacao_id' => (string) $request->query('congregacao_id', ''),
         ];
 
         // A visão mensal não recarrega o ano inteiro à toa: o período muda com
         // a visão escolhida.
-        $inicio = $visao === 'mes'
-            ? CarbonImmutable::create($ano, $mes, 1)->startOfMonth()
-            : CarbonImmutable::create($ano, 1, 1)->startOfYear();
-        $fim = $visao === 'mes' ? $inicio->endOfMonth() : $inicio->endOfYear();
+        [$inicio, $fim] = match ($visao) {
+            'semana' => [
+                CarbonImmutable::parse($filtros['semana'])->startOfWeek(CarbonInterface::SUNDAY),
+                CarbonImmutable::parse($filtros['semana'])->endOfWeek(CarbonInterface::SATURDAY),
+            ],
+            'mes' => [
+                CarbonImmutable::create($ano, $mes, 1)->startOfMonth(),
+                CarbonImmutable::create($ano, $mes, 1)->endOfMonth(),
+            ],
+            default => [
+                CarbonImmutable::create($ano, 1, 1)->startOfYear(),
+                CarbonImmutable::create($ano, 1, 1)->endOfYear(),
+            ],
+        };
 
         $programacoes = Programacao::query()
             ->visiveisPara(
@@ -50,22 +69,42 @@ class CalendarioController extends Controller
             )
             ->noPeriodo($inicio->format('Y-m-d'), $fim->format('Y-m-d'))
             ->when($filtros['tipo'] !== '', fn ($q) => $q->where('tipo', $filtros['tipo']))
+            ->when($filtros['setor_id'] !== '', fn ($q) => $q->where('setor_id', $filtros['setor_id']))
+            ->when($filtros['meus'] === '1', fn ($q) => $q->whereHas(
+                'responsaveis',
+                fn ($r) => $r->where('membro_id', $request->user()->membro_id ?? 0),
+            ))
             ->when($filtros['departamento_id'] !== '', fn ($q) => $q->where('departamento_id', $filtros['departamento_id']))
-            ->with(['departamento:id,nome', 'evento:id,nome', 'congregacao:id,nome'])
+            ->with(['departamento:id,nome', 'evento:id,nome', 'congregacao:id,nome', 'setor:id,nome', 'responsaveis.membro:id,nome', 'responsaveis.departamento:id,nome'])
             ->orderBy('data_inicio')
             ->orderBy('hora_inicio')
             ->get();
 
         return inertia('Calendario/Index', [
-            'programacoes' => $this->paraTela($programacoes),
+            'programacoes' => $this->paraTela($programacoes, $request),
             'filtros' => $filtros,
             'periodo' => [
                 'ano' => $ano,
                 'mes' => $mes,
-                'rotulo' => $visao === 'mes'
-                    ? ucfirst($inicio->translatedFormat('F \d\e Y'))
-                    : (string) $ano,
+                'rotulo' => match ($visao) {
+                    'semana' => $inicio->format('d/m').' a '.$fim->format('d/m/Y'),
+                    'mes' => ucfirst($inicio->translatedFormat('F \d\e Y')),
+                    default => (string) $ano,
+                },
+                'semana_anterior' => $inicio->subWeek()->format('Y-m-d'),
+                'semana_seguinte' => $inicio->addWeek()->format('Y-m-d'),
             ],
+            'setores' => Setor::query()->visiveisPara($request->user())->orderBy('nome')->get(['id', 'nome'])
+                ->map(fn (Setor $s): array => ['value' => (string) $s->id, 'label' => $s->nome])->all(),
+            'membros' => Membro::query()->visiveisPara($request->user())->where('status', StatusMembro::Ativo)->orderBy('nome')->get(['id', 'nome'])
+                ->map(fn (Membro $m): array => ['value' => (string) $m->id, 'label' => $m->nome])->all(),
+            'funcoes' => collect(ProgramacaoResponsavel::FUNCOES)
+                ->map(fn (string $rotulo, string $valor): array => ['value' => $valor, 'label' => $rotulo])->values()->all(),
+            'series' => ProgramacaoSerie::query()
+                ->where('ativa', true)
+                ->when(! $request->user()->veTodasCongregacoes(), fn ($q) => $q->where('congregacao_id', $request->user()->congregacao_id))
+                ->orderBy('titulo')
+                ->get(['id', 'titulo', 'frequencia', 'dia_semana', 'hora_inicio']),
             'congregacoes' => $this->congregacoes(),
             'departamentos' => $this->departamentosParaSelect($request),
             'eventos' => $this->eventosParaSelect($request),
@@ -81,9 +120,9 @@ class CalendarioController extends Controller
 
     public function store(ProgramacaoRequest $request): RedirectResponse
     {
-        Programacao::create($request->dadosDaProgramacao());
+        $programacao = Programacao::create($request->dadosDaProgramacao());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Programação criada.']);
+        $this->avisar($programacao, 'Programação criada.');
 
         return back();
     }
@@ -91,9 +130,15 @@ class CalendarioController extends Controller
     public function update(ProgramacaoRequest $request, Programacao $programacao): RedirectResponse
     {
         $this->garantirAcesso($request, $programacao);
-        $programacao->update($request->dadosDaProgramacao());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Programação atualizada.']);
+        $dados = $request->dadosDaProgramacao();
+        $programacao->update([...$dados, 'editada_manualmente' => $programacao->serie_id !== null]);
+
+        if ($request->input('alcance') === 'proximas' && $programacao->serie_id !== null) {
+            $this->aplicarNasProximas($programacao, $dados);
+        }
+
+        $this->avisar($programacao, 'Programação atualizada.');
 
         return back();
     }
@@ -104,6 +149,16 @@ class CalendarioController extends Controller
         $this->garantirAcesso($request, $programacao);
 
         $programacao->delete();
+
+        // So para a frente: culto que ja aconteceu nao sai do historico.
+        if ($request->input('alcance') === 'proximas' && $programacao->serie_id !== null) {
+            Programacao::query()
+                ->where('serie_id', $programacao->serie_id)
+                ->where('data_inicio', '>', $programacao->data_inicio->toDateString())
+                ->where('editada_manualmente', false)
+                ->get()
+                ->each(fn (Programacao $ocorrencia) => $ocorrencia->delete());
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Programação removida.']);
 
@@ -139,17 +194,66 @@ class CalendarioController extends Controller
     // ------------------------------------------------------------- Internos
 
     /**
+     * Muda o que e igual em toda ocorrencia. A data fica: cada uma tem a sua.
+     *
+     * @param  array<string, mixed>  $dados
+     */
+    private function aplicarNasProximas(Programacao $programacao, array $dados): void
+    {
+        $campos = array_intersect_key($dados, array_flip([
+            'titulo', 'tipo', 'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'setor_id', 'descricao', 'cor', 'visibilidade',
+        ]));
+
+        Programacao::query()
+            ->where('serie_id', $programacao->serie_id)
+            ->where('data_inicio', '>', $programacao->data_inicio->toDateString())
+            ->where('editada_manualmente', false)
+            ->get()
+            ->each(fn (Programacao $ocorrencia) => $ocorrencia->update($campos));
+
+        $programacao->serie?->update(array_intersect_key($campos, array_flip([
+            'titulo', 'tipo', 'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'setor_id',
+        ])));
+    }
+
+    /** Conflito de setor so avisa: as vezes e o mesmo grupo, e quem decide e a pessoa. */
+    private function avisar(Programacao $programacao, string $sucesso): void
+    {
+        $conflito = $programacao->conflitoDeSetor();
+
+        Inertia::flash('toast', $conflito === null
+            ? ['type' => 'success', 'message' => $sucesso]
+            : ['type' => 'info', 'message' => "{$sucesso} Atenção: o setor já está reservado para {$conflito->tituloPara(null)}."]);
+    }
+
+    private function semanaDaTela(Request $request): string
+    {
+        $semana = (string) $request->query('semana', '');
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $semana) === 1 ? $semana : now('America/Cuiaba')->toDateString();
+    }
+
+    /**
      * @param  Collection<int, Programacao>  $programacoes
      * @return array<int, array<string, mixed>>
      */
-    private function paraTela(Collection $programacoes): array
+    private function paraTela(Collection $programacoes, Request $request): array
     {
         $lista = [];
 
         foreach ($programacoes as $programacao) {
             $lista[] = [
                 'id' => $programacao->id,
-                'titulo' => $programacao->titulo,
+                'titulo' => $programacao->tituloPara($request->user()),
+                'serie_id' => $programacao->serie_id,
+                'setor_id' => $programacao->setor_id,
+                'setor_nome' => $programacao->setor?->nome,
+                'visibilidade' => $programacao->visibilidade,
+                'responsaveis' => $programacao->responsaveis->map(fn (ProgramacaoResponsavel $r): array => [
+                    'id' => $r->id,
+                    'funcao' => ProgramacaoResponsavel::FUNCOES[$r->funcao] ?? $r->funcao,
+                    'nome' => $r->nomeExibido(),
+                ])->all(),
                 'tipo' => $programacao->tipo->value,
                 'tipo_rotulo' => $programacao->tipo->rotulo(),
                 'cor' => $programacao->corDoCalendario(),

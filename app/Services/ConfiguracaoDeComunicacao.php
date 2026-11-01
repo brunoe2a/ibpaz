@@ -15,6 +15,9 @@ class ConfiguracaoDeComunicacao
         'evento' => ['rotulo' => 'Evento em que a pessoa está inscrita', 'antecedencia' => 2],
         'escala' => ['rotulo' => 'Escala da cozinha', 'antecedencia' => 1],
         'visitante' => ['rotulo' => 'Visitante aguardando contato', 'antecedencia' => 0],
+        'culto' => ['rotulo' => 'Pessoa escalada em culto', 'antecedencia' => 3],
+        'tarefa' => ['rotulo' => 'Tarefa perto do prazo', 'antecedencia' => 1],
+        'tarefa_atrasada' => ['rotulo' => 'Tarefa atrasada (até 3 avisos)', 'antecedencia' => 0],
     ];
 
     private const PARABENS = [

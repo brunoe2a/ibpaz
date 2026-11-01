@@ -143,11 +143,7 @@ class VidaDoMembro
         $departamentos = array_column($this->departamentos($membro), 'id');
         $eventos = array_column($this->eventos($membro), 'id');
 
-        if ($departamentos === [] && $eventos === []) {
-            return [];
-        }
-
-        $hoje = now()->toDateString();
+        $hoje = now('America/Cuiaba')->toDateString();
 
         $programacoes = Programacao::query()
             ->where(fn (Builder $data) => $data
@@ -155,7 +151,8 @@ class VidaDoMembro
                 ->orWhereDate('data_fim', '>=', $hoje))
             ->where(fn (Builder $ligacao) => $ligacao
                 ->whereIn('departamento_id', $departamentos)
-                ->orWhereIn('evento_id', $eventos))
+                ->orWhereIn('evento_id', $eventos)
+                ->orWhereHas('responsaveis', fn (Builder $escala) => $escala->where('membro_id', $membro->id)))
             ->with(['departamento:id,nome', 'evento:id,nome'])
             ->orderBy('data_inicio')
             ->limit(30)
@@ -166,7 +163,7 @@ class VidaDoMembro
         foreach ($programacoes as $programacao) {
             $lista[] = [
                 'id' => $programacao->id,
-                'titulo' => $programacao->titulo,
+                'titulo' => $programacao->tituloPara(null),
                 'data_inicio' => $programacao->data_inicio->format('Y-m-d'),
                 'data_fim' => $programacao->data_fim?->format('Y-m-d'),
                 'hora_inicio' => $programacao->hora_inicio,
@@ -176,6 +173,33 @@ class VidaDoMembro
         }
 
         return $lista;
+    }
+
+    /**
+     * Agenda pública da congregação nos próximos 30 dias.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function agenda(Membro $membro): array
+    {
+        $hoje = now('America/Cuiaba');
+
+        $programacoes = Programacao::query()
+            ->where('congregacao_id', $membro->congregacao_id)
+            ->where('visibilidade', 'publica')
+            ->noPeriodo($hoje->toDateString(), $hoje->copy()->addDays(30)->toDateString())
+            ->orderBy('data_inicio')
+            ->orderBy('hora_inicio')
+            ->limit(40)
+            ->get();
+
+        return array_values($programacoes->map(fn (Programacao $programacao): array => [
+            'id' => $programacao->id,
+            'titulo' => $programacao->titulo,
+            'data_inicio' => $programacao->data_inicio->format('Y-m-d'),
+            'hora_inicio' => $programacao->hora_inicio,
+            'local' => $programacao->local,
+        ])->all());
     }
 
     /**

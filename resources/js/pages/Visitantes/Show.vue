@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     CalendarPlus,
     HeartHandshake,
+    ListChecks,
     MessageCircle,
     Pencil,
     Trash2,
@@ -24,6 +25,7 @@ import { useSwal } from '@/composables/useSwal';
 import { formatarData, formatarTelefone } from '@/lib/mascaras';
 import * as batismoRoutes from '@/routes/batismo';
 import * as membrosRoutes from '@/routes/membros';
+import * as tarefasRoutes from '@/routes/tarefas';
 import * as visitantesRoutes from '@/routes/visitantes';
 import * as acompanhamentosRoutes from '@/routes/visitantes/acompanhamentos';
 import * as visitasRoutes from '@/routes/visitantes/visitas';
@@ -359,6 +361,21 @@ function excluir(): void {
                         >
                             <UserCheck class="size-4" />
                             Tornar membro
+                        </Link>
+                        <Link
+                            v-if="pode('tarefas.cadastrar')"
+                            :href="
+                                tarefasRoutes.index.url({
+                                    query: {
+                                        origem_tipo: 'visitante',
+                                        origem_id: visitante.id,
+                                    },
+                                })
+                            "
+                            class="inline-flex items-center gap-2 text-sm font-medium hover:text-primary"
+                        >
+                            <ListChecks class="size-4" />
+                            Criar tarefa
                         </Link>
                         <Link
                             v-if="pode('batismo.cadastrar')"

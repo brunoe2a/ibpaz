@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\BatismoController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\PreCadastroController;
 use App\Http\Controllers\RecadoController;
 use App\Http\Controllers\ReconhecimentoFacialController;
 use App\Http\Controllers\RelatorioController;
+use App\Http\Controllers\TarefaController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
 use App\Http\Controllers\UsuarioController;
@@ -585,6 +587,36 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             Route::delete('{recado}', [RecadoController::class, 'destroy'])
                 ->middleware('permission:comunicacao.deletar')->name('destroy');
         });
+    });
+
+    // ---------------------------------------------------- Agenda e tarefas
+    Route::prefix('agenda')->name('agenda.')->group(function (): void {
+        Route::post('series', [AgendaController::class, 'guardarSerie'])
+            ->middleware('permission:agenda.cadastrar')->name('series.store');
+        Route::delete('series/{serie}', [AgendaController::class, 'encerrarSerie'])
+            ->middleware('permission:agenda.editar')->name('series.encerrar');
+        Route::post('{programacao}/responsaveis', [AgendaController::class, 'guardarResponsavel'])
+            ->middleware('permission:agenda.editar')->name('responsaveis.store');
+        Route::delete('{programacao}/responsaveis/{responsavel}', [AgendaController::class, 'removerResponsavel'])
+            ->middleware('permission:agenda.editar')->name('responsaveis.destroy');
+    });
+
+    // A tela vale para todo mundo: quem nao tem o modulo ve so as proprias tarefas.
+    Route::prefix('tarefas')->name('tarefas.')->group(function (): void {
+        Route::get('/', [TarefaController::class, 'index'])->name('index');
+        Route::post('/', [TarefaController::class, 'store'])
+            ->middleware('permission:tarefas.cadastrar')->name('store');
+        Route::get('{tarefa}', [TarefaController::class, 'show'])->name('show');
+        Route::put('{tarefa}', [TarefaController::class, 'update'])->name('update');
+        Route::post('{tarefa}/status', [TarefaController::class, 'mudarStatus'])->name('status');
+        Route::post('{tarefa}/itens', [TarefaController::class, 'guardarItem'])->name('itens.store');
+        Route::post('{tarefa}/itens/{item}', [TarefaController::class, 'alternarItem'])->name('itens.alternar');
+        Route::delete('{tarefa}/itens/{item}', [TarefaController::class, 'removerItem'])->name('itens.destroy');
+        Route::post('{tarefa}/comentarios', [TarefaController::class, 'comentar'])->name('comentarios.store');
+        Route::post('{tarefa}/anexos', [TarefaController::class, 'anexar'])->name('anexos.store');
+        Route::get('{tarefa}/anexos/{anexo}', [TarefaController::class, 'baixarAnexo'])->name('anexos.baixar');
+        Route::delete('{tarefa}/anexos/{anexo}', [TarefaController::class, 'removerAnexo'])->name('anexos.destroy');
+        Route::delete('{tarefa}', [TarefaController::class, 'destroy'])->name('destroy');
     });
 
     // ---------------------------------------------------- WhatsApp

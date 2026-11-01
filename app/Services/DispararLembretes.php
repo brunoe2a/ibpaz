@@ -7,9 +7,12 @@ use App\Mail\LembreteEmail;
 use App\Models\User;
 use App\Models\WhatsAppConexao;
 use App\Notifications\AvisoDoSistema;
+use App\Services\Lembretes\CultoEscalado;
 use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
 use App\Services\Lembretes\Lembrete;
+use App\Services\Lembretes\TarefaAtrasada;
+use App\Services\Lembretes\TarefaVencendo;
 use App\Services\Lembretes\VisitanteSemContato;
 use App\Services\WhatsApp\EnfileirarWhatsApp;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +25,14 @@ use Illuminate\Support\Facades\Mail;
 class DispararLembretes
 {
     /** @var list<class-string<FonteDeLembretes>> */
-    public const FONTES = [EventoProximo::class, EscalaDaCozinha::class, VisitanteSemContato::class];
+    public const FONTES = [
+        EventoProximo::class,
+        EscalaDaCozinha::class,
+        VisitanteSemContato::class,
+        CultoEscalado::class,
+        TarefaVencendo::class,
+        TarefaAtrasada::class,
+    ];
 
     public function __construct(
         private readonly ConfiguracaoDeComunicacao $configuracao,
@@ -71,7 +81,7 @@ class DispararLembretes
         }
 
         $inseridas = DB::table('lembretes_enviados')->insertOrIgnore([
-            'tipo' => $tipo,
+            'tipo' => $lembrete->variante === null ? $tipo : "{$tipo}:{$lembrete->variante}",
             'referencia_type' => $lembrete->referencia->getMorphClass(),
             'referencia_id' => $lembrete->referencia->getKey(),
             'destinatario' => $conta !== null ? "user:{$conta->id}" : "email:{$email}",

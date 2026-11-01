@@ -158,6 +158,37 @@ porque e-mail não abre URL assinada que expirou.
 
 ---
 
+## Agenda
+
+Série é a regra de recorrência: semanal, quinzenal ou mensal (n-ésimo dia da semana). As datas viram
+linhas em `programacoes`, porque calendário, PDF e portal consultam por data. `GerarOcorrencias` mantém
+12 meses à frente e `ibpaz:estender-agenda` roda no dia 1º, às 3h30. O gerador só acrescenta: não toca
+em linha existente e olha as removidas, então o culto cancelado de um domingo não volta. Mês sem quinto
+domingo fica sem culto, sem pular de data.
+
+Editar ou remover pede o alcance: só esta data, ou esta e as próximas. O passado nunca muda, e data
+editada à mão fica de fora do "próximas".
+
+Cada data pode ter responsáveis por função, e reservar um setor. Conflito de setor avisa depois de
+salvar e não bloqueia. Visibilidade: `publica`, `lideranca` ou `interna`, que aparece como "Reservado"
+para quem não tem o gabinete. No portal entra só o que é público, mais os compromissos da própria pessoa.
+
+## Tarefas
+
+`/tarefas` abre para qualquer usuário logado, com escopo: sem o módulo, vê o que é responsável ou criou.
+Com o módulo, vê a congregação. Tarefa pastoral fica fora das listagens gerais, e o aviso dela não leva
+o título, porque pode sair por e-mail.
+
+Mudar status gera movimento na linha do tempo. Concluir tarefa recorrente cria a próxima com o checklist
+zerado, e só se a série não tiver outra aberta: reabrir e concluir de novo não duplica. Anexo vai até 6
+por tarefa; imagem é recodificada e o download passa pelo controller.
+
+A tarefa pode nascer de um visitante ou de um chamado. A tela manda uma chave (`visitante`, `chamado`),
+nunca a classe, e origem de outra congregação é ignorada.
+
+Lembretes novos: pessoa escalada em culto (3 dias antes), tarefa perto do prazo (1 dia) e tarefa atrasada,
+um por dia, até 3. A variante do `Lembrete` é o que permite repetir o aviso da mesma tarefa.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

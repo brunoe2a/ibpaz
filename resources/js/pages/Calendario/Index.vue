@@ -8,12 +8,15 @@ import {
     Link2,
     Pencil,
     Plus,
+    Repeat,
     Trash2,
+    Users,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
+import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
@@ -21,11 +24,14 @@ import ItemDeAcao from '@/components/ItemDeAcao.vue';
 import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
+import RadioField from '@/components/RadioField.vue';
 import StatCard from '@/components/StatCard.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
 import { SimpleSelect } from '@/components/ui/searchable-select';
+import * as agendaResponsaveis from '@/routes/agenda/responsaveis';
+import * as agendaSeries from '@/routes/agenda/series';
 import * as calendarioRoutes from '@/routes/calendario';
 
 type Programacao = {
@@ -45,6 +51,11 @@ type Programacao = {
     evento_nome: string | null;
     descricao: string | null;
     congregacao_id: number;
+    serie_id: number | null;
+    setor_id: number | null;
+    setor_nome: string | null;
+    visibilidade: string;
+    responsaveis: { id: number; funcao: string; nome: string }[];
 };
 
 const props = defineProps<{
@@ -55,9 +66,28 @@ const props = defineProps<{
         visao: string;
         tipo: string;
         departamento_id: string;
+        setor_id: string;
+        semana: string;
+        meus: string;
         congregacao_id: string;
     };
-    periodo: { ano: number; mes: number; rotulo: string };
+    periodo: {
+        ano: number;
+        mes: number;
+        rotulo: string;
+        semana_anterior: string;
+        semana_seguinte: string;
+    };
+    setores: { value: string; label: string }[];
+    membros: { value: string; label: string }[];
+    funcoes: { value: string; label: string }[];
+    series: {
+        id: number;
+        titulo: string;
+        frequencia: string;
+        dia_semana: number;
+        hora_inicio: string | null;
+    }[];
     congregacoes: OpcaoCongregacao[];
     departamentos: { value: string; label: string }[];
     eventos: { value: string; label: string }[];
@@ -77,7 +107,7 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
-const { confirmDelete, toastError } = useSwal();
+const { confirmAction, confirmDelete, toastError } = useSwal();
 
 const MESES = [
     'Janeiro',
@@ -146,6 +176,9 @@ const form = useForm({
     evento_id: null as string | null,
     descricao: null as string | null,
     cor: null as string | null,
+    setor_id: null as string | null,
+    visibilidade: 'publica' as string | null,
+    alcance: 'esta',
 });
 
 function abrirNova(): void {
@@ -157,7 +190,7 @@ function abrirNova(): void {
             ? null
             : Number(props.filtros.congregacao_id);
     form.tipo = 'culto';
-    form.data_programacao = new Date().toISOString().slice(0, 10);
+    form.data_programacao = new Date().toLocaleDateString('en-CA');
     modalAberto.value = true;
 }
 
@@ -180,6 +213,10 @@ function abrirEdicao(programacao: Programacao): void {
         programacao.evento_id === null ? null : String(programacao.evento_id);
     form.descricao = programacao.descricao;
     form.cor = programacao.cor;
+    form.setor_id =
+        programacao.setor_id === null ? null : String(programacao.setor_id);
+    form.visibilidade = programacao.visibilidade;
+    form.alcance = 'esta';
     modalAberto.value = true;
 }
 
@@ -199,10 +236,111 @@ function salvar(): void {
     }
 }
 
-function excluir(programacao: Programacao): void {
+async function excluir(programacao: Programacao): Promise<void> {
+    if (programacao.serie_id !== null) {
+        const proximas = await confirmAction(
+            'Remover as próximas também?',
+            'Confirme para tirar esta data e as seguintes. Cancele para escolher só esta.',
+            'Esta e as próximas',
+        );
+
+        if (proximas) {
+            router.delete(
+                calendarioRoutes.destroy.url(programacao.id, {
+                    query: { alcance: 'proximas' },
+                }),
+                { preserveScroll: true },
+            );
+
+            return;
+        }
+    }
+
     void confirmDelete(
         `A programação "${programacao.titulo}" será removida do calendário.`,
         calendarioRoutes.destroy.url(programacao.id),
+        { preserveState: true },
+    );
+}
+
+// ---------------------------------------------------------- Responsáveis
+const emEscala = ref<Programacao | null>(null);
+const formEscala = useForm({
+    funcao: 'pregador' as string | null,
+    membro_id: null as string | null,
+    nome_livre: null as string | null,
+});
+
+const escalaAtual = computed(
+    () => props.programacoes.find((p) => p.id === emEscala.value?.id) ?? null,
+);
+
+function adicionarResponsavel(): void {
+    if (!emEscala.value) {
+        return;
+    }
+
+    formEscala.post(agendaResponsaveis.store.url(emEscala.value.id), {
+        preserveScroll: true,
+        onError: () => toastError('Escolha um membro ou escreva um nome.'),
+        onSuccess: () => formEscala.reset('membro_id', 'nome_livre'),
+    });
+}
+
+function removerResponsavel(id: number): void {
+    if (emEscala.value) {
+        router.delete(
+            agendaResponsaveis.destroy.url({
+                programacao: emEscala.value.id,
+                responsavel: id,
+            }),
+            { preserveScroll: true },
+        );
+    }
+}
+
+// ----------------------------------------------------------------- Séries
+const modalSerie = ref(false);
+const DIAS = [
+    'Domingo',
+    'Segunda',
+    'Terça',
+    'Quarta',
+    'Quinta',
+    'Sexta',
+    'Sábado',
+];
+const opcoesDeDia = DIAS.map((label, i) => ({ value: String(i), label }));
+
+const formSerie = useForm({
+    congregacao_id: null as number | null,
+    titulo: '',
+    tipo: 'culto' as string | null,
+    frequencia: 'semanal' as string | null,
+    dia_semana: '0' as string | null,
+    semana_do_mes: null as string | null,
+    hora_inicio: null as string | null,
+    hora_fim: null as string | null,
+    local: null as string | null,
+    setor_id: null as string | null,
+    inicio: new Date().toLocaleDateString('en-CA') as string | null,
+});
+
+function salvarSerie(): void {
+    formSerie.post(agendaSeries.store.url(), {
+        preserveScroll: true,
+        onError: () => toastError('Confira os campos destacados.'),
+        onSuccess: () => {
+            modalSerie.value = false;
+            formSerie.reset();
+        },
+    });
+}
+
+function encerrarSerie(id: number): void {
+    void confirmDelete(
+        'As próximas datas saem da agenda. O que já aconteceu fica.',
+        agendaSeries.encerrar.url(id),
         { preserveState: true },
     );
 }
@@ -230,6 +368,15 @@ const opcoesDeMes = computed(() =>
                     <FileText class="size-4" />
                     Programação em PDF
                 </a>
+                <button
+                    v-if="pode('agenda.cadastrar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium hover:bg-secondary"
+                    @click="modalSerie = true"
+                >
+                    <Repeat class="size-4" />
+                    Cultos recorrentes
+                </button>
                 <button
                     v-if="pode('calendario.cadastrar')"
                     type="button"
@@ -300,6 +447,7 @@ const opcoesDeMes = computed(() =>
                     v-for="visao in [
                         { valor: 'ano', rotulo: 'Ano' },
                         { valor: 'mes', rotulo: 'Mês' },
+                        { valor: 'semana', rotulo: 'Semana' },
                     ]"
                     :key="visao.valor"
                     type="button"
@@ -314,6 +462,55 @@ const opcoesDeMes = computed(() =>
                     {{ visao.rotulo }}
                 </button>
             </div>
+
+            <div
+                v-if="filtros.visao === 'semana'"
+                class="flex items-center gap-2"
+            >
+                <button
+                    type="button"
+                    class="rounded-[10px] border border-border px-3 py-2 text-[13px]"
+                    aria-label="Semana anterior"
+                    @click="navegar({ semana: periodo.semana_anterior })"
+                >
+                    ‹
+                </button>
+                <span class="text-[13px] font-medium">{{
+                    periodo.rotulo
+                }}</span>
+                <button
+                    type="button"
+                    class="rounded-[10px] border border-border px-3 py-2 text-[13px]"
+                    aria-label="Semana seguinte"
+                    @click="navegar({ semana: periodo.semana_seguinte })"
+                >
+                    ›
+                </button>
+            </div>
+
+            <div class="xl:w-44">
+                <SimpleSelect
+                    :model-value="filtros.setor_id"
+                    :options="[...setores]"
+                    allow-empty
+                    empty-label="Todos os setores"
+                    placeholder="Todos os setores"
+                    @update:model-value="navegar({ setor_id: $event })"
+                />
+            </div>
+
+            <button
+                type="button"
+                class="rounded-[10px] px-3 py-2 text-[13px] font-medium"
+                :class="
+                    filtros.meus === '1'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'border border-border text-muted-foreground'
+                "
+                @click="navegar({ meus: filtros.meus === '1' ? '' : '1' })"
+            >
+                Só os meus
+            </button>
 
             <div v-if="filtros.visao === 'mes'" class="xl:w-40">
                 <SimpleSelect
@@ -428,6 +625,19 @@ const opcoesDeMes = computed(() =>
                             <template v-if="programacao.evento_nome">
                                 · evento: {{ programacao.evento_nome }}
                             </template>
+                            <template v-if="programacao.setor_nome">
+                                · {{ programacao.setor_nome }}
+                            </template>
+                        </span>
+                        <span
+                            v-if="programacao.responsaveis.length > 0"
+                            class="text-[12px] text-muted-foreground"
+                        >
+                            {{
+                                programacao.responsaveis
+                                    .map((r) => `${r.funcao}: ${r.nome}`)
+                                    .join(' · ')
+                            }}
                         </span>
                     </div>
 
@@ -439,6 +649,12 @@ const opcoesDeMes = computed(() =>
                         class="shrink-0"
                     >
                         <MenuDeAcoes>
+                            <ItemDeAcao
+                                v-if="pode('agenda.editar')"
+                                :icone="Users"
+                                rotulo="Responsáveis"
+                                @selecionar="emEscala = programacao"
+                            />
                             <ItemDeAcao
                                 v-if="pode('calendario.editar')"
                                 :icone="Pencil"
@@ -458,6 +674,178 @@ const opcoesDeMes = computed(() =>
             </ul>
         </section>
     </div>
+
+    <Modal
+        :open="emEscala !== null"
+        title="Responsáveis"
+        :eyebrow="emEscala?.titulo"
+        @close="emEscala = null"
+    >
+        <div class="flex flex-col gap-4">
+            <ul class="flex flex-col gap-2 text-sm">
+                <li
+                    v-for="responsavel in escalaAtual?.responsaveis ?? []"
+                    :key="responsavel.id"
+                    class="flex items-center justify-between gap-2"
+                >
+                    <span
+                        >{{ responsavel.funcao }}: {{ responsavel.nome }}</span
+                    >
+                    <button
+                        type="button"
+                        class="text-destructive"
+                        aria-label="Remover responsável"
+                        @click="removerResponsavel(responsavel.id)"
+                    >
+                        <Trash2 class="size-4" />
+                    </button>
+                </li>
+            </ul>
+            <CampoSelect
+                v-model="formEscala.funcao"
+                label="Função"
+                :opcoes="funcoes"
+                :rotulo-vazio="null"
+            />
+            <CampoSelect
+                v-model="formEscala.membro_id"
+                label="Membro"
+                :opcoes="membros"
+                rotulo-vazio="Ninguém da lista"
+            />
+            <CampoTexto
+                v-if="!formEscala.membro_id"
+                v-model="formEscala.nome_livre"
+                label="Ou convidado de fora"
+                :error="formEscala.errors.nome_livre"
+            />
+            <button
+                type="button"
+                class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+                @click="adicionarResponsavel"
+            >
+                Adicionar
+            </button>
+        </div>
+    </Modal>
+
+    <Modal
+        :open="modalSerie"
+        title="Cultos recorrentes"
+        eyebrow="Agenda"
+        max-width="2xl"
+        @close="modalSerie = false"
+    >
+        <div class="flex flex-col gap-4">
+            <ul v-if="series.length > 0" class="flex flex-col gap-2 text-sm">
+                <li
+                    v-for="serie in series"
+                    :key="serie.id"
+                    class="flex items-center justify-between gap-2"
+                >
+                    <span>
+                        {{ serie.titulo }} · {{ DIAS[serie.dia_semana] }}
+                        {{ serie.hora_inicio?.slice(0, 5) }}
+                    </span>
+                    <button
+                        v-if="pode('agenda.editar')"
+                        type="button"
+                        class="text-xs font-medium text-destructive"
+                        @click="encerrarSerie(serie.id)"
+                    >
+                        Encerrar
+                    </button>
+                </li>
+            </ul>
+
+            <form
+                class="grid gap-4 sm:grid-cols-2"
+                @submit.prevent="salvarSerie"
+            >
+                <div class="sm:col-span-2">
+                    <CampoTexto
+                        v-model="formSerie.titulo"
+                        label="Título"
+                        placeholder="Culto de domingo à noite"
+                        :error="formSerie.errors.titulo"
+                    />
+                </div>
+                <div>
+                    <label class="field-label">Congregação</label>
+                    <CongregacaoSelect
+                        v-model="formSerie.congregacao_id"
+                        :congregacoes="congregacoes"
+                    />
+                    <InputError :message="formSerie.errors.congregacao_id" />
+                </div>
+                <CampoSelect
+                    v-model="formSerie.tipo"
+                    label="Tipo"
+                    :opcoes="opcoes.tipos"
+                    :rotulo-vazio="null"
+                />
+                <CampoSelect
+                    v-model="formSerie.frequencia"
+                    label="Repete"
+                    :opcoes="[
+                        { value: 'semanal', label: 'Toda semana' },
+                        { value: 'quinzenal', label: 'A cada 15 dias' },
+                        { value: 'mensal', label: 'Uma vez por mês' },
+                    ]"
+                    :rotulo-vazio="null"
+                />
+                <CampoSelect
+                    v-model="formSerie.dia_semana"
+                    label="Dia"
+                    :opcoes="opcoesDeDia"
+                    :rotulo-vazio="null"
+                />
+                <CampoSelect
+                    v-if="formSerie.frequencia === 'mensal'"
+                    v-model="formSerie.semana_do_mes"
+                    label="Qual semana"
+                    :opcoes="[
+                        { value: '1', label: 'Primeira' },
+                        { value: '2', label: 'Segunda' },
+                        { value: '3', label: 'Terceira' },
+                        { value: '4', label: 'Quarta' },
+                        { value: '5', label: 'Quinta' },
+                    ]"
+                    :error="formSerie.errors.semana_do_mes"
+                />
+                <CampoTexto
+                    v-model="formSerie.hora_inicio"
+                    label="Início"
+                    type="time"
+                    :error="formSerie.errors.hora_inicio"
+                />
+                <CampoTexto
+                    v-model="formSerie.hora_fim"
+                    label="Fim"
+                    type="time"
+                    :error="formSerie.errors.hora_fim"
+                />
+                <CampoSelect
+                    v-model="formSerie.setor_id"
+                    label="Setor"
+                    :opcoes="setores"
+                    rotulo-vazio="Nenhum"
+                />
+                <CampoData
+                    v-model="formSerie.inicio"
+                    label="Começa em"
+                    :error="formSerie.errors.inicio"
+                />
+                <button
+                    type="submit"
+                    class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60 sm:col-span-2"
+                    :disabled="formSerie.processing"
+                >
+                    Criar série
+                </button>
+            </form>
+        </div>
+    </Modal>
 
     <Modal
         :open="modalAberto"
@@ -570,10 +958,43 @@ const opcoesDeMes = computed(() =>
                 />
             </div>
 
+            <div class="grid gap-4 sm:grid-cols-2">
+                <CampoSelect
+                    v-model="form.setor_id"
+                    label="Setor reservado"
+                    :opcoes="setores"
+                    rotulo-vazio="Nenhum"
+                    :error="form.errors.setor_id"
+                />
+                <CampoSelect
+                    v-model="form.visibilidade"
+                    label="Quem vê"
+                    :opcoes="[
+                        { value: 'publica', label: 'Toda a igreja' },
+                        { value: 'lideranca', label: 'Só a liderança' },
+                        {
+                            value: 'interna',
+                            label: 'Interna (aparece como Reservado)',
+                        },
+                    ]"
+                    :rotulo-vazio="null"
+                />
+            </div>
+
             <CampoArea
                 v-model="form.descricao"
                 label="Descrição"
                 :error="form.errors.descricao"
+            />
+
+            <RadioField
+                v-if="emEdicao?.serie_id"
+                v-model="form.alcance"
+                :options="[
+                    { value: 'esta', label: 'Só esta data' },
+                    { value: 'proximas', label: 'Esta e as próximas' },
+                ]"
+                orientation="horizontal"
             />
         </form>
 

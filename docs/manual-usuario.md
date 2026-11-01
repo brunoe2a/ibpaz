@@ -495,6 +495,20 @@ escolha quais lembretes saem, com quantos dias de antecedência e por onde.
 
 **No portal.** O membro escolhe em **Comunicações** se quer receber e-mails e WhatsApp da igreja.
 
+## Agenda e tarefas
+
+Para cadastrar o culto de todo domingo, abra **Agenda > Calendário anual** e clique em **Cultos
+recorrentes**. Informe dia, horário e frequência: o sistema preenche os próximos 12 meses.
+
+Para escalar pregador, louvor ou recepção, abra o menu da data e escolha **Responsáveis**. Quem tem
+acesso ao portal recebe um aviso três dias antes.
+
+Mudou o horário? Edite a data e escolha **Esta e as próximas**. Datas passadas não mudam.
+
+As tarefas ficam em **Agenda > Tarefas**, em lista ou em quadro. No quadro, use **Mover para** para trocar
+a coluna. A ficha de um visitante e a de um chamado têm o botão **Criar tarefa**. Tarefa com repetição
+cria a próxima sozinha quando você conclui a atual.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

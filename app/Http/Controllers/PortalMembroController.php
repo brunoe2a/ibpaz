@@ -7,6 +7,7 @@ use App\Enums\StatusVinculoFoto;
 use App\Models\AlbumFoto;
 use App\Models\Membro;
 use App\Services\ArquivoDoSistema;
+use App\Models\Tarefa;
 use App\Services\FotosDoAlbum;
 use App\Services\MuralDoUsuario;
 use App\Services\ReconhecimentoFacial;
@@ -49,6 +50,8 @@ class PortalMembroController extends Controller
                 'email' => $membro->email_optout_em === null,
                 'whatsapp' => $membro->whatsapp_optout_em === null,
             ],
+            'agenda' => $this->vida->agenda($membro),
+            'tarefas' => $this->tarefasDe($request),
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),
@@ -60,6 +63,23 @@ class PortalMembroController extends Controller
                 'pode_autorizar' => $membro->ehAdulto(),
             ],
         ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function tarefasDe(Request $request): array
+    {
+        return array_values(Tarefa::query()
+            ->where('responsavel_id', $request->user()->id)
+            ->abertas()
+            ->orderBy('prazo')
+            ->limit(20)
+            ->get(['id', 'titulo', 'prazo'])
+            ->map(fn (Tarefa $tarefa): array => [
+                'id' => $tarefa->id,
+                'titulo' => $tarefa->titulo,
+                'prazo' => $tarefa->prazo?->format('Y-m-d'),
+            ])
+            ->all());
     }
 
     public function comunicacoes(Request $request): RedirectResponse

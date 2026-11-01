@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Camera, History, Repeat, Trash2 } from 'lucide-vue-next';
+import {
+    ArrowLeft,
+    Camera,
+    History,
+    ListChecks,
+    Repeat,
+    Trash2,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
@@ -16,6 +23,7 @@ import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
 import * as manutencaoRoutes from '@/routes/manutencao';
 import * as anexosRoutes from '@/routes/manutencao/anexos';
+import * as tarefasRoutes from '@/routes/tarefas';
 
 type Anexo = {
     id: number;
@@ -182,6 +190,21 @@ function excluirChamado(): void {
                 >
                     <ArrowLeft class="size-4" />
                     Voltar
+                </Link>
+                <Link
+                    v-if="pode('tarefas.cadastrar')"
+                    :href="
+                        tarefasRoutes.index.url({
+                            query: {
+                                origem_tipo: 'chamado',
+                                origem_id: chamado.id,
+                            },
+                        })
+                    "
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium hover:bg-secondary"
+                >
+                    <ListChecks class="size-4" />
+                    Criar tarefa
                 </Link>
                 <button
                     v-if="pode('manutencao.editar')"

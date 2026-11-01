@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -30,11 +31,15 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $evento_id
  * @property string|null $descricao
  * @property string|null $cor
+ * @property int|null $serie_id
+ * @property bool $editada_manualmente
+ * @property int|null $setor_id
+ * @property string $visibilidade
  */
 #[Fillable([
     'congregacao_id', 'titulo', 'tipo', 'data_inicio', 'data_fim',
     'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'evento_id',
-    'descricao', 'cor',
+    'descricao', 'cor', 'serie_id', 'editada_manualmente', 'setor_id', 'visibilidade',
 ])]
 class Programacao extends Model
 {
@@ -52,6 +57,7 @@ class Programacao extends Model
             'tipo' => TipoProgramacao::class,
             'data_inicio' => 'date',
             'data_fim' => 'date',
+            'editada_manualmente' => 'boolean',
         ];
     }
 
@@ -80,6 +86,51 @@ class Programacao extends Model
     public function evento(): BelongsTo
     {
         return $this->belongsTo(Evento::class);
+    }
+
+    /** @return BelongsTo<Setor, $this> */
+    public function setor(): BelongsTo
+    {
+        return $this->belongsTo(Setor::class);
+    }
+
+    /** @return BelongsTo<ProgramacaoSerie, $this> */
+    public function serie(): BelongsTo
+    {
+        return $this->belongsTo(ProgramacaoSerie::class);
+    }
+
+    /** @return HasMany<ProgramacaoResponsavel, $this> */
+    public function responsaveis(): HasMany
+    {
+        return $this->hasMany(ProgramacaoResponsavel::class);
+    }
+
+    /** Compromisso interno, como horario de gabinete, nao mostra titulo a terceiros. */
+    public function tituloPara(?User $usuario): string
+    {
+        return $this->visibilidade === 'interna' && ! $usuario?->can('gabinete.visualizar')
+            ? 'Reservado'
+            : $this->titulo;
+    }
+
+    /** Outra programacao no mesmo setor, dia e horario. O nome e so para o aviso. */
+    public function conflitoDeSetor(): ?self
+    {
+        if ($this->setor_id === null) {
+            return null;
+        }
+
+        return self::query()
+            ->whereKeyNot($this->id)
+            ->where('setor_id', $this->setor_id)
+            ->whereDate('data_inicio', $this->data_inicio->toDateString())
+            ->when($this->hora_inicio !== null && $this->hora_fim !== null, fn (Builder $horario) => $horario
+                ->where(fn (Builder $q) => $q->whereNull('hora_inicio')->orWhereNull('hora_fim')
+                    ->orWhere(fn (Builder $cruza) => $cruza
+                        ->where('hora_inicio', '<', $this->hora_fim)
+                        ->where('hora_fim', '>', $this->hora_inicio))))
+            ->first();
     }
 
     /** Cor a usar no calendário: a da programação ou a padrão do tipo. */
