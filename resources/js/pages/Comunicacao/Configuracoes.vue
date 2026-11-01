@@ -37,7 +37,7 @@ const form = useForm({
         assunto: string;
         corpo: string | null;
     },
-    lembretes: structuredClone(props.lembretes),
+    lembretes: JSON.parse(JSON.stringify(props.lembretes)) as typeof props.lembretes,
 });
 
 function alternarCanal(regra: Regra, canal: string, marcado: boolean): void {
