@@ -99,13 +99,14 @@ class RelatoriosDePg
      *
      * @return list<array<string, mixed>>
      */
-    public function consolidado(?int $congregacaoId, string $inicio, string $fim, ?int $regiaoId = null): array
+    public function consolidado(?int $congregacaoId, string $inicio, string $fim, ?int $regiaoId = null, ?int $redeId = null): array
     {
         $linhas = PgReuniao::query()
             ->whereBetween('data', [$inicio, $fim])
             ->whereHas('grupo', fn (Builder $q) => $q
                 ->when($congregacaoId !== null, fn (Builder $g) => $g->where('congregacao_id', $congregacaoId))
-                ->when($regiaoId !== null, fn (Builder $g) => $g->where('regiao_id', $regiaoId)))
+                ->when($regiaoId !== null, fn (Builder $g) => $g->where('regiao_id', $regiaoId))
+                ->when($redeId !== null, fn (Builder $g) => $g->whereHas('regiao', fn (Builder $r) => $r->where('rede_id', $redeId))))
             ->with('grupo.regiao.rede')
             ->get()
             ->groupBy(fn (PgReuniao $r): string => $r->data->toDateString().'|'.($r->grupo?->regiao->nome ?? 'Sem região'))

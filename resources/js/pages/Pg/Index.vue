@@ -1,26 +1,36 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     GitBranch,
     Plus,
+    Search,
     TrendingUp,
     UserPlus,
     UsersRound,
 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
+import CampoData from '@/components/ficha/CampoData.vue';
 import PageHero from '@/components/PageHero.vue';
+import Paginacao from '@/components/Paginacao.vue';
+import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import PgFormModal from '@/components/pg/PgFormModal.vue';
 import StatCard from '@/components/StatCard.vue';
+import {
+    SearchableSelect,
+    SimpleSelect,
+} from '@/components/ui/searchable-select';
+import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
+import { hojeIso } from '@/lib/datas';
 import { formatarData } from '@/lib/mascaras';
 import pg from '@/routes/pg';
 
 type Opcao = { value: string; label: string };
 
-defineProps<{
+const props = defineProps<{
     congregacao_id: number | null;
     congregacoes: OpcaoCongregacao[];
     painel: {
@@ -33,12 +43,27 @@ defineProps<{
     };
     pendentes: { id: number; nome: string; data: string }[];
     grupos: {
-        id: number;
-        nome: string;
-        regiao: string | null;
-        lider: string | null;
+        data: {
+            id: number;
+            nome: string;
+            regiao: string | null;
+            lider: string | null;
+            status: string;
+        }[];
+        links: LinkPaginacao[];
+        from: number | null;
+        to: number | null;
+        total: number;
+    };
+    filtros: {
+        busca: string;
+        congregacao_id: string;
+        regiao_id: string;
+        rede_id: string;
         status: string;
-    }[];
+    };
+    situacoes: Opcao[];
+    redes: Opcao[];
     regioes: Opcao[];
     publicos: Opcao[];
     membros: Opcao[];
@@ -50,6 +75,23 @@ defineOptions({
 
 const { pode, veTodasCongregacoes } = usePermissoes();
 const modal = ref(false);
+
+const { filtros, limpar } = useFiltrosListagem(pg.index.url(), {
+    ...props.filtros,
+});
+
+const de = ref(`${hojeIso().slice(0, 8)}01`);
+const ate = ref(hojeIso());
+const periodoInvalido = computed(() => de.value > ate.value);
+
+// Excel e consolidado saem com o que está filtrado na tela, mais o período.
+const filtrosDaExportacao = computed(() => ({
+    congregacao_id: props.congregacao_id,
+    regiao_id: filtros.regiao_id || undefined,
+    rede_id: filtros.rede_id || undefined,
+    de: de.value,
+    ate: ate.value,
+}));
 </script>
 
 <template>
@@ -62,18 +104,6 @@ const modal = ref(false);
             description="Os PGs da igreja, seus líderes e relatórios."
         >
             <template #actions>
-                <a
-                    :href="pg.consolidado.url({ query: { congregacao_id } })"
-                    class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium"
-                >
-                    Consolidado
-                </a>
-                <a
-                    :href="pg.excel.url({ query: { congregacao_id } })"
-                    class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium"
-                >
-                    Excel
-                </a>
                 <button
                     v-if="pode('pequenos-grupos.cadastrar')"
                     type="button"
@@ -85,16 +115,6 @@ const modal = ref(false);
                 </button>
             </template>
         </PageHero>
-
-        <div v-if="veTodasCongregacoes" class="max-w-xs">
-            <CongregacaoSelect
-                :model-value="congregacao_id"
-                :congregacoes="congregacoes"
-                @update:model-value="
-                    router.get(pg.index.url(), { congregacao_id: $event })
-                "
-            />
-        </div>
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard
@@ -142,7 +162,86 @@ const modal = ref(false);
             </p>
         </section>
 
+        <section class="adm-card grid gap-3 p-5 sm:grid-cols-4">
+            <CampoData v-model="de" label="De" />
+            <CampoData
+                v-model="ate"
+                label="Até"
+                :error="
+                    periodoInvalido
+                        ? 'A data final vem antes da inicial.'
+                        : undefined
+                "
+            />
+            <a
+                v-if="!periodoInvalido"
+                :href="pg.consolidado.url({ query: filtrosDaExportacao })"
+                class="self-end rounded-[10px] border border-border px-4 py-2.5 text-center text-sm font-medium"
+            >
+                Consolidado em PDF
+            </a>
+            <a
+                v-if="!periodoInvalido"
+                :href="pg.excel.url({ query: filtrosDaExportacao })"
+                class="self-end rounded-[10px] border border-border px-4 py-2.5 text-center text-sm font-medium"
+            >
+                Excel
+            </a>
+        </section>
+
         <section class="adm-card overflow-hidden">
+            <div
+                class="grid gap-3 border-b border-[color:var(--border-soft)] p-4 sm:grid-cols-2 xl:grid-cols-6"
+            >
+                <div class="relative sm:col-span-2">
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <input
+                        v-model="filtros.busca"
+                        type="search"
+                        placeholder="Buscar por PG ou líder..."
+                        class="field-input pl-9"
+                    />
+                </div>
+                <CongregacaoSelect
+                    v-if="veTodasCongregacoes"
+                    :model-value="congregacao_id"
+                    :congregacoes="congregacoes"
+                    @update:model-value="
+                        filtros.congregacao_id = String($event ?? '')
+                    "
+                />
+                <SearchableSelect
+                    v-model="filtros.rede_id"
+                    :options="redes"
+                    allow-empty
+                    empty-label="Todas as redes"
+                    placeholder="Todas as redes"
+                />
+                <SearchableSelect
+                    v-model="filtros.regiao_id"
+                    :options="regioes"
+                    allow-empty
+                    empty-label="Todas as regiões"
+                    placeholder="Todas as regiões"
+                />
+                <SimpleSelect
+                    v-model="filtros.status"
+                    :options="situacoes"
+                    allow-empty
+                    empty-label="Todas as situações"
+                    placeholder="Todas as situações"
+                />
+                <button
+                    type="button"
+                    class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="limpar"
+                >
+                    Limpar
+                </button>
+            </div>
+
             <div class="overflow-x-auto">
                 <table class="adm-table">
                     <thead>
@@ -154,7 +253,7 @@ const modal = ref(false);
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="grupo in grupos" :key="grupo.id">
+                        <tr v-for="grupo in grupos.data" :key="grupo.id">
                             <td>
                                 <Link
                                     :href="pg.show.url(grupo.id)"
@@ -167,17 +266,24 @@ const modal = ref(false);
                             <td>{{ grupo.lider }}</td>
                             <td>{{ grupo.status }}</td>
                         </tr>
-                        <tr v-if="grupos.length === 0">
+                        <tr v-if="grupos.data.length === 0">
                             <td
                                 colspan="4"
                                 class="py-12 text-center text-[13px] text-muted-foreground"
                             >
-                                Nenhum PG cadastrado.
+                                Nenhum PG com esses filtros.
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+
+            <Paginacao
+                :links="grupos.links"
+                :de="grupos.from"
+                :ate="grupos.to"
+                :total="grupos.total"
+            />
         </section>
     </div>
 

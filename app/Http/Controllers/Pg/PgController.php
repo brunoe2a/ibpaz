@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,17 +50,34 @@ class PgController extends Controller
         $usuario = $request->user();
         $congregacao = $this->congregacaoDaTela($request);
 
+        $filtros = $request->validate([
+            'busca' => ['nullable', 'string', 'max:255'],
+            'regiao_id' => ['nullable', 'integer'],
+            'rede_id' => ['nullable', 'integer'],
+            'status' => ['nullable', Rule::in(array_keys(PequenoGrupo::STATUS))],
+        ]);
+        $busca = trim((string) ($filtros['busca'] ?? ''));
+        $regiao = (int) ($filtros['regiao_id'] ?? 0) ?: null;
+        $rede = (int) ($filtros['rede_id'] ?? 0) ?: null;
+
         return inertia('Pg/Index', [
             'congregacao_id' => $congregacao,
             'congregacoes' => $usuario->veTodasCongregacoes() ? Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']) : [],
             'painel' => $this->relatorios->painel($congregacao),
             'pendentes' => $this->relatorios->pendentes($congregacao),
-            'grupos' => array_values(PequenoGrupo::query()->visiveisPara($usuario)
-                ->when($congregacao !== null, fn (Builder $q) => $q->where('congregacao_id', $congregacao))
+            'grupos' => $this->filtrarPorLocal($this->gruposDaTela($usuario, $congregacao), $regiao, $rede)
+                ->when($filtros['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
+                ->when($busca !== '', function (Builder $q) use ($busca): void {
+                    $padrao = $this->padraoDeBusca($busca);
+
+                    $q->where(fn (Builder $b) => $b->where('nome', 'like', $padrao)
+                        ->orWhereHas('lideres', fn (Builder $l) => $l->whereNull('fim')->whereHas('membro', fn (Builder $m) => $m->where('nome', 'like', $padrao))));
+                })
                 ->with(['regiao:id,nome', 'lideres.membro:id,nome'])
                 ->orderBy('nome')
-                ->get()
-                ->map(fn (PequenoGrupo $g): array => [
+                ->paginate(50)
+                ->withQueryString()
+                ->through(fn (PequenoGrupo $g): array => [
                     'id' => $g->id,
                     'nome' => $g->nome,
                     'regiao' => $g->regiao?->nome,
@@ -67,9 +85,18 @@ class PgController extends Controller
                     'status' => PequenoGrupo::STATUS[$g->status],
                     'dia_semana' => $g->dia_semana,
                     'horario' => $g->horario,
-                ])
-                ->all()),
-            'regioes' => $this->opcoesDeRegiao($usuario),
+                ]),
+            'filtros' => [
+                'busca' => $busca,
+                'congregacao_id' => (string) ($congregacao ?? ''),
+                'regiao_id' => (string) ($regiao ?? ''),
+                'rede_id' => (string) ($rede ?? ''),
+                'status' => $filtros['status'] ?? '',
+            ],
+            'situacoes' => collect(PequenoGrupo::STATUS)->map(fn (string $l, string $v): array => ['value' => $v, 'label' => $l])->values()->all(),
+            'redes' => PgRede::query()->where('congregacao_id', $congregacao)->orderBy('nome')->get(['id', 'nome'])
+                ->map(fn (PgRede $r): array => ['value' => (string) $r->id, 'label' => $r->nome])->all(),
+            'regioes' => $this->opcoesDeRegiao($usuario, $congregacao),
             'publicos' => collect(PequenoGrupo::PUBLICOS)->map(fn (string $l, string $v): array => ['value' => $v, 'label' => $l])->values()->all(),
             'membros' => $this->membros($congregacao),
         ]);
@@ -465,38 +492,70 @@ class PgController extends Controller
     {
         $this->garantirRecorte($request);
         [$inicio, $fim] = $this->periodo($request);
+        $congregacao = $this->congregacaoDaTela($request);
+        [$regiao, $rede] = $this->localDaExportacao($request);
 
-        $linhas = collect($this->relatorios->consolidado($this->congregacaoDaTela($request), $inicio, $fim))
-            ->map(fn (array $l): array => [
-                date('d/m/Y', (int) strtotime($l['data'])), (string) $l['regiao'], (string) $l['realizadas'], (string) $l['nao_realizadas'],
-                (string) $l['crentes_maiores_12'], (string) $l['crentes_menores_12'], (string) $l['nao_crentes_maiores_12'], (string) $l['nao_crentes_menores_12'], (string) $l['total'],
-            ])->all();
+        $dados = $this->relatorios->consolidado($congregacao, $inicio, $fim, $regiao, $rede);
+
+        $linhas = array_map(fn (array $l): array => [
+            date('d/m/Y', (int) strtotime($l['data'])), (string) $l['regiao'], (string) $l['realizadas'], (string) $l['nao_realizadas'],
+            (string) $l['crentes_maiores_12'], (string) $l['crentes_menores_12'], (string) $l['nao_crentes_maiores_12'], (string) $l['nao_crentes_menores_12'], (string) $l['total'],
+        ], $dados);
+
+        $somar = fn (string $campo): string => (string) array_sum(array_column($dados, $campo));
+
+        $nomeDaRegiao = $regiao === null ? null : PgRegiao::query()->whereKey($regiao)->whereIn('rede_id', PgRede::query()->where('congregacao_id', $congregacao)->select('id'))->value('nome');
+        $nomeDaRede = $rede === null ? null : PgRede::query()->whereKey($rede)->where('congregacao_id', $congregacao)->value('nome');
 
         return Pdf::loadView('pdf.relatorio', [
-            'titulo' => 'Consolidado dos PGs', 'subtitulo' => "{$inicio} a {$fim}", 'linhas' => $linhas, 'totais' => null,
+            'titulo' => 'Consolidado dos PGs',
+            'subtitulo' => implode(' · ', array_filter([
+                date('d/m/Y', (int) strtotime($inicio)).' a '.date('d/m/Y', (int) strtotime($fim)),
+                $nomeDaRede === null ? null : "Rede {$nomeDaRede}",
+                $nomeDaRegiao === null ? null : "Região {$nomeDaRegiao}",
+            ])),
+            'linhas' => $linhas,
+            'totais' => [
+                'Total', '', $somar('realizadas'), $somar('nao_realizadas'), $somar('crentes_maiores_12'), $somar('crentes_menores_12'),
+                $somar('nao_crentes_maiores_12'), $somar('nao_crentes_menores_12'), $somar('total'),
+            ],
             'colunas' => ['Data', 'Região', 'Reuniões', 'Não realizadas', 'Crentes +12', 'Crentes -12', 'Não crentes +12', 'Não crentes -12', 'Total'],
             'congregacaoNome' => 'IBPaz', 'avisoLgpd' => false,
         ])->setPaper('a4', 'landscape')->download('consolidado-pgs.pdf');
     }
 
-    /** Numeros. Pedido de oracao e observacao nao saem em planilha. */
+    /**
+     * Numeros. Pedido de oracao e observacao nao saem em planilha. A lista de presenca
+     * sai por PG, so para quem pode ve-la, e a coluna some se a pessoa nao ve nenhuma.
+     */
     public function excel(Request $request): BinaryFileResponse
     {
         $this->garantirRecorte($request);
         [$inicio, $fim] = $this->periodo($request);
-        $congregacao = $this->congregacaoDaTela($request);
+        $usuario = $request->user();
+        [$regiao, $rede] = $this->localDaExportacao($request);
+        $vePresenca = $this->acesso->filtroDeOracao($usuario);
 
-        $linhas = array_values(PgReuniao::query()->whereBetween('data', [$inicio, $fim])
-            ->whereHas('grupo', fn (Builder $q) => $q->when($congregacao !== null, fn (Builder $g) => $g->where('congregacao_id', $congregacao)))
-            ->with('grupo:id,nome')
+        $reunioes = PgReuniao::query()->whereBetween('data', [$inicio, $fim])
+            ->whereIn('pequeno_grupo_id', $this->filtrarPorLocal($this->gruposDaTela($usuario, $this->congregacaoDaTela($request)), $regiao, $rede)->select('id'))
+            ->with(['grupo.regiao:id,nome', 'grupo.lideres.membro:id,nome', 'tema:id,titulo'])
             ->orderBy('data')
-            ->get()
-            ->map(fn (PgReuniao $r): array => [
-                $r->data->format('d/m/Y'), (string) $r->grupo?->nome, $r->realizada ? 'Sim' : 'Não',
-                (string) $r->crentes_maiores_12, (string) $r->crentes_menores_12, (string) $r->nao_crentes_maiores_12, (string) $r->nao_crentes_menores_12, (string) $r->total,
-            ])->all());
+            ->get();
 
-        return Excel::download(new TabelaExport(['Data', 'PG', 'Realizada', 'Crentes +12', 'Crentes -12', 'Não crentes +12', 'Não crentes -12', 'Total'], $linhas), 'reunioes-pg.xlsx');
+        $comLista = $reunioes->filter(fn (PgReuniao $r): bool => $r->grupo !== null && $vePresenca($r->grupo));
+        $comLista->load(PgReuniao::COM_PRESENTES);
+        $temLista = $comLista->isNotEmpty();
+
+        $linhas = array_values($reunioes->map(fn (PgReuniao $r): array => [
+            $r->data->format('d/m/Y'), (string) $r->grupo?->nome, (string) $r->grupo?->liderEm($r->data->toDateString())?->membro?->nome,
+            (string) $r->grupo?->regiao?->nome, (string) $r->temaDoDia(), $r->realizada ? 'Sim' : 'Não',
+            (string) $r->crentes_maiores_12, (string) $r->crentes_menores_12, (string) $r->nao_crentes_maiores_12, (string) $r->nao_crentes_menores_12, (string) $r->total,
+            ...($temLista ? [$comLista->contains($r) ? implode(', ', $r->nomesDosPresentes()) : ''] : []),
+        ])->all());
+
+        $colunas = ['Data', 'PG', 'Líder', 'Região', 'Tema', 'Realizada', 'Crentes +12', 'Crentes -12', 'Não crentes +12', 'Não crentes -12', 'Total', ...($temLista ? ['Lista de presença'] : [])];
+
+        return Excel::download(new TabelaExport($colunas, $linhas), 'reunioes-pg.xlsx');
     }
 
     /** @return array<string, mixed> */
@@ -523,10 +582,33 @@ class PgController extends Controller
     {
         $hoje = now('America/Cuiaba');
 
-        return [
-            (string) $request->query('de', $hoje->copy()->startOfMonth()->toDateString()),
-            (string) $request->query('ate', $hoje->toDateString()),
-        ];
+        // `?de=` chega nulo do ConvertEmptyStringsToNull, entao o padrao nao pode vir do query().
+        $periodo = Validator::validate([
+            'de' => $request->query('de') ?: $hoje->copy()->startOfMonth()->toDateString(),
+            'ate' => $request->query('ate') ?: $hoje->toDateString(),
+        ], [
+            'de' => ['date_format:Y-m-d'],
+            'ate' => ['date_format:Y-m-d', 'after_or_equal:de'],
+        ]);
+
+        return [$periodo['de'], $periodo['ate']];
+    }
+
+    /** @return array{0: int|null, 1: int|null} regiao e rede */
+    private function localDaExportacao(Request $request): array
+    {
+        return [$request->integer('regiao_id') ?: null, $request->integer('rede_id') ?: null];
+    }
+
+    /**
+     * @param  Builder<PequenoGrupo>  $grupos
+     * @return Builder<PequenoGrupo>
+     */
+    private function filtrarPorLocal(Builder $grupos, ?int $regiao, ?int $rede): Builder
+    {
+        return $grupos
+            ->when($regiao !== null, fn (Builder $q) => $q->where('regiao_id', $regiao))
+            ->when($rede !== null, fn (Builder $q) => $q->whereIn('regiao_id', PgRegiao::query()->where('rede_id', $rede)->select('id')));
     }
 
     /** @return array<string, mixed> */

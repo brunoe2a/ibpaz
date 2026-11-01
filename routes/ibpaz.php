@@ -831,8 +831,8 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::get('relatorios/{reuniao}', [RelatoriosController::class, 'show'])->whereNumber('reuniao')->name('relatorios.show');
             Route::get('participantes', [PessoasController::class, 'participantes'])->name('participantes.index');
             Route::get('lideres', [PessoasController::class, 'lideres'])->name('lideres.index');
-            Route::get('consolidado', [PgController::class, 'consolidadoPdf'])->name('consolidado');
-            Route::get('excel', [PgController::class, 'excel'])->name('excel');
+            Route::get('consolidado', [PgController::class, 'consolidadoPdf'])->middleware('throttle:relatorios')->name('consolidado');
+            Route::get('excel', [PgController::class, 'excel'])->middleware('throttle:relatorios')->name('excel');
             Route::get('{grupo}', [PgController::class, 'show'])->whereNumber('grupo')->name('show');
             Route::get('{grupo}/reunioes/{reuniao}/pdf', [PgController::class, 'relatorioPdf'])->whereNumber('grupo')->middleware('throttle:relatorios')->name('reunioes.pdf');
         });

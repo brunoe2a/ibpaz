@@ -641,4 +641,81 @@ class PequenosGruposTest extends TestCase
 
         $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))->get(route('pg.reunioes.pdf', [$this->grupo, $reuniao]))->assertOk();
     }
+
+    private function reuniaoComPresente(): PgReuniao
+    {
+        $reuniao = $this->reuniaoComOracao();
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui Presente')->id, 'entrada' => '2026-01-01']);
+        $reuniao->presencas()->create(['participante_id' => $presente->id]);
+        $this->pgs->definirLider($this->grupo, $this->membro('Lia Titular')->id, 'lider');
+
+        return $reuniao;
+    }
+
+    public function test_excel_leva_lider_regiao_tema_e_presenca_so_para_quem_ve(): void
+    {
+        Excel::fake();
+        $this->reuniaoComPresente();
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))
+            ->get(route('pg.excel', ['de' => '2026-11-01', 'ate' => '2026-11-30']))->assertOk();
+        Excel::assertDownloaded('reunioes-pg.xlsx', function (TabelaExport $export): bool {
+            $conteudo = json_encode($export->array(), JSON_UNESCAPED_UNICODE);
+
+            return str_contains($conteudo, 'Rui Presente') && str_contains($conteudo, 'Lia Titular') && str_contains($conteudo, 'Norte') && ! str_contains($conteudo, 'sigilos');
+        });
+
+        Excel::fake();
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))
+            ->get(route('pg.excel', ['de' => '2026-11-01', 'ate' => '2026-11-30']))->assertOk();
+        Excel::assertDownloaded('reunioes-pg.xlsx', function (TabelaExport $export): bool {
+            $conteudo = json_encode($export->array(), JSON_UNESCAPED_UNICODE);
+
+            return ! str_contains($conteudo, 'Rui Presente') && ! str_contains($conteudo, 'Lista de presença') && str_contains($conteudo, 'Lia Titular');
+        });
+    }
+
+    public function test_excel_e_periodo_ficam_na_congregacao(): void
+    {
+        Excel::fake();
+        $this->reuniaoComOracao();
+        $alheia = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]);
+
+        $this->actingAs($alheia)->get(route('pg.excel', ['de' => '2026-11-01', 'ate' => '2026-11-30', 'regiao_id' => $this->regiao->id]))->assertOk();
+        Excel::assertDownloaded('reunioes-pg.xlsx', fn (TabelaExport $export): bool => ! str_contains(json_encode($export->array()), 'Esperan'));
+
+        $this->actingAs($alheia)->get(route('pg.excel', ['de' => '2026-11-30', 'ate' => '2026-11-01']))->assertSessionHasErrors('ate');
+    }
+
+    public function test_consolidado_filtra_por_regiao_e_rede_e_soma(): void
+    {
+        $outraRede = PgRede::create(['congregacao_id' => $this->sede->id, 'nome' => 'Outra']);
+        $sul = $outraRede->regioes()->create(['nome' => 'Sul']);
+        $usuario = User::factory()->create();
+        $this->pgs->lancar($this->grupo, $this->dados(), [], $usuario);
+        $this->pgs->lancar($this->novoGrupo('Sulista', $sul), $this->dados(['crentes_maiores_12' => 10]), [], $usuario);
+        $relatorios = app(RelatoriosDePg::class);
+
+        $this->assertSame(6, $relatorios->consolidado($this->sede->id, '2026-11-01', '2026-11-30', $this->regiao->id)[0]['total']);
+        $this->assertSame(13, $relatorios->consolidado($this->sede->id, '2026-11-01', '2026-11-30', null, $outraRede->id)[0]['total']);
+        $this->assertCount(0, $relatorios->consolidado($this->filial->id, '2026-11-01', '2026-11-30', $this->regiao->id));
+
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $this->actingAs($admin)->get(route('pg.consolidado', ['de' => '2026-11-01', 'ate' => '2026-11-30', 'rede_id' => $outraRede->id]))->assertOk();
+        $this->actingAs($admin)->get(route('pg.consolidado', ['de' => '', 'ate' => '']))->assertOk();
+    }
+
+    public function test_lista_de_pgs_filtra_busca_e_fica_na_congregacao(): void
+    {
+        $this->novoGrupo('Outro');
+        $this->pgs->definirLider($this->grupo, $this->membro('Lia Titular')->id, 'lider');
+        $this->grupoDaFilial();
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->sede->id]);
+
+        $this->actingAs($secretaria)->get(route('pg.index'))->assertInertia(fn ($p) => $p->where('grupos.total', 2));
+        $this->actingAs($secretaria)->get(route('pg.index', ['busca' => 'Lia']))
+            ->assertInertia(fn ($p) => $p->where('grupos.total', 1)->where('grupos.data.0.nome', 'Esperança'));
+        $this->actingAs($secretaria)->get(route('pg.index', ['busca' => '%']))->assertInertia(fn ($p) => $p->where('grupos.total', 0));
+        $this->actingAs($secretaria)->get(route('pg.index', ['status' => 'encerrado']))->assertInertia(fn ($p) => $p->where('grupos.total', 0));
+    }
 }
