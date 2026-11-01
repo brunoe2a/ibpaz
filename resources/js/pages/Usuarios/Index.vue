@@ -13,6 +13,7 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import ArquivoField from '@/components/ArquivoField.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
@@ -465,10 +466,10 @@ useSenhaTemporaria();
                 <div class="flex flex-col gap-1.5">
                     <label class="field-label">Foto (opcional)</label>
                     <div class="flex items-center gap-2">
-                        <input
-                            type="file"
+                        <ArquivoField
                             accept="image/*"
-                            class="text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
+                            compacto
+                            texto="Escolher foto"
                             @change="selecionarFoto"
                         />
                         <button

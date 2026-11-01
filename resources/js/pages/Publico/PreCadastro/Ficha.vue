@@ -16,6 +16,7 @@ import {
     UserRound,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref } from 'vue';
+import ArquivoField from '@/components/ArquivoField.vue';
 import AlertError from '@/components/AlertError.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
@@ -833,11 +834,11 @@ function enviar(): void {
                 />
 
                 <div class="flex flex-col gap-2">
-                    <input
+                    <ArquivoField
                         id="foto"
-                        type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        class="max-w-[220px] text-[11px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-[11px] file:font-medium file:text-foreground"
+                        compacto
+                        texto="Escolher foto"
                         @change="selecionarFoto"
                     />
                     <button

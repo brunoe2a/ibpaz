@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Trash2 } from 'lucide-vue-next';
+import ArquivoField from '@/components/ArquivoField.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
@@ -207,10 +208,11 @@ function remover(responsavel: Responsavel): void {
                 />
                 <div v-if="form.autoriza_imagem">
                     <label class="field-label">Foto</label>
-                    <input
-                        type="file"
+                    <ArquivoField
                         accept="image/*"
-                        class="text-sm"
+                        class="mt-1"
+                        texto="Escolher foto"
+                        :selecionados="form.foto"
                         @change="
                             form.foto =
                                 ($event.target as HTMLInputElement)

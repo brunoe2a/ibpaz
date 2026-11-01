@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import ArquivoField from '@/components/ArquivoField.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import PageHero from '@/components/PageHero.vue';
@@ -71,10 +72,11 @@ function salvar(): void {
             />
             <div>
                 <label class="field-label">Material em PDF</label>
-                <input
-                    type="file"
+                <ArquivoField
                     accept="application/pdf"
-                    class="text-sm"
+                    class="mt-1"
+                    texto="Escolher PDF"
+                    :selecionados="form.material"
                     @change="
                         form.material =
                             ($event.target as HTMLInputElement).files?.[0] ??

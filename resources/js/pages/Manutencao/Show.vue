@@ -12,6 +12,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { hojeIso } from '@/lib/datas';
+import ArquivoField from '@/components/ArquivoField.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
@@ -588,11 +589,13 @@ function excluirChamado(): void {
 
             <div>
                 <label class="field-label">Fotos (até 6)</label>
-                <input
-                    type="file"
+                <ArquivoField
                     accept="image/*"
                     multiple
-                    class="mt-1 block w-full text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
+                    class="mt-1"
+                    texto="Escolher fotos"
+                    dica="JPG, PNG ou WebP"
+                    :selecionados="formFotos.fotos"
                     @change="selecionarFotos"
                 />
                 <InputError :message="formFotos.errors.fotos" />

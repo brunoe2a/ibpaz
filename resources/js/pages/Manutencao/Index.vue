@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { hojeIso } from '@/lib/datas';
+import ArquivoField from '@/components/ArquivoField.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
@@ -631,11 +632,13 @@ const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
 
             <div>
                 <label class="field-label">Fotos do problema (até 6)</label>
-                <input
-                    type="file"
+                <ArquivoField
                     accept="image/*"
                     multiple
-                    class="mt-1 block w-full text-[12px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-foreground"
+                    class="mt-1"
+                    texto="Escolher fotos"
+                    dica="JPG, PNG ou WebP"
+                    :selecionados="formChamado.fotos"
                     @change="selecionarFotos"
                 />
                 <InputError :message="formChamado.errors.fotos" />

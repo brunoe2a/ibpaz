@@ -9,6 +9,7 @@ import {
     Sparkles,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import ArquivoField from '@/components/ArquivoField.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
@@ -250,10 +251,10 @@ function salvar(): void {
                                 :url="previewFoto"
                                 :tamanho="96"
                             />
-                            <input
-                                type="file"
+                            <ArquivoField
                                 accept="image/*"
-                                class="max-w-[170px] text-[11px] text-muted-foreground file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-[11px] file:font-medium file:text-foreground"
+                                compacto
+                                texto="Escolher foto"
                                 @change="selecionarFoto"
                             />
                             <button
