@@ -48,6 +48,8 @@ class ProgramacaoSerie extends Model
     {
         return [
             'tipo' => TipoProgramacao::class,
+            'dia_semana' => 'integer',
+            'semana_do_mes' => 'integer',
             'inicio' => 'date',
             'fim' => 'date',
             'ativa' => 'boolean',

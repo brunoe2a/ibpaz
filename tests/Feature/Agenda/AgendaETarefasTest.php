@@ -85,7 +85,7 @@ class AgendaETarefasTest extends TestCase
 
         $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->post(route('agenda.series.store'), [
             'congregacao_id' => $this->sede->id, 'titulo' => 'Culto', 'tipo' => 'culto',
-            'frequencia' => 'semanal', 'dia_semana' => 0, 'hora_inicio' => '09:00',
+            'frequencia' => 'semanal', 'dia_semana' => '0', 'hora_inicio' => '09:00',
             'inicio' => '2026-11-01',
         ])->assertRedirect();
 
