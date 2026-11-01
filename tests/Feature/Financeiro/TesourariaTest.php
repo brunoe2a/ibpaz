@@ -26,6 +26,7 @@ use App\Services\Financeiro\FechamentoMensal;
 use App\Services\Financeiro\LivroCaixa;
 use App\Services\Financeiro\RelatorioFinanceiro;
 use App\Services\FinanceiroDoEvento;
+use App\Services\PainelDaIgreja;
 use App\Support\Permissoes;
 use App\Support\VinculosDePessoa;
 use Database\Seeders\FinanceiroSeeder;
@@ -116,6 +117,15 @@ class TesourariaTest extends TestCase
         $this->assertSame('130.00', $this->livro->saldoDaConta($this->caixa));
         $this->assertSame('20.00', $this->livro->saldoDaConta($this->banco));
         $this->assertSame(Lancamento::ESTORNADO, $saida->fresh()->status);
+    }
+
+    public function test_conta_inativa_nao_entra_no_saldo_do_dashboard(): void
+    {
+        $this->conta('Antiga', 1000)->update(['ativa' => false]);
+
+        $painel = app(PainelDaIgreja::class)->tesouraria($this->tesoureiro, $this->sede->id);
+
+        $this->assertSame((string) number_format((float) $this->livro->saldoDaConta($this->caixa), 2, '.', ''), $painel['saldo']);
     }
 
     public function test_previsto_nao_entra_no_saldo(): void

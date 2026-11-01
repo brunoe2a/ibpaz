@@ -432,7 +432,7 @@ class PainelDaIgreja
             $hoje = now('America/Cuiaba');
             $livro = app(LivroCaixa::class);
 
-            $saldo = ContaFinanceira::query()->when($alvo !== null, fn (Builder $q) => $q->where('congregacao_id', $alvo))->get()
+            $saldo = ContaFinanceira::query()->where('ativa', true)->when($alvo !== null, fn (Builder $q) => $q->where('congregacao_id', $alvo))->get()
                 ->sum(fn (ContaFinanceira $conta): float => (float) $livro->saldoDaConta($conta));
 
             $mes = Lancamento::query()->efetivos()->whereNull('transferencia_id')
