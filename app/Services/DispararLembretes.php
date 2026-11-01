@@ -11,9 +11,11 @@ use App\Services\Lembretes\AlunoFaltoso;
 use App\Services\Lembretes\AulaSemChamada;
 use App\Services\Lembretes\ContaAPagarAtrasada;
 use App\Services\Lembretes\ContaAPagarVencendo;
+use App\Services\Lembretes\ContatoDeAcompanhamento;
 use App\Services\Lembretes\CultoEscalado;
 use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
+use App\Services\Lembretes\HorarioNoGabinete;
 use App\Services\Lembretes\Lembrete;
 use App\Services\Lembretes\LembreteDeContribuicao;
 use App\Services\Lembretes\RelatorioPgPendente;
@@ -46,6 +48,8 @@ class DispararLembretes
         AlunoFaltoso::class,
         RelatorioPgPendente::class,
         TemaDoPgDisponivel::class,
+        HorarioNoGabinete::class,
+        ContatoDeAcompanhamento::class,
     ];
 
     public function __construct(

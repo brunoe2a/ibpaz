@@ -40,6 +40,8 @@ final class Permissoes
         'infantil',
         'ebd',
         'pequenos-grupos',
+        'gabinete',
+        'gabinete-agenda',
         'relatorios',
     ];
 
@@ -103,6 +105,8 @@ final class Permissoes
     public const MODULOS_RESTRITOS = [
         // Nem o administrador do sistema le atendimento pastoral.
         'gabinete' => [self::PAPEL_PASTOR],
+        // Dia, hora, nome e status. Nunca o assunto.
+        'gabinete-agenda' => [self::PAPEL_PASTOR, self::PAPEL_SECRETARIA],
         // Quem contribuiu com quanto. O pastor ve totais pelo modulo financeiro.
         'contribuicoes' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_TESOUREIRO],
         'financeiro' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR, self::PAPEL_TESOUREIRO],

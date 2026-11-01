@@ -287,6 +287,16 @@ Na interface é PG. Rede, região, PG, líderes e participantes, tudo com histó
 
 **Legado.** A importação não foi feita: depende do aval do Bruno. Nada do legado entrou no repositório.
 
+## Gabinete pastoral
+
+Agenda, atendimentos e acompanhamentos dos pastores. É o dado mais sensível do sistema, e a regra de leitura vale por registro: o papel de pastor abre o módulo, mas quem lê é o autor. Com compartilhamento, lê quem tem `gabinete.visualizar`. O compartilhamento pede confirmação à parte e só o autor imprime.
+
+`resumo`, `encaminhamentos`, `motivo` e `categoria` ficam cifrados com a `APP_KEY`, saem do `toArray` por `$hidden` e não vão para o Activity Log. Cada leitura e impressão gera registro no log `gabinete`, sem conteúdo. Listagens não trazem preview.
+
+A secretaria (`gabinete-agenda`) marca, remarca e cancela vendo dia, hora, nome e status. A agenda geral recebe uma programação interna com o título "Reservado". O portal oferece "Falar com o pastor", com vagas calculadas de `gabinete_disponibilidades` menos agendamentos, bloqueios e cultos em que o pastor é responsável. O assunto é uma categoria fechada, sem texto livre. O membro pode pedir e desistir. Quem confirma é o pastor.
+
+Excluir uma pessoa apaga agendamentos, atendimentos e acompanhamentos dela, e a reserva na agenda. Pastor desligado perde o acesso no ato. O administrador transfere os registros para outro pastor em uma tela que mostra só a quantidade.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

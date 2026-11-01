@@ -509,3 +509,11 @@ A retirada excepcional pede a senha do segundo operador na tela do primeiro. É 
 Pedido de oração cita terceiros e assunto íntimo. `AcessoAoPg` concentra quem vê, e o model esconde o campo por padrão. Endereço é a casa de alguém: fora de link público, e o ponto no mapa segue a mesma regra. Os blocos do mapa vêm de `tile.openstreetmap.org`, então o OpenStreetMap recebe o IP de quem abre a tela, que é autenticada.
 
 O repositório legado tem dados reais. Nada dele entra aqui nem no Obsidian.
+
+## Gabinete pastoral
+
+- Leitura decidida por registro em `GabineteAtendimentoPolicy` e `GabineteAcompanhamentoPolicy`, e repetida em `visiveisPara`. Dois pastores não se leem sem compartilhamento.
+- Conteúdo cifrado com a `APP_KEY`. Perder a chave é perder os registros: backup e guarda da chave são pré-requisito de produção.
+- O texto não vai para Activity Log, notificação, lembrete, tarefa, ficha do membro nem relatório. Lembrete diz só dia e hora.
+- Leitura, impressão e abertura de histórico ficam registradas sem conteúdo.
+- Corrida de agendamento: trava no usuário do pastor dentro da transação, mais `chave_horario` única.

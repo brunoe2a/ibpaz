@@ -153,6 +153,7 @@ class MembroController extends Controller
             // A vida da pessoa na igreja, reunida: candidatura ao batismo e
             // transferências saem das próprias tabelas, sem cópia de dado.
             'ebd' => app(EstatisticasDaEbd::class)->historicoDoMembro($membro),
+            'link_gabinete' => $request->user()->can('gabinete.visualizar'),
             'pgs' => $membro->participacoesEmPg()->with('grupo:id,nome')->latest('entrada')->get()
                 ->map(fn (PgParticipante $p): array => [
                     'id' => $p->id,

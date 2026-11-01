@@ -12,6 +12,8 @@ import { computed, ref } from 'vue';
 import MeusFilhos from '@/components/portal/MeusFilhos.vue';
 import * as portalEbd from '@/routes/portal/ebd';
 import * as portalPg from '@/routes/portal/pg';
+import FalarComOPastor from '@/components/portal/FalarComOPastor.vue';
+import type { DadosDoGabinete } from '@/components/portal/FalarComOPastor.vue';
 import type { DadosDosFilhos } from '@/components/portal/MeusFilhos.vue';
 import SecaoContribuir from '@/components/portal/SecaoContribuir.vue';
 import type { DadosDeContribuir } from '@/components/portal/SecaoContribuir.vue';
@@ -53,6 +55,7 @@ const props = defineProps<{
     comunicacoes: { email: boolean; whatsapp: boolean };
     contribuir: DadosDeContribuir;
     filhos: DadosDosFilhos;
+    gabinete: DadosDoGabinete;
     pg: {
         meus: {
             id: number;
@@ -414,6 +417,8 @@ function comoChegar(endereco: string, cidade: string | null): string {
                 </li>
             </ul>
         </section>
+
+        <FalarComOPastor :gabinete="gabinete" />
 
         <section
             v-if="pg.meus.length > 0"

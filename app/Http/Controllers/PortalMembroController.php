@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrigemVinculoFoto;
 use App\Enums\StatusVinculoFoto;
+use App\Http\Controllers\Gabinete\SecretariaGabineteController;
 use App\Models\AlbumFoto;
 use App\Models\Contribuicao;
 use App\Models\ContribuicaoConfiguracao;
 use App\Models\EbdClasseProfessor;
 use App\Models\EbdMatricula;
+use App\Models\GabineteAgendamento;
 use App\Models\Membro;
 use App\Models\PgLider;
 use App\Models\PgParticipante;
@@ -66,6 +68,25 @@ class PortalMembroController extends Controller
             'filhos' => $this->filhos->resumo($membro),
             'ebd' => $this->ebd($membro),
             'pg' => $this->pg($membro),
+            'gabinete' => [
+                'pastores' => SecretariaGabineteController::pastores(),
+                'categorias' => collect(GabineteAgendamento::CATEGORIAS)->map(fn (string $l, string $v): array => ['value' => $v, 'label' => $l])->values()->all(),
+                'meus' => array_values(GabineteAgendamento::query()
+                    ->select(['id', 'pastor_id', 'membro_id', 'inicio_em', 'status'])
+                    ->where('membro_id', $membro->id)
+                    ->where('inicio_em', '>=', now()->subDay())
+                    ->with('pastor:id,name')
+                    ->orderBy('inicio_em')
+                    ->get()
+                    ->map(fn (GabineteAgendamento $a): array => [
+                        'id' => $a->id,
+                        'inicio' => $a->inicio_em->setTimezone('America/Cuiaba')->toIso8601String(),
+                        'pastor' => $a->pastor?->name,
+                        'status' => $a->status,
+                        'status_rotulo' => GabineteAgendamento::STATUS[$a->status],
+                    ])
+                    ->all()),
+            ],
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),

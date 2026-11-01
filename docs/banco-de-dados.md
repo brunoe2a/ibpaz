@@ -250,6 +250,16 @@ só a frequência.
 
 `pg_redes`, `pg_regioes`, `pequenos_grupos` (com `origem_pg_id`), `pg_lideres`, `pg_participantes` (entra em `VinculosDePessoa`), `pg_temas`, `pg_reunioes` (única por PG e data, `importado_do_legado`) e `pg_presencas`.
 
+## Gabinete pastoral
+
+- `gabinete_disponibilidades`: pastor, dia da semana, início, fim, duração.
+- `gabinete_bloqueios`: pastor, início e fim em UTC.
+- `gabinete_agendamentos`: congregação, pastor, pessoa (`membro_id`, `visitante_id` ou `nome_livre`), `inicio_em`, `fim_em`, tipo, status, `categoria` cifrada, `solicitado_por`, `programacao_id` e `chave_horario` (única, nula quando cancelado).
+- `gabinete_atendimentos`: autor, agendamento, pessoa, data, tipo, `compartilhado`, `responsavel_presente`, `resumo` e `encaminhamentos` cifrados.
+- `gabinete_acompanhamentos`: autor, pessoa, `motivo` cifrado, início, fim, status, `proximo_contato_em`, `compartilhado`.
+
+Sem exclusão lógica: a exclusão de pessoa apaga as linhas de verdade (`VinculosDePessoa::APAGADAS`).
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

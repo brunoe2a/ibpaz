@@ -39,6 +39,7 @@ import {
     formatarTelefone,
 } from '@/lib/mascaras';
 import { UNIDADES_FEDERATIVAS } from '@/lib/mascaras';
+import gabineteRoutes from '@/routes/gabinete';
 import * as batismoRoutes from '@/routes/batismo';
 import * as departamentosRoutes from '@/routes/departamentos';
 import * as membrosRoutes from '@/routes/membros';
@@ -98,6 +99,7 @@ const props = defineProps<{
     membro: Ficha;
     historico: LinhaHistorico[];
     departamentos: ParticipacaoEmDepartamento[];
+    link_gabinete: boolean;
     pgs: {
         id: number;
         nome: string | null;
@@ -791,7 +793,8 @@ function excluir(): void {
                         batismos.length > 0 ||
                         transferencias.length > 0 ||
                         ebd.length > 0 ||
-                        pgs.length > 0
+                        pgs.length > 0 ||
+                        link_gabinete
                     "
                     class="adm-card p-5 sm:p-6"
                 >
@@ -799,6 +802,19 @@ function excluir(): void {
                         <Link2 class="size-4 text-primary" />
                         <h3 class="adm-title text-sm">Vida na igreja</h3>
                     </div>
+
+                    <Link
+                        v-if="link_gabinete"
+                        :href="
+                            gabineteRoutes.pessoa.url({
+                                tipo: 'membro',
+                                id: membro.id,
+                            })
+                        "
+                        class="mb-4 inline-block text-[13px] font-medium text-primary"
+                    >
+                        Atendimentos
+                    </Link>
 
                     <div v-if="pgs.length > 0" class="mb-4">
                         <p class="field-label mb-2">Pequenos grupos</p>

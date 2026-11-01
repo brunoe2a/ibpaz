@@ -17,6 +17,8 @@ class ConfiguracaoDeComunicacao
         'visitante' => ['rotulo' => 'Visitante aguardando contato', 'antecedencia' => 0],
         'culto' => ['rotulo' => 'Pessoa escalada em culto', 'antecedencia' => 3],
         'tarefa' => ['rotulo' => 'Tarefa perto do prazo', 'antecedencia' => 1],
+        'gabinete' => ['rotulo' => 'Horário no gabinete (sem assunto)', 'antecedencia' => 1],
+        'gabinete_contato' => ['rotulo' => 'Contato de acompanhamento', 'antecedencia' => 0],
         'pg_relatorio' => ['rotulo' => 'PG: relatório não lançado', 'antecedencia' => 0],
         'pg_tema' => ['rotulo' => 'PG: tema novo', 'antecedencia' => 0],
         'ebd_sem_chamada' => ['rotulo' => 'EBD: aula sem chamada', 'antecedencia' => 0],

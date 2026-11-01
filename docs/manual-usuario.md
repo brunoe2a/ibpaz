@@ -591,6 +591,14 @@ Supervisor: em **Liderança de PG**, abra a região para ver os PGs, os relatór
 
 Coordenação: em **PGs**, abra o PG e use **Multiplicar** para escolher o novo líder e quem vai. O PG de origem continua. **Declarados sem vínculo** mostra quem disse que está em PG e ainda não foi incluído.
 
+## Gabinete pastoral
+
+Em Gabinete, Meus horários, o pastor cadastra os dias e horários de atendimento e os bloqueios. A partir daí o membro pede um horário no portal, em Falar com o pastor, escolhendo pastor, assunto e dia. O pedido aparece em Minha agenda, onde o pastor confirma, marca como realizado ou cancela.
+
+Em Atendimentos o pastor registra a conversa. Outro pastor só lê se o autor marcar "Compartilhar com a equipe pastoral" e confirmar. A secretaria usa a Agenda do gabinete e vê dia, hora e nome, nunca o assunto.
+
+A tarefa criada a partir de um atendimento não leva nada do texto, e todo pastor a enxerga. Escreva um título que não identifique a conversa.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

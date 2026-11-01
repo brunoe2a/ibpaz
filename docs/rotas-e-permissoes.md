@@ -186,6 +186,17 @@ Módulo `ebd`, CRUD para a secretaria. `lider-departamento` tem visualizar, cada
 
 Módulo `pequenos-grupos`, sob `/pgs`. Secretaria lê. `lider-departamento` tem CRUD, mas só passa quem lidera o departamento PG's (`RecorteDeLider`, que a EBD também usa). Líder, supervisor e coordenador agem por `/portal/pg/*`, pelo vínculo da ficha (`AcessoAoPg`). PG alheio dá 404.
 
+## Gabinete pastoral
+
+| Rotas | Acesso |
+|---|---|
+| `/gabinete`, `/gabinete/disponibilidade`, `/gabinete/atendimentos`, `/gabinete/acompanhamentos`, `/gabinete/pessoas/{tipo}/{id}` | `gabinete.visualizar`, e a Policy por registro |
+| `/gabinete/secretaria` | `gabinete-agenda.*` |
+| `/gabinete/transferencia` | papel administrador |
+| `/portal/gabinete` | membro com ficha, só o próprio agendamento |
+
+O administrador não recebe `gabinete` nem `gabinete-agenda`.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

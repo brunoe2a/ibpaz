@@ -5,6 +5,7 @@ import {
     BookOpen,
     Building2,
     CalendarDays,
+    Church,
     FileBarChart,
     HeartHandshake,
     Images,
@@ -51,6 +52,7 @@ import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
 import ebd from '@/routes/ebd';
 import financeiro from '@/routes/financeiro';
+import gabinete from '@/routes/gabinete';
 import infantil from '@/routes/infantil';
 import pg from '@/routes/pg';
 import * as tarefas from '@/routes/tarefas';
@@ -145,6 +147,42 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'Gabinete',
+        icon: Church,
+        items: [
+            {
+                title: 'Agenda',
+                href: gabinete.agenda(),
+                permission: 'gabinete.visualizar',
+            },
+            {
+                title: 'Atendimentos',
+                href: gabinete.atendimentos.index(),
+                permission: 'gabinete.visualizar',
+            },
+            {
+                title: 'Acompanhamentos',
+                href: gabinete.acompanhamentos.index(),
+                permission: 'gabinete.visualizar',
+            },
+            {
+                title: 'Meus horários',
+                href: gabinete.disponibilidade(),
+                permission: 'gabinete.visualizar',
+            },
+            {
+                title: 'Agenda do gabinete',
+                href: gabinete.secretaria(),
+                permission: 'gabinete-agenda.visualizar',
+            },
+            {
+                title: 'Transferir registros',
+                href: gabinete.transferencia(),
+                permission: 'usuarios.deletar',
             },
         ],
     },

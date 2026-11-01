@@ -33,13 +33,15 @@ class MatrizDePermissoesTest extends TestCase
         $tudoMenosApagar = ['visualizar', 'cadastrar', 'editar'];
 
         return [
-            Permissoes::PAPEL_ADMINISTRADOR => ['comunicacao' => [...self::TUDO, 'enviar'], 'financeiro' => [...self::TUDO, 'fechar', 'aprovar'], 'infantil' => [...self::TUDO, 'excepcional', 'exportar']] + array_fill_keys(Permissoes::MODULOS, self::TUDO),
+            Permissoes::PAPEL_ADMINISTRADOR => ['comunicacao' => [...self::TUDO, 'enviar'], 'financeiro' => [...self::TUDO, 'fechar', 'aprovar'], 'infantil' => [...self::TUDO, 'excepcional', 'exportar'], 'gabinete' => self::NADA, 'gabinete-agenda' => self::NADA] + array_fill_keys(Permissoes::MODULOS, self::TUDO),
             Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar, 'comunicacao' => [...self::TUDO, 'enviar'], 'whatsapp' => self::NADA, 'financeiro' => [...self::TUDO, 'fechar', 'aprovar'], 'contribuicoes' => self::NADA, 'infantil' => [...self::TUDO, 'excepcional', 'exportar']]
                 + array_fill_keys(Permissoes::MODULOS, self::TUDO),
             Permissoes::PAPEL_SECRETARIA => [
                 'financeiro' => self::NADA,
                 'contribuicoes' => self::NADA,
                 'infantil' => self::NADA,
+                'gabinete' => self::NADA,
+                'gabinete-agenda' => self::TUDO,
                 'usuarios' => self::LER,
                 'congregacoes' => self::LER,
                 'membros' => self::TUDO,
@@ -161,8 +163,8 @@ class MatrizDePermissoesTest extends TestCase
 
     public function test_regra_de_modulo_que_ainda_nao_existe_nao_concede_nada(): void
     {
-        $this->assertNotContains('gabinete.visualizar', Permissoes::todas());
-        $this->assertNotContains('gabinete.visualizar', Permissoes::porPapel()[Permissoes::PAPEL_PASTOR]);
+        $this->assertNotContains('gabinete.visualizar', Permissoes::todas(['membros']));
+        $this->assertNotContains('gabinete.visualizar', Permissoes::porPapel(['membros'])[Permissoes::PAPEL_PASTOR]);
     }
 
     public function test_acao_extra_entra_junto_com_o_modulo(): void

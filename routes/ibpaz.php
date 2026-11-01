@@ -24,6 +24,9 @@ use App\Http\Controllers\Financeiro\LancamentoController;
 use App\Http\Controllers\Financeiro\OrcamentoController;
 use App\Http\Controllers\Financeiro\PainelController;
 use App\Http\Controllers\Financeiro\RelatorioFinanceiroController;
+use App\Http\Controllers\Gabinete\GabineteController;
+use App\Http\Controllers\Gabinete\SecretariaGabineteController;
+use App\Http\Controllers\Gabinete\TransferenciaGabineteController;
 use App\Http\Controllers\Infantil\CriancaController;
 use App\Http\Controllers\Infantil\RelatorioInfantilController;
 use App\Http\Controllers\Infantil\SalaController;
@@ -35,6 +38,7 @@ use App\Http\Controllers\Pg\PgController;
 use App\Http\Controllers\PortalContribuicaoController;
 use App\Http\Controllers\PortalEbdController;
 use App\Http\Controllers\PortalFilhosController;
+use App\Http\Controllers\PortalGabineteController;
 use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortalPgController;
 use App\Http\Controllers\PortariaController;
@@ -722,6 +726,47 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->middleware('permission:contribuicoes.editar')->name('contribuicoes.estornar');
     });
 
+    // ---------------------------------------------------- Gabinete pastoral
+    Route::prefix('gabinete')->name('gabinete.')->group(function (): void {
+        // A permissao abre o modulo. Quem le cada registro e a Policy.
+        Route::middleware('permission:gabinete.visualizar')->group(function (): void {
+            Route::get('/', [GabineteController::class, 'agenda'])->name('agenda');
+            Route::post('agendamentos/{agendamento}/status', [GabineteController::class, 'mudarAgendamento'])->name('agendamentos.status');
+            Route::get('disponibilidade', [GabineteController::class, 'disponibilidade'])->name('disponibilidade');
+            Route::post('disponibilidade', [GabineteController::class, 'guardarFaixa'])->name('faixas.store');
+            Route::delete('disponibilidade/{faixa}', [GabineteController::class, 'removerFaixa'])->name('faixas.destroy');
+            Route::post('bloqueios', [GabineteController::class, 'guardarBloqueio'])->name('bloqueios.store');
+            Route::delete('bloqueios/{bloqueio}', [GabineteController::class, 'removerBloqueio'])->name('bloqueios.destroy');
+            Route::get('atendimentos', [GabineteController::class, 'atendimentos'])->name('atendimentos.index');
+            Route::post('atendimentos', [GabineteController::class, 'guardarAtendimento'])->name('atendimentos.store');
+            Route::get('atendimentos/{atendimento}', [GabineteController::class, 'verAtendimento'])->name('atendimentos.show');
+            Route::put('atendimentos/{atendimento}', [GabineteController::class, 'atualizarAtendimento'])->name('atendimentos.update');
+            Route::get('atendimentos/{atendimento}/imprimir', [GabineteController::class, 'imprimir'])->name('atendimentos.imprimir');
+            Route::post('atendimentos/{atendimento}/tarefa', [GabineteController::class, 'criarTarefa'])->name('atendimentos.tarefa');
+            Route::get('pessoas/{tipo}/{id}', [GabineteController::class, 'pessoa'])->whereNumber('id')->name('pessoa');
+            Route::get('acompanhamentos', [GabineteController::class, 'acompanhamentos'])->name('acompanhamentos.index');
+            Route::post('acompanhamentos', [GabineteController::class, 'guardarAcompanhamento'])->name('acompanhamentos.store');
+            Route::put('acompanhamentos/{acompanhamento}', [GabineteController::class, 'atualizarAcompanhamento'])->name('acompanhamentos.update');
+        });
+
+        Route::middleware('permission:gabinete-agenda.visualizar')->group(function (): void {
+            Route::get('secretaria', [SecretariaGabineteController::class, 'index'])->name('secretaria');
+            Route::get('secretaria/vagas', [SecretariaGabineteController::class, 'vagas'])->name('secretaria.vagas');
+        });
+
+        Route::middleware('permission:gabinete-agenda.cadastrar')->group(function (): void {
+            Route::post('secretaria', [SecretariaGabineteController::class, 'store'])->name('secretaria.store');
+        });
+
+        Route::middleware('permission:gabinete-agenda.editar')->group(function (): void {
+            Route::post('secretaria/{agendamento}/remarcar', [SecretariaGabineteController::class, 'remarcar'])->name('secretaria.remarcar');
+            Route::post('secretaria/{agendamento}/cancelar', [SecretariaGabineteController::class, 'cancelar'])->name('secretaria.cancelar');
+        });
+
+        Route::get('transferencia', [TransferenciaGabineteController::class, 'index'])->name('transferencia');
+        Route::post('transferencia', [TransferenciaGabineteController::class, 'transferir'])->name('transferencia.store');
+    });
+
     // ---------------------------------------------------- Pequenos grupos
     Route::prefix('pgs')->name('pg.')->group(function (): void {
         Route::middleware('permission:pequenos-grupos.visualizar')->group(function (): void {
@@ -934,6 +979,9 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
         // Sem ID na URL: vale sempre a ficha de quem esta logado.
+        Route::get('gabinete/vagas', [PortalGabineteController::class, 'vagas'])->name('gabinete.vagas');
+        Route::post('gabinete', [PortalGabineteController::class, 'solicitar'])->middleware('throttle:evento-inscricao')->name('gabinete.solicitar');
+        Route::post('gabinete/{agendamento}', [PortalGabineteController::class, 'responder'])->name('gabinete.responder');
         Route::get('pg/regioes/{regiao}', [PortalPgController::class, 'supervisao'])->name('pg.supervisao');
         Route::get('pg/{grupo}', [PortalPgController::class, 'grupo'])->name('pg.grupo');
         Route::post('pg/{grupo}/reunioes', [PortalPgController::class, 'lancar'])->name('pg.lancar');

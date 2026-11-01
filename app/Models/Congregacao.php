@@ -61,6 +61,7 @@ class Congregacao extends Model
         EbdClasse::class,
         EbdPeriodo::class,
         Evento::class,
+        GabineteAgendamento::class,
         Membro::class,
         PreCadastro::class,
         ContaFinanceira::class,

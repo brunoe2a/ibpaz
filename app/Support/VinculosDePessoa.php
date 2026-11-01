@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class VinculosDePessoa
 {
+    /** Atendimento pastoral nao fica para a contagem: a exclusao e de verdade. */
+    private const APAGADAS = ['gabinete_agendamentos', 'gabinete_atendimentos', 'gabinete_acompanhamentos'];
+
     /**
      * Tabela e o que sai dela quando a pessoa pede exclusao. A linha continua, para a
      * contagem: quantos se inscreveram no retiro nao deixa de ser verdade.
@@ -44,6 +47,10 @@ final class VinculosDePessoa
             // Observacao e pedido de oracao citam gente: saem por `ibpaz:limpar-observacoes-de-pg`.
             'pg_participantes' => ['membro_id' => null, 'visitante_id' => null, 'observacoes' => null],
             'ebd_matriculas' => ['membro_id' => null, 'visitante_id' => null, 'chave_ativa' => null, 'status' => 'desistente'],
+            // Estas nao se anonimizam: ver `APAGADAS`.
+            'gabinete_agendamentos' => [],
+            'gabinete_atendimentos' => [],
+            'gabinete_acompanhamentos' => [],
             'contribuicao_pagamentos' => [
                 'membro_id' => null, 'visitante_id' => null, 'nome_informado' => null,
                 'email' => null, 'consentimento_ip' => null,
@@ -87,8 +94,17 @@ final class VinculosDePessoa
             )
             ->delete();
 
+        // Reserva na agenda antes do agendamento, que guarda o vinculo.
+        DB::table('programacoes')
+            ->whereIn('id', DB::table('gabinete_agendamentos')->where($coluna, $id)->whereNotNull('programacao_id')->select('programacao_id'))
+            ->delete();
+
         foreach (self::tabelas() as $tabela => $campos) {
-            DB::table($tabela)->where($coluna, $id)->update($campos);
+            if (in_array($tabela, self::APAGADAS, true)) {
+                DB::table($tabela)->where($coluna, $id)->delete();
+            } else {
+                DB::table($tabela)->where($coluna, $id)->update($campos);
+            }
         }
     }
 
