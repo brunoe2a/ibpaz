@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { ChevronRight } from 'lucide-vue-next';
-import { computed, reactive } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
     Collapsible,
     CollapsibleContent,
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { usePermissoes } from '@/composables/usePermissoes';
+import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
 const props = withDefaults(
@@ -29,7 +30,7 @@ const props = withDefaults(
     { label: 'Navegação' },
 );
 
-const { isCurrentUrl } = useCurrentUrl();
+const { currentUrl, isCurrentUrl } = useCurrentUrl();
 const { pode } = usePermissoes();
 
 /**
@@ -53,18 +54,51 @@ const itensVisiveis = computed<NavItem[]>(() =>
         }),
 );
 
-// Um grupo esta aberto se um filho e a rota atual (reativo a navegacao)
-// OU se o usuario o abriu na mao.
-const manualOpen = reactive<Record<string, boolean>>({});
-
 const hasActiveChild = (item: NavItem): boolean =>
     item.items?.some((sub) => sub.href && isCurrentUrl(sub.href)) ?? false;
 
+// Ficha e subtela nao estao no menu: /membros/2 pertence ao grupo de /membros.
+const pertenceAoGrupo = (item: NavItem): boolean =>
+    hasActiveChild(item) ||
+    (item.items?.some(
+        (sub) => sub.href && currentUrl.value.startsWith(`${toUrl(sub.href)}/`),
+    ) ??
+        false);
+
+const grupoDaRota = (): string | undefined =>
+    itensVisiveis.value.find(pertenceAoGrupo)?.title;
+
+// So um grupo aberto por vez: entrar em rota de outra secao fecha a anterior.
+const grupoAberto = ref<string | null>(grupoDaRota() ?? null);
+
+watch(currentUrl, () => {
+    const grupo = grupoDaRota();
+
+    if (grupo) {
+        grupoAberto.value = grupo;
+
+        return;
+    }
+
+    // Rota fora do menu (ex.: /turmas-batismo/1) mantem o grupo como esta.
+    const linkDireto = itensVisiveis.value.some(
+        (item) => item.href && isCurrentUrl(item.href),
+    );
+
+    if (linkDireto) {
+        grupoAberto.value = null;
+    }
+});
+
 const isGroupOpen = (item: NavItem): boolean =>
-    hasActiveChild(item) || manualOpen[item.title] === true;
+    grupoAberto.value === item.title;
 
 const setGroupOpen = (item: NavItem, value: boolean): void => {
-    manualOpen[item.title] = value;
+    if (value) {
+        grupoAberto.value = item.title;
+    } else if (grupoAberto.value === item.title) {
+        grupoAberto.value = null;
+    }
 };
 </script>
 

@@ -20,13 +20,10 @@ import {
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
-import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
-import NavUser from '@/components/NavUser.vue';
 import {
     Sidebar,
     SidebarContent,
-    SidebarFooter,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -403,25 +400,6 @@ const itensDeGestao: NavItem[] = [
             },
         ],
     },
-];
-
-const page = usePage();
-
-/** Quem entra só pelo portal não tem dashboard: ele redireciona para cá. */
-const mainNavItems = computed<NavItem[]>(() => {
-    const itens = page.props.auth?.tem_portal
-        ? [
-              { title: 'Meu portal', href: portal.index(), icon: UserRound },
-              ...itensDeGestao,
-          ]
-        : itensDeGestao;
-
-    return page.props.auth?.papel === 'membro'
-        ? itens.filter((item) => item.title !== 'Dashboard')
-        : itens;
-});
-
-const footerNavItems: NavItem[] = [
     {
         title: 'Congregações',
         href: congregacoes.index(),
@@ -441,6 +419,22 @@ const footerNavItems: NavItem[] = [
         permission: 'relatorios.visualizar',
     },
 ];
+
+const page = usePage();
+
+/** Quem entra só pelo portal não tem dashboard: ele redireciona para cá. */
+const mainNavItems = computed<NavItem[]>(() => {
+    const itens = page.props.auth?.tem_portal
+        ? [
+              { title: 'Meu portal', href: portal.index(), icon: UserRound },
+              ...itensDeGestao,
+          ]
+        : itensDeGestao;
+
+    return page.props.auth?.papel === 'membro'
+        ? itens.filter((item) => item.title !== 'Dashboard')
+        : itens;
+});
 </script>
 
 <template>
@@ -467,11 +461,6 @@ const footerNavItems: NavItem[] = [
                 "
             />
         </SidebarContent>
-
-        <SidebarFooter>
-            <NavFooter :items="footerNavItems" />
-            <NavUser />
-        </SidebarFooter>
     </Sidebar>
     <slot />
 </template>
