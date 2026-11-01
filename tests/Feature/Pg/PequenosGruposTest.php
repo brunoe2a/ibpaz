@@ -718,4 +718,29 @@ class PequenosGruposTest extends TestCase
         $this->actingAs($secretaria)->get(route('pg.index', ['busca' => '%']))->assertInertia(fn ($p) => $p->where('grupos.total', 0));
         $this->actingAs($secretaria)->get(route('pg.index', ['status' => 'encerrado']))->assertInertia(fn ($p) => $p->where('grupos.total', 0));
     }
+
+    public function test_coordenadas_vem_em_par_e_nao_chegam_a_quem_nao_ve_o_endereco(): void
+    {
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+        $base = ['congregacao_id' => $this->sede->id, 'nome' => 'Esperança', 'publico' => 'geral'];
+
+        $this->actingAs($admin)->put(route('pg.update', $this->grupo), [...$base, 'lat' => '-15.6'])->assertSessionHasErrors('lng');
+        $this->actingAs($admin)->put(route('pg.update', $this->grupo), [...$base, 'lat' => '-15.6', 'lng' => '-56.1'])->assertSessionHasNoErrors();
+
+        $this->assertEqualsWithDelta(-15.6, (float) $this->grupo->fresh()->lat, 0.001);
+
+        $this->actingAs($admin)->get(route('pg.show', $this->grupo))
+            ->assertInertia(fn ($p) => $p->where('ve_endereco', true)->whereNot('grupo.lat', null));
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))->get(route('pg.show', $this->grupo))
+            ->assertInertia(fn ($p) => $p->where('grupo.lat', null)->where('grupo.lng', null));
+    }
+
+    public function test_regiao_de_outra_congregacao_nao_entra_no_pg(): void
+    {
+        $alheia = PgRede::create(['congregacao_id' => $this->filial->id, 'nome' => 'Fora'])->regioes()->create(['nome' => 'Fora']);
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->put(route('pg.update', $this->grupo), [
+            'congregacao_id' => $this->sede->id, 'nome' => 'X', 'publico' => 'geral', 'regiao_id' => $alheia->id,
+        ])->assertSessionHasErrors('regiao_id');
+    }
 }

@@ -21,6 +21,8 @@ export type PgEditavel = {
     endereco: string | null;
     bairro: string | null;
     cidade: string | null;
+    lat?: string | null;
+    lng?: string | null;
 };
 
 const props = withDefaults(
@@ -71,6 +73,8 @@ const form = useForm({
     endereco: null as string | null,
     bairro: null as string | null,
     cidade: null as string | null,
+    lat: null as string | null,
+    lng: null as string | null,
 });
 
 const rotuloDoBotao = computed(() => {
@@ -101,6 +105,8 @@ watch(
         form.endereco = g?.endereco ?? null;
         form.bairro = g?.bairro ?? null;
         form.cidade = g?.cidade ?? null;
+        form.lat = g?.lat ?? null;
+        form.lng = g?.lng ?? null;
     },
 );
 
@@ -119,6 +125,12 @@ function salvar(): void {
             delete enviados.endereco;
             delete enviados.bairro;
             delete enviados.cidade;
+            delete enviados.lat;
+            delete enviados.lng;
+        } else {
+            // Quem copia do celular em pt-BR costuma trazer vírgula no decimal.
+            enviados.lat = dados.lat?.replace(',', '.') ?? null;
+            enviados.lng = dados.lng?.replace(',', '.') ?? null;
         }
 
         if (!props.grupo) {
@@ -205,6 +217,19 @@ function salvar(): void {
                     v-model="form.cidade"
                     label="Cidade"
                     :error="form.errors.cidade"
+                />
+                <CampoTexto
+                    v-model="form.lat"
+                    label="Latitude"
+                    placeholder="-15.6014"
+                    dica="Sem as duas coordenadas, o PG não entra no mapa."
+                    :error="form.errors.lat"
+                />
+                <CampoTexto
+                    v-model="form.lng"
+                    label="Longitude"
+                    placeholder="-56.0979"
+                    :error="form.errors.lng"
                 />
             </template>
         </form>

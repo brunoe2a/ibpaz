@@ -117,7 +117,7 @@ final class VinculosDePessoa
             DB::table('bens')->where('responsavel_membro_id', $id)->update(['responsavel_membro_id' => null]);
             DB::table('bem_movimentos')->where('destino_membro_id', $id)->update(['destino_membro_id' => null, 'destino_pessoa' => 'Anonimizado', 'observacao' => null]);
             // O endereco do PG era a casa dela.
-            DB::table('pequenos_grupos')->where('anfitriao_membro_id', $id)->update(['anfitriao_membro_id' => null, 'endereco' => null, 'bairro' => null]);
+            DB::table('pequenos_grupos')->where('anfitriao_membro_id', $id)->update(['anfitriao_membro_id' => null, 'endereco' => null, 'bairro' => null, 'lat' => null, 'lng' => null]);
             DB::table('transferencias_saida')->where('membro_id', $id)->update(['observacoes' => null]);
 
             // O nome dela tambem esta na ficha e na candidatura de quem foi casado com ela.

@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import 'leaflet/dist/leaflet.css';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import PageHero from '@/components/PageHero.vue';
+import { linkDoWaze, linkDoWhatsApp } from '@/lib/localizacaoPg';
 import pg from '@/routes/pg';
 
 const props = defineProps<{
@@ -44,12 +45,38 @@ onMounted(async () => {
     const marcas = props.pontos.map((ponto) =>
         L.circleMarker([ponto.lat, ponto.lng], { radius: 8 })
             .addTo(instancia)
-            .bindPopup(ponto.nome),
+            .bindPopup(balao(ponto)),
     );
 
     instancia.fitBounds(L.featureGroup(marcas).getBounds().pad(0.2));
     mapa = instancia;
 });
+
+// Elemento montado à mão: o texto do popup do Leaflet é HTML, e o nome vem do cadastro.
+function balao(ponto: { nome: string; lat: number; lng: number }): HTMLElement {
+    const caixa = document.createElement('div');
+    const nome = document.createElement('strong');
+    nome.textContent = ponto.nome;
+    caixa.append(nome);
+
+    for (const [texto, href] of [
+        ['Abrir no Waze', linkDoWaze(ponto.lat, ponto.lng)],
+        [
+            'Compartilhar no WhatsApp',
+            linkDoWhatsApp(ponto.nome, ponto.lat, ponto.lng),
+        ],
+    ]) {
+        const link = document.createElement('a');
+        link.textContent = texto;
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.style.display = 'block';
+        caixa.append(link);
+    }
+
+    return caixa;
+}
 
 onBeforeUnmount(() => mapa?.remove());
 

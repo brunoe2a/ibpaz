@@ -16,6 +16,7 @@ import StatusTag from '@/components/StatusTag.vue';
 import { SimpleSelect } from '@/components/ui/searchable-select';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
+import { linkDoWaze, linkDoWhatsApp } from '@/lib/localizacaoPg';
 import { formatarData } from '@/lib/mascaras';
 import pg from '@/routes/pg';
 
@@ -45,6 +46,8 @@ const props = defineProps<{
         endereco: string | null;
         bairro: string | null;
         cidade: string | null;
+        lat: string | null;
+        lng: string | null;
         inicio_em: string;
         multiplicado_em: string | null;
     };
@@ -250,6 +253,27 @@ function encerrar(): void {
                 <template v-if="grupo.anfitriao">
                     · Anfitrião: {{ grupo.anfitriao }}
                 </template>
+            </p>
+            <p
+                v-if="ve_endereco && grupo.lat && grupo.lng"
+                class="mt-2 flex flex-wrap gap-4 text-[13px] font-medium"
+            >
+                <a
+                    :href="linkDoWaze(grupo.lat, grupo.lng)"
+                    target="_blank"
+                    rel="noopener"
+                    class="text-primary"
+                >
+                    Abrir no Waze
+                </a>
+                <a
+                    :href="linkDoWhatsApp(grupo.nome, grupo.lat, grupo.lng)"
+                    target="_blank"
+                    rel="noopener"
+                    class="text-primary"
+                >
+                    Compartilhar no WhatsApp
+                </a>
             </p>
             <p v-else class="text-muted-foreground">
                 O endereço é visível para quem participa ou lidera.

@@ -171,7 +171,7 @@ class PgController extends Controller
                 'valores' => array_values($reunioes->reverse()->map(fn (PgReuniao $r): int => $r->total)->all()),
             ],
             'membros' => $this->membros($grupo->congregacao_id),
-            'regioes' => $this->opcoesDeRegiao($usuario),
+            'regioes' => $this->opcoesDeRegiao($usuario, $grupo->congregacao_id),
             'publicos' => collect(PequenoGrupo::PUBLICOS)->map(fn (string $l, string $v): array => ['value' => $v, 'label' => $l])->values()->all(),
             'outros_grupos' => PequenoGrupo::query()->emAtividade()->where('congregacao_id', $grupo->congregacao_id)->whereKeyNot($grupo->id)->orderBy('nome')->get(['id', 'nome'])
                 ->map(fn (PequenoGrupo $g): array => ['value' => (string) $g->id, 'label' => $g->nome])->all(),
@@ -618,14 +618,16 @@ class PgController extends Controller
 
         return $request->validate([
             'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($request->user())],
-            'regiao_id' => ['nullable', 'integer', 'exists:pg_regioes,id'],
+            'regiao_id' => ['nullable', 'integer', Rule::exists('pg_regioes', 'id')->where(
+                fn ($q) => $q->whereIn('rede_id', PgRede::query()->where('congregacao_id', $congregacao)->select('id')),
+            )],
             'nome' => ['required', 'string', 'max:255'],
             'anfitriao_membro_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('membros', $congregacao)],
             'endereco' => ['nullable', 'string', 'max:255'],
             'bairro' => ['nullable', 'string', 'max:255'],
             'cidade' => ['nullable', 'string', 'max:255'],
-            'lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
             'dia_semana' => ['nullable', 'integer', 'between:0,6'],
             'horario' => ['nullable', 'date_format:H:i,H:i:s'],
             'publico' => ['required', Rule::in(array_keys(PequenoGrupo::PUBLICOS))],
