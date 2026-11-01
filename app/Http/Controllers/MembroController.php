@@ -207,9 +207,10 @@ class MembroController extends Controller
         // desta ficha, que só existe após o `save()`.
         $conjugeId = $dados['conjuge_membro_id'] ?? null;
         $visitante = $this->visitanteDoAtalho($request, $dados['visitante_id'] ?? null);
-        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id'], $dados['visitante_id']);
+        $naoMembro = (bool) ($dados['conjuge_nao_membro'] ?? false);
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id'], $dados['conjuge_nao_membro'], $dados['visitante_id']);
 
-        $membro = DB::transaction(function () use ($request, $dados, $filhos, $conjugeId, $visitante): Membro {
+        $membro = DB::transaction(function () use ($request, $dados, $filhos, $conjugeId, $naoMembro, $visitante): Membro {
             $membro = new Membro($dados);
             $membro->status = StatusMembro::Ativo;
 
@@ -219,7 +220,7 @@ class MembroController extends Controller
 
             $membro->save();
             $this->sincronizarFilhos($membro, $filhos, $request->user());
-            $conjugeId ??= $this->conjugeDigitado($membro, null, $request->user());
+            $conjugeId ??= $naoMembro ? null : $this->conjugeDigitado($membro, null, $request->user());
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
             $this->status->registrarEntrada($membro, $request->user());
 
@@ -242,9 +243,10 @@ class MembroController extends Controller
         $dados = $request->validated();
         $filhos = $dados['filhos'] ?? [];
         $conjugeId = $dados['conjuge_membro_id'] ?? null;
-        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id']);
+        $naoMembro = (bool) ($dados['conjuge_nao_membro'] ?? false);
+        unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id'], $dados['conjuge_nao_membro']);
 
-        DB::transaction(function () use ($request, $membro, $dados, $filhos, $conjugeId): void {
+        DB::transaction(function () use ($request, $membro, $dados, $filhos, $conjugeId, $naoMembro): void {
             $nomeAnterior = $membro->conjuge_nome;
             $membro->fill($dados);
 
@@ -267,7 +269,7 @@ class MembroController extends Controller
 
             $membro->save();
             $this->sincronizarFilhos($membro, $filhos, $request->user());
-            $conjugeId ??= $this->conjugeDigitado($membro, $nomeAnterior, $request->user());
+            $conjugeId ??= $naoMembro ? null : $this->conjugeDigitado($membro, $nomeAnterior, $request->user());
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
         });
 

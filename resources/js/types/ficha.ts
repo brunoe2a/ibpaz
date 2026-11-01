@@ -15,6 +15,8 @@ export type FilhoDaFicha = {
     data_nascimento: string | null;
     /** Ficha do filho, quando ele também é membro. */
     filho_membro_id?: number | null;
+    /** Marcado: não pergunta nem cadastra. Só vale na tela. */
+    nao_membro?: boolean;
     /** Dados básicos da ficha que nasce ao salvar. */
     cadastro?: {
         sexo: string | null;
@@ -56,6 +58,8 @@ export type BlocoFamilia = {
     conjuge_nome: string | null;
     /** Vínculo com a ficha do cônjuge, quando ele também é membro. */
     conjuge_membro_id: number | null;
+    /** Marcado: o nome digitado não vira ficha de membro. */
+    conjuge_nao_membro?: boolean;
     conjuge_escolaridade: string | null;
     conjuge_profissao: string | null;
     conjuge_religiao: string | null;

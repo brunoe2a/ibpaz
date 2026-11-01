@@ -123,6 +123,10 @@ const form = useForm({
 
     conjuge_nome: campo('conjuge_nome'),
     conjuge_membro_id: (campo('conjuge_membro_id') as number | null) ?? null,
+    // Ficha antiga com nome digitado e sem vínculo já é de quem não é membro.
+    conjuge_nao_membro: Boolean(
+        props.membro?.conjuge_nome && !props.membro?.conjuge_membro_id,
+    ),
     conjuge_escolaridade: campo('conjuge_escolaridade'),
     conjuge_profissao: campo('conjuge_profissao'),
     conjuge_religiao: campo('conjuge_religiao'),

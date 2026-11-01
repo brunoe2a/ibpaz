@@ -73,6 +73,23 @@ class VinculosEntreFichasTest extends TestCase
         $this->assertSame(1, $joao->historicoStatus()->count());
     }
 
+    public function test_conjuge_marcado_como_nao_membro_fica_so_no_texto(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $ana = Membro::factory()->create(['congregacao_id' => $sede->id]);
+
+        $this->actingAs($secretaria)->put(route('membros.update', $ana), $this->fichaDe($ana, [
+            'estado_civil' => 'casado',
+            'conjuge_nome' => 'João de Fora',
+            'conjuge_nao_membro' => true,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('João de Fora', $ana->fresh()?->conjuge_nome);
+        $this->assertNull($ana->fresh()?->conjuge_membro_id);
+        $this->assertSame(0, Membro::query()->where('nome', 'João de Fora')->count());
+    }
+
     public function test_conjuge_digitado_que_ja_e_membro_vincula_sem_duplicar(): void
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);

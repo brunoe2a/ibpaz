@@ -8,6 +8,7 @@ import {
     UserPlus,
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
@@ -32,8 +33,8 @@ const props = defineProps<{
     cadastraFamiliares?: boolean;
 }>();
 
-/** Quem passa desta idade pode ganhar ficha própria de membro. */
-const IDADE_PARA_CADASTRO = 16;
+/** A partir desta idade o filho pode ganhar ficha própria de membro. */
+const IDADE_PARA_CADASTRO = 15;
 
 const form = usarFicha<BlocoFamilia>();
 const errors = computed(() => form.errors);
@@ -50,6 +51,7 @@ const conjugeSeraCadastrado = computed(() => {
     return (
         props.cadastraFamiliares &&
         !temVinculo.value &&
+        !form.conjuge_nao_membro &&
         nome !== '' &&
         nome !== nomeInicialDoConjuge
     );
@@ -98,7 +100,8 @@ function podeVirarMembro(filho: FilhoDaFicha): boolean {
     return (
         props.cadastraFamiliares === true &&
         !filho.filho_membro_id &&
-        (idade(filho.data_nascimento) ?? 0) > IDADE_PARA_CADASTRO
+        !filho.nao_membro &&
+        (idade(filho.data_nascimento) ?? 0) >= IDADE_PARA_CADASTRO
     );
 }
 
@@ -124,6 +127,22 @@ function definirNascimento(filho: FilhoDaFicha, valor: string | null): void {
     if (podeVirarMembro(filho) && !filho.cadastro) {
         abrirCadastro(filho);
     }
+}
+
+function marcarNaoMembro(filho: FilhoDaFicha, marcado: boolean): void {
+    filho.nao_membro = marcado;
+
+    if (marcado) {
+        filho.cadastro = null;
+    }
+}
+
+function fecharComoNaoMembro(): void {
+    if (filhoEmCadastro.value) {
+        marcarNaoMembro(filhoEmCadastro.value, true);
+    }
+
+    filhoEmCadastro.value = null;
 }
 
 function confirmarCadastro(): void {
@@ -180,6 +199,14 @@ function removerFilho(indice: number): void {
                     esta.
                 </p>
                 <InputError :message="errors.conjuge_membro_id" />
+                <div v-if="cadastraFamiliares && !temVinculo" class="mt-3">
+                    <CheckboxField
+                        :model-value="form.conjuge_nao_membro ?? false"
+                        @update:model-value="form.conjuge_nao_membro = $event"
+                        label="Não é membro"
+                        description="O nome fica só nesta ficha, sem cadastrar o cônjuge."
+                    />
+                </div>
             </div>
 
             <div class="sm:col-span-3">
@@ -292,6 +319,18 @@ function removerFilho(indice: number): void {
                         </button>
                     </div>
 
+                    <CheckboxField
+                        v-if="
+                            cadastraFamiliares &&
+                            !filho.filho_membro_id &&
+                            (idade(filho.data_nascimento) ?? 0) >=
+                                IDADE_PARA_CADASTRO
+                        "
+                        :model-value="filho.nao_membro ?? false"
+                        label="Não é membro"
+                        @update:model-value="marcarNaoMembro(filho, $event)"
+                    />
+
                     <p
                         v-if="filho.filho_membro_id"
                         class="inline-flex items-center gap-1.5 text-[12px] font-medium text-success"
@@ -319,7 +358,7 @@ function removerFilho(indice: number): void {
         <Modal
             :open="filhoEmCadastro !== null"
             title="Cadastrar filho como membro"
-            eyebrow="Maior de 16 anos"
+            eyebrow="A partir de 15 anos"
             @close="filhoEmCadastro = null"
         >
             <div class="flex flex-col gap-4">
@@ -350,9 +389,9 @@ function removerFilho(indice: number): void {
                 <button
                     type="button"
                     class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                    @click="filhoEmCadastro = null"
+                    @click="fecharComoNaoMembro"
                 >
-                    Agora não
+                    Não é membro
                 </button>
                 <button
                     type="button"

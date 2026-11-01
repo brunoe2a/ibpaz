@@ -119,6 +119,7 @@ class MembroRequest extends FormRequest
                     'O cônjuge selecionado é membro de outra congregação.',
                 ),
             ],
+            'conjuge_nao_membro' => ['boolean'],
             'conjuge_escolaridade' => ['nullable', Rule::enum(Escolaridade::class)],
             'conjuge_profissao' => ['nullable', 'string', 'max:255'],
             'conjuge_religiao' => ['nullable', 'string', 'max:255'],
