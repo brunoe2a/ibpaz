@@ -19,7 +19,7 @@ const user = computed(() => page.props.auth.user);
         <DropdownMenuTrigger as-child>
             <button
                 type="button"
-                class="inline-flex h-9 max-w-52 items-center gap-2 rounded-[10px] px-1.5 text-sm transition-colors outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/20 data-[state=open]:bg-secondary max-sm:[&>div]:hidden"
+                class="inline-flex h-10 max-w-52 items-center gap-2 rounded-[10px] border border-border bg-card px-1.5 text-sm text-card-foreground transition-colors outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/20 data-[state=open]:bg-secondary max-sm:[&>div]:hidden [&_[data-slot=avatar-fallback]]:bg-primary [&_[data-slot=avatar-fallback]]:text-primary-foreground"
                 :aria-label="`Menu de ${user.name}`"
                 data-test="header-user-button"
             >
