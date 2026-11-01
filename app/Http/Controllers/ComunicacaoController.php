@@ -73,7 +73,7 @@ class ComunicacaoController extends Controller
             'lembretes.*.ligado' => ['required', 'boolean'],
             'lembretes.*.antecedencia' => ['required', 'integer', 'min:0', 'max:30'],
             'lembretes.*.canais' => ['array'],
-            'lembretes.*.canais.*' => [Rule::in(['portal', 'email'])],
+            'lembretes.*.canais.*' => [Rule::in(['portal', 'email', 'whatsapp'])],
         ]);
 
         $this->configuracao->salvar('parabens', [

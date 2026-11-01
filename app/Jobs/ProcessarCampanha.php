@@ -5,7 +5,11 @@ namespace App\Jobs;
 use App\Enums\StatusCampanha;
 use App\Models\Campanha;
 use App\Models\CampanhaDestinatario;
+use App\Models\WhatsAppMensagem;
 use App\Services\PublicoDaComunicacao;
+use App\Services\WhatsApp\EnfileirarWhatsApp;
+use App\Support\TelefoneWhatsApp;
+use App\Support\TextoRico;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -25,7 +29,7 @@ class ProcessarCampanha implements ShouldQueue
         $this->onQueue('comunicacao');
     }
 
-    public function handle(PublicoDaComunicacao $publico): void
+    public function handle(PublicoDaComunicacao $publico, EnfileirarWhatsApp $envio): void
     {
         $campanha = Campanha::query()->find($this->campanhaId);
 
@@ -49,27 +53,66 @@ class ProcessarCampanha implements ShouldQueue
             $filtros['congregacao_id'] = $campanha->congregacao_id;
         }
 
+        $porWhatsApp = $campanha->canal === 'whatsapp';
+        $contato = $porWhatsApp ? 'celular' : 'email';
+        $optout = $porWhatsApp ? 'optout_whatsapp' : 'optout_email';
+
         foreach ($publico->resolver($filtros, $remetente) as $pessoa) {
-            $sem = blank($pessoa['email']);
-            $saiu = $pessoa['optout_email'];
+            $sem = blank($pessoa[$contato])
+                || ($porWhatsApp && TelefoneWhatsApp::normalizar($pessoa['celular']) === null);
+            $saiu = $pessoa[$optout];
 
             CampanhaDestinatario::query()->firstOrCreate(
                 ['campanha_id' => $campanha->id, "{$pessoa['tipo']}_id" => $pessoa['id']],
                 [
                     'nome' => $pessoa['nome'],
-                    'endereco' => $pessoa['email'],
+                    'endereco' => $pessoa[$contato],
                     'status' => $sem || $saiu ? 'ignorado' : 'pendente',
                     'motivo' => $sem ? 'sem_contato' : ($saiu ? 'optout' : null),
                 ],
             );
         }
 
-        $intervalo = 60 / max(1, (int) config('ibpaz.comunicacao.emails_por_minuto'));
+        if ($porWhatsApp) {
+            $this->enfileirarNoWhatsApp($campanha, $envio);
+        } else {
+            $intervalo = 60 / max(1, (int) config('ibpaz.comunicacao.emails_por_minuto'));
 
-        $campanha->destinatarios()->where('status', 'pendente')->pluck('id')
-            ->each(fn (int $id, int $ordem) => EnviarEmailDaCampanha::dispatch($id)
-                ->delay(now()->addSeconds((int) ceil($ordem * $intervalo))));
+            $campanha->destinatarios()->where('status', 'pendente')->pluck('id')
+                ->each(fn (int $id, int $ordem) => EnviarEmailDaCampanha::dispatch($id)
+                    ->delay(now()->addSeconds((int) ceil($ordem * $intervalo))));
+        }
 
         $campanha->encerrarSeTerminou();
+    }
+
+    /** So entra quem ainda nao tem mensagem: rodar de novo nao reenfileira ninguem. */
+    private function enfileirarNoWhatsApp(Campanha $campanha, EnfileirarWhatsApp $envio): void
+    {
+        $conexao = $campanha->conexao;
+
+        if ($conexao === null) {
+            $campanha->destinatarios()->where('status', 'pendente')->update(['status' => 'falhou', 'erro' => 'Conexão removida.']);
+
+            return;
+        }
+
+        $pendentes = $campanha->destinatarios()
+            ->where('status', 'pendente')
+            ->whereNotIn('id', WhatsAppMensagem::query()
+                ->where('origem_type', (new CampanhaDestinatario)->getMorphClass())
+                ->select('origem_id'))
+            ->with(['membro', 'visitante'])
+            ->get();
+
+        foreach ($pendentes as $linha) {
+            $envio->enfileirar(
+                $conexao,
+                $linha->endereco,
+                TextoRico::preencherSimples($campanha->corpo, $linha->nome, $campanha->congregacao?->nome),
+                $linha->pessoa(),
+                $linha,
+            );
+        }
     }
 }

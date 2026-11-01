@@ -363,6 +363,16 @@ arquivo passa pelo recodificador. Não publique nela nada que não possa sair nu
 HTML do editor é sanitizado ao gravar, com a allowlist de `config/purifier.php`. `data:` fica fora:
 imagem em base64 incharia o banco. E-mail em massa não tem pixel nem rastreio de clique.
 
+### Webhook e URL do WhatsApp
+
+`/webhooks/whatsapp/{instancia}` autentica pelo sha256 do `X-Webhook-Token`, em tempo constante.
+Instância inexistente responde 401 igual a token errado, para não revelar nomes. A conexão vem da linha
+encontrada: nada do payload escolhe conexão nem pessoa.
+
+A URL da Evolution é digitada na tela, o que abre caminho para SSRF. Por isso só o administrador
+cadastra, o cliente não segue redirecionamento, e produção exige HTTPS. A chave fica criptografada,
+nunca volta para a tela e é redigida de todo erro antes de gravar.
+
 ### Credencial e câmera
 
 O QR não contém token nem dado pessoal, só ids e a assinatura, que usa chave derivada da `APP_KEY` por

@@ -494,3 +494,12 @@ painel e no portal do membro.
 escolha quais lembretes saem, com quantos dias de antecedência e por onde.
 
 **No portal.** O membro escolhe em **Comunicações** se quer receber e-mails e WhatsApp da igreja.
+
+## WhatsApp
+
+Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância
+da Evolution. Depois clique em **Configurar webhook** e em **Conectar**, e leia o QR Code em **WhatsApp >
+Aparelhos conectados**. O cartão mostra o estado do número, e **Verificar agora** atualiza na hora.
+
+Para enviar, escolha **WhatsApp** ao criar a campanha. As mensagens saem aos poucos, das 8h às 20h, para
+proteger o número, e a tela mostra a previsão. Quem responder PARAR não recebe mais.

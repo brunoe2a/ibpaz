@@ -9,6 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('ibpaz:expirar-inscricoes')->hourly()->withoutOverlapping();
+Schedule::command('ibpaz:verificar-whatsapp')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('ibpaz:disparar-lembretes')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('ibpaz:parabenizar-aniversariantes')->dailyAt('08:00')->timezone('America/Cuiaba')->withoutOverlapping();
 Schedule::command('ibpaz:anonimizar-visitantes')->dailyAt('04:00')->timezone('America/Cuiaba')->withoutOverlapping();

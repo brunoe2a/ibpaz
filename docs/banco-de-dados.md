@@ -201,6 +201,14 @@ campanha e pessoa impedem linha duplicada.
 `membros` e `visitantes` ganharam `email_optout_em` e `whatsapp_optout_em`. O sino usa a tabela
 `notifications` do Laravel.
 
+## WhatsApp
+
+**`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,
+número e `proximo_envio_em`, que espaça as mensagens.
+
+**`whatsapp_mensagens`:** uma por envio, com pessoa, telefone, status e id externo. `texto` só existe até
+sair. `campanhas` ganhou `whatsapp_conexao_id`.
+
 ## Galeria e portal do membro
 
 Migration `2026_10_31_000400_create_galeria_tables`.

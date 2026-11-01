@@ -61,6 +61,9 @@ php artisan event:cache
 echo "🔄 Restart da fila (queue:restart)..."
 php artisan queue:restart || true
 
+echo "📱 Conferindo webhooks do WhatsApp..."
+php artisan ibpaz:atualizar-webhooks-whatsapp || true
+
 echo "🔗 Verificando link de storage..."
 if [ ! -L public/storage ]; then
     php artisan storage:link --force

@@ -4,9 +4,11 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import CheckboxField from '@/components/CheckboxField.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
+import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import PageHero from '@/components/PageHero.vue';
+import RadioField from '@/components/RadioField.vue';
 import RichTextField from '@/components/RichTextField.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
@@ -31,11 +33,14 @@ const props = defineProps<{
         id: number;
         assunto: string;
         corpo: string;
+        canal: string;
+        whatsapp_conexao_id: number | null;
         publico: Partial<Publico>;
     } | null;
     congregacoes: OpcaoCongregacao[];
     departamentos: Opcao[];
     sexos: Opcao[];
+    conexoes: Opcao[];
     somente_departamento: boolean;
 }>();
 
@@ -62,6 +67,11 @@ const barra = [
 ];
 
 const form = useForm({
+    canal: props.campanha?.canal ?? 'email',
+    whatsapp_conexao_id:
+        props.campanha?.whatsapp_conexao_id?.toString() ??
+        props.conexoes[0]?.value ??
+        (null as string | null),
     assunto: props.campanha?.assunto ?? '',
     corpo: props.campanha?.corpo ?? (null as string | null),
     publico: {
@@ -101,7 +111,7 @@ async function contar(): Promise<void> {
                 'Content-Type': 'application/json',
                 'X-XSRF-TOKEN': cookieCsrf(),
             },
-            body: JSON.stringify({ publico: form.publico }),
+            body: JSON.stringify({ publico: form.publico, canal: form.canal }),
         });
 
         resumo.value = resposta.ok ? await resposta.json() : null;
@@ -111,7 +121,7 @@ async function contar(): Promise<void> {
 }
 
 watch(
-    () => form.publico,
+    () => [form.publico, form.canal],
     () => {
         clearTimeout(espera);
         espera = setTimeout(() => void contar(), 300);
@@ -128,7 +138,9 @@ const textoDoResumo = computed(() => {
 
     const { recebem, sem_contato, optout } = resumo.value;
 
-    return `Recebem: ${recebem}. Sem e-mail: ${sem_contato}. Pediram para não receber: ${optout}.`;
+    const contato = form.canal === 'email' ? 'e-mail' : 'celular';
+
+    return `Recebem: ${recebem}. Sem ${contato}: ${sem_contato}. Pediram para não receber: ${optout}.`;
 });
 
 function alternarDepartamento(id: number, marcado: boolean): void {
@@ -166,12 +178,40 @@ function salvar(): void {
 
         <div class="grid gap-6 xl:grid-cols-[2fr_1fr]">
             <section class="adm-card flex flex-col gap-4 p-5">
+                <RadioField
+                    v-if="conexoes.length > 0"
+                    v-model="form.canal"
+                    :options="[
+                        { value: 'email', label: 'E-mail' },
+                        { value: 'whatsapp', label: 'WhatsApp' },
+                    ]"
+                    orientation="horizontal"
+                />
+                <CampoSelect
+                    v-if="form.canal === 'whatsapp'"
+                    v-model="form.whatsapp_conexao_id"
+                    label="Conexão"
+                    :opcoes="conexoes"
+                    :rotulo-vazio="null"
+                    :error="form.errors.whatsapp_conexao_id"
+                />
                 <CampoTexto
                     v-model="form.assunto"
-                    label="Assunto"
+                    :label="
+                        form.canal === 'email' ? 'Assunto' : 'Título interno'
+                    "
                     :error="form.errors.assunto"
                 />
+                <CampoArea
+                    v-if="form.canal === 'whatsapp'"
+                    v-model="form.corpo"
+                    label="Mensagem"
+                    :linhas="8"
+                    dica="Só texto. Comece com {primeiro_nome}: mensagem idêntica para centenas de pessoas é o que mais chama atenção do WhatsApp."
+                    :error="form.errors.corpo"
+                />
                 <RichTextField
+                    v-else
                     v-model="form.corpo"
                     label="Mensagem"
                     :toolbar="barra"

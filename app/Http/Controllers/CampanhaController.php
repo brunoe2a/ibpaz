@@ -11,7 +11,9 @@ use App\Models\Campanha;
 use App\Models\CampanhaDestinatario;
 use App\Models\Congregacao;
 use App\Models\Departamento;
+use App\Models\WhatsAppConexao;
 use App\Services\PublicoDaComunicacao;
+use App\Services\WhatsApp\AgendaDeEnvio;
 use App\Support\Permissoes;
 use App\Support\TextoRico;
 use Illuminate\Http\JsonResponse;
@@ -64,7 +66,7 @@ class CampanhaController extends Controller
 
         return inertia('Comunicacao/Campanhas/Form', [
             ...$this->opcoes($request),
-            'campanha' => $campanha->only(['id', 'assunto', 'corpo', 'publico', 'congregacao_id']),
+            'campanha' => $campanha->only(['id', 'canal', 'whatsapp_conexao_id', 'assunto', 'corpo', 'publico', 'congregacao_id']),
         ]);
     }
 
@@ -77,9 +79,13 @@ class CampanhaController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        $resumo = $campanha->status->podeEditar()
+            ? $this->publico->resumo($this->filtrosDa($campanha), $request->user(), $campanha->canal)
+            : null;
+
         return inertia('Comunicacao/Campanhas/Show', [
             'campanha' => [
-                ...$campanha->only(['id', 'assunto', 'corpo']),
+                ...$campanha->only(['id', 'canal', 'assunto', 'corpo']),
                 'status' => $campanha->status->value,
                 'status_rotulo' => $campanha->status->rotulo(),
                 'status_tom' => $campanha->status->tom(),
@@ -87,7 +93,8 @@ class CampanhaController extends Controller
                 'pode_editar' => $campanha->status->podeEditar(),
             ],
             'totais' => $totais,
-            'resumo' => $campanha->status->podeEditar() ? $this->publico->resumo($this->filtrosDa($campanha), $request->user()) : null,
+            'resumo' => $resumo,
+            'dias_para_enviar' => $resumo !== null && $campanha->canal === 'whatsapp' ? AgendaDeEnvio::diasParaEnviar($resumo['recebem']) : null,
             'falhas' => $campanha->destinatarios()
                 ->where('status', 'falhou')
                 ->limit(50)
@@ -99,7 +106,6 @@ class CampanhaController extends Controller
     {
         $campanha = Campanha::create([
             ...$this->dados($request),
-            'canal' => 'email',
             'status' => StatusCampanha::Rascunho,
             'criado_por' => $request->user()->id,
         ]);
@@ -136,12 +142,17 @@ class CampanhaController extends Controller
     /** Contagem ao vivo enquanto a pessoa mexe nos filtros. */
     public function resumo(Request $request): JsonResponse
     {
-        return response()->json($this->publico->resumo((array) $request->input('publico', []), $request->user()));
+        return response()->json($this->publico->resumo(
+            (array) $request->input('publico', []),
+            $request->user(),
+            $request->input('canal') === 'whatsapp' ? 'whatsapp' : 'email',
+        ));
     }
 
     public function enviarTeste(Request $request, Campanha $campanha): RedirectResponse
     {
         $this->garantirAcesso($request, $campanha);
+        abort_unless($campanha->canal === 'email', 422);
 
         $amostra = new CampanhaDestinatario(['nome' => $request->user()->name, 'membro_id' => $request->user()->membro_id ?? 0]);
         $amostra->setRelation('campanha', $campanha);
@@ -198,13 +209,16 @@ class CampanhaController extends Controller
     private function dados(CampanhaRequest $request): array
     {
         $dados = $request->validated();
-        $corpo = TextoRico::limpar($dados['corpo']);
+        $porWhatsApp = $dados['canal'] === 'whatsapp';
+        $corpo = $porWhatsApp ? trim(strip_tags($dados['corpo'])) : TextoRico::limpar($dados['corpo']);
 
-        if ($corpo === null) {
+        if (blank($corpo)) {
             throw ValidationException::withMessages(['corpo' => 'Escreva a mensagem.']);
         }
 
         return [
+            'canal' => $dados['canal'],
+            'whatsapp_conexao_id' => $porWhatsApp ? $dados['whatsapp_conexao_id'] : null,
             'assunto' => $dados['assunto'],
             'corpo' => $corpo,
             'publico' => $dados['publico'],
@@ -239,6 +253,12 @@ class CampanhaController extends Controller
                 ->all(),
             'sexos' => Sexo::paraSelect(),
             'somente_departamento' => $lider,
+            'conexoes' => WhatsAppConexao::query()
+                ->where('ativa', true)
+                ->orderByDesc('padrao')
+                ->get(['id', 'nome', 'estado', 'padrao'])
+                ->map(fn (WhatsAppConexao $c): array => ['value' => (string) $c->id, 'label' => $c->nome])
+                ->all(),
         ];
     }
 

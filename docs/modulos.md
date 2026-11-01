@@ -158,6 +158,35 @@ porque e-mail não abre URL assinada que expirou.
 
 ---
 
+## WhatsApp
+
+Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em
+**Comunicação > WhatsApp**, cada uma com URL, chave e instância. Só o administrador acessa.
+
+**Status.** `ClienteDaEvolution::estado()` é o único lugar que interpreta a resposta. Erro 5xx, 429,
+rede fora e reconexão do Baileys são inconclusivos e não mudam a conexão: oscilação não é queda.
+`ibpaz:verificar-whatsapp` confere a cada 5 minutos, e a queda confirmada avisa o administrador no sino.
+
+**Webhook.** O botão gera um token, grava só o sha256 e chama `webhook/set`. **Conferir** compara URL e
+eventos com o que está na Evolution. A URL parte do `APP_URL`. No boot,
+`ibpaz:atualizar-webhooks-whatsapp` reconfigura quem está com a lista de eventos antiga.
+
+**Envio.** Toda saída passa por `EnfileirarWhatsApp`, e o job segue esta ordem: reivindica a linha,
+campanha interrompida, opt-out, conexão fora do ar e só então a chamada. Telefone que não normaliza não
+vira tentativa, e resposta 200 sem `key.id` é falha. Sem conexão, a mensagem fica guardada por até 7 dias
+e sai na reconexão. O texto é apagado depois do envio.
+
+**Ritmo.** A Evolution usa protocolo não oficial, e rajada derruba o número. `AgendaDeEnvio` reserva um
+horário por mensagem: intervalo de 30 a 90 segundos, das 8h às 20h de Cuiabá, até 300 por dia por conexão.
+Com esse teto, 400 pessoas levam 2 dias, e a tela avisa antes do envio.
+
+**Opt-out.** Quem responde PARAR, SAIR ou similar sai da lista em todas as fichas com aquele número, com
+e sem o nono dígito. Texto de conversa recebida nunca é gravado. O sistema não responde ao pedido.
+
+Campanhas e lembretes podem sair por WhatsApp. Parabéns continua só por e-mail.
+
+---
+
 ## Batismo
 
 Turmas com aulas, candidatos, chamada de presença e batismo em lote.

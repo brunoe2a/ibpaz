@@ -126,6 +126,13 @@ function salvar(): void {
                             alternarCanal(regra, 'email', $event)
                         "
                     />
+                    <CheckboxField
+                        :model-value="regra.canais.includes('whatsapp')"
+                        label="Por WhatsApp"
+                        @update:model-value="
+                            alternarCanal(regra, 'whatsapp', $event)
+                        "
+                    />
                 </div>
             </div>
         </section>

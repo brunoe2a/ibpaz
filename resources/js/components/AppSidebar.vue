@@ -48,6 +48,7 @@ import * as relatorios from '@/routes/relatorios';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
 import * as visitantes from '@/routes/visitantes';
+import * as conexoes from '@/routes/whatsapp/conexoes';
 import type { NavItem } from '@/types';
 
 /**
@@ -152,6 +153,11 @@ const itensDeGestao: NavItem[] = [
                 title: 'Aniversariantes',
                 href: aniversariantes(),
                 permission: 'comunicacao.visualizar',
+            },
+            {
+                title: 'WhatsApp',
+                href: conexoes.index(),
+                permission: 'whatsapp.visualizar',
             },
             {
                 title: 'Configurações',

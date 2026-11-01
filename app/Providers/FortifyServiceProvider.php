@@ -140,6 +140,10 @@ class FortifyServiceProvider extends ServiceProvider
         // Link de inscrição em evento. O teto por CPF encarece adivinhar a data
         // de nascimento; o de IP é mais folgado que o do pré-cadastro porque
         // famílias inteiras se inscrevem pelo mesmo Wi-Fi da igreja.
+        RateLimiter::for('webhooks-whatsapp', function (Request $request) {
+            return Limit::perMinute(600)->by('ip:'.$request->ip());
+        });
+
         RateLimiter::for('descadastro', function (Request $request) {
             return Limit::perMinute(20)->by('ip:'.$request->ip());
         });

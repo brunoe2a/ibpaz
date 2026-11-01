@@ -62,6 +62,18 @@ return [
         'emails_por_minuto' => (int) env('COMUNICACAO_EMAILS_POR_MINUTO', 30),
     ],
 
+    /*
+     * Ritmo do envio por WhatsApp. A Evolution usa protocolo nao oficial, e rajada
+     * derruba o numero. Numeros do `antiban-guard` do `api-whatsapp`.
+     */
+    'whatsapp' => [
+        'intervalo_min' => (int) env('WHATSAPP_INTERVALO_MIN', 30),
+        'intervalo_max' => (int) env('WHATSAPP_INTERVALO_MAX', 90),
+        'janela_inicio' => (int) env('WHATSAPP_JANELA_INICIO', 8),
+        'janela_fim' => (int) env('WHATSAPP_JANELA_FIM', 20),
+        'teto_diario' => (int) env('WHATSAPP_TETO_DIARIO', 300),
+    ],
+
     'visitantes' => [
         'visitas_para_congregado' => 4,
         'dias_sem_contato' => 7,

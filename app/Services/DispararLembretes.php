@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Contracts\FonteDeLembretes;
 use App\Mail\LembreteEmail;
 use App\Models\User;
+use App\Models\WhatsAppConexao;
 use App\Notifications\AvisoDoSistema;
 use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
 use App\Services\Lembretes\Lembrete;
 use App\Services\Lembretes\VisitanteSemContato;
+use App\Services\WhatsApp\EnfileirarWhatsApp;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -22,7 +24,10 @@ class DispararLembretes
     /** @var list<class-string<FonteDeLembretes>> */
     public const FONTES = [EventoProximo::class, EscalaDaCozinha::class, VisitanteSemContato::class];
 
-    public function __construct(private readonly ConfiguracaoDeComunicacao $configuracao) {}
+    public function __construct(
+        private readonly ConfiguracaoDeComunicacao $configuracao,
+        private readonly EnfileirarWhatsApp $whatsapp,
+    ) {}
 
     public function executar(): int
     {
@@ -59,6 +64,12 @@ class DispararLembretes
             return 0;
         }
 
+        $membro = $conta?->membro;
+
+        if ($canal === 'whatsapp' && ($membro === null || blank($membro->celular) || $membro->whatsapp_optout_em !== null)) {
+            return 0;
+        }
+
         $inseridas = DB::table('lembretes_enviados')->insertOrIgnore([
             'tipo' => $tipo,
             'referencia_type' => $lembrete->referencia->getMorphClass(),
@@ -78,6 +89,12 @@ class DispararLembretes
 
         if ($canal === 'email') {
             Mail::to((string) $email)->queue((new LembreteEmail($lembrete->titulo, $lembrete->texto))->onQueue('comunicacao'));
+        }
+
+        $conexao = $canal === 'whatsapp' ? WhatsAppConexao::principal() : null;
+
+        if ($conexao !== null) {
+            $this->whatsapp->enfileirar($conexao, $membro->celular, "{$lembrete->titulo}\n\n{$lembrete->texto}", $membro);
         }
 
         return 1;

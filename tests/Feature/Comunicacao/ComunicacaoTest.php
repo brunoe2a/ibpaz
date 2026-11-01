@@ -27,6 +27,7 @@ use App\Models\Visitante;
 use App\Services\ConfiguracaoDeComunicacao;
 use App\Services\DispararLembretes;
 use App\Services\PublicoDaComunicacao;
+use App\Services\WhatsApp\EnfileirarWhatsApp;
 use App\Support\Permissoes;
 use App\Support\TextoRico;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,7 +98,7 @@ class ComunicacaoTest extends TestCase
         $this->membro('Desligado Silva', ['status' => StatusMembro::Desligado]);
 
         $campanha = $this->campanha($secretaria);
-        (new ProcessarCampanha($campanha->id))->handle(app(PublicoDaComunicacao::class));
+        (new ProcessarCampanha($campanha->id))->handle(app(PublicoDaComunicacao::class), app(EnfileirarWhatsApp::class));
 
         Mail::assertSent(CampanhaEmail::class, 1);
         Mail::assertSent(CampanhaEmail::class, fn (CampanhaEmail $email) => $email->hasTo('ana@exemplo.com'));
@@ -117,9 +118,10 @@ class ComunicacaoTest extends TestCase
         $campanha = $this->campanha($secretaria);
 
         $publico = app(PublicoDaComunicacao::class);
-        (new ProcessarCampanha($campanha->id))->handle($publico);
+        $envio = app(EnfileirarWhatsApp::class);
+        (new ProcessarCampanha($campanha->id))->handle($publico, $envio);
         $campanha->update(['status' => StatusCampanha::Enviando]);
-        (new ProcessarCampanha($campanha->id))->handle($publico);
+        (new ProcessarCampanha($campanha->id))->handle($publico, $envio);
 
         Mail::assertSent(CampanhaEmail::class, 1);
         $this->assertSame(1, $campanha->destinatarios()->count());
@@ -188,6 +190,7 @@ class ComunicacaoTest extends TestCase
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
 
         $this->actingAs($secretaria)->post(route('campanhas.store'), [
+            'canal' => 'email',
             'assunto' => 'Teste',
             'corpo' => '<p onclick="roubar()">Oi</p><script>alert(1)</script><img src="data:image/png;base64,AAAA"><a href="javascript:alert(1)">x</a>',
             'publico' => ['incluir_membros' => true],

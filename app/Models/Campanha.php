@@ -18,6 +18,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $id
  * @property int|null $congregacao_id
  * @property string $canal
+ * @property int|null $whatsapp_conexao_id
  * @property string $assunto
  * @property string $corpo
  * @property array<string, mixed> $publico
@@ -31,7 +32,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property-read int $falhas_count
  */
 #[Fillable([
-    'congregacao_id', 'canal', 'assunto', 'corpo', 'publico', 'status', 'agendada_para',
+    'congregacao_id', 'canal', 'whatsapp_conexao_id', 'assunto', 'corpo', 'publico', 'status', 'agendada_para',
     'criado_por', 'enviado_por', 'iniciada_em', 'concluida_em',
 ])]
 class Campanha extends Model
@@ -65,6 +66,12 @@ class Campanha extends Model
     public function destinatarios(): HasMany
     {
         return $this->hasMany(CampanhaDestinatario::class);
+    }
+
+    /** @return BelongsTo<WhatsAppConexao, $this> */
+    public function conexao(): BelongsTo
+    {
+        return $this->belongsTo(WhatsAppConexao::class, 'whatsapp_conexao_id');
     }
 
     /** @return BelongsTo<Congregacao, $this> */

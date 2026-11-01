@@ -13,6 +13,7 @@ const props = defineProps<{
         id: number;
         assunto: string;
         corpo: string;
+        canal: string;
         status: string;
         status_rotulo: string;
         status_tom: string;
@@ -26,6 +27,7 @@ const props = defineProps<{
         sem_contato: number;
         optout: number;
     } | null;
+    dias_para_enviar: number | null;
     falhas: { id: number; nome: string; erro: string | null }[];
 }>();
 
@@ -108,7 +110,14 @@ function excluir(): void {
     <Head :title="campanha.assunto" />
 
     <div class="flex flex-col gap-6 p-4 sm:p-6">
-        <PageHero :title="campanha.assunto" eyebrow="Campanha de e-mail">
+        <PageHero
+            :title="campanha.assunto"
+            :eyebrow="
+                campanha.canal === 'email'
+                    ? 'Campanha de e-mail'
+                    : 'Campanha de WhatsApp'
+            "
+        >
             <template #actions>
                 <StatusTag :tone="campanha.status_tom">
                     {{ campanha.status_rotulo }}
@@ -127,7 +136,13 @@ function excluir(): void {
             <section class="adm-card p-5">
                 <p class="adm-eyebrow mb-3">Mensagem</p>
                 <!-- Sanitizado no servidor ao gravar (TextoRico). -->
-                <div class="conteudo-rico" v-html="campanha.corpo" />
+                <p
+                    v-if="campanha.canal === 'whatsapp'"
+                    class="text-sm whitespace-pre-line"
+                >
+                    {{ campanha.corpo }}
+                </p>
+                <div v-else class="conteudo-rico" v-html="campanha.corpo" />
             </section>
 
             <section class="adm-card flex flex-col gap-3 p-5">
@@ -136,12 +151,21 @@ function excluir(): void {
                         v-if="resumo"
                         class="rounded-lg bg-secondary p-3 text-[13px]"
                     >
-                        Recebem: {{ resumo.recebem }}. Sem e-mail:
+                        Recebem: {{ resumo.recebem }}. Sem contato:
                         {{ resumo.sem_contato }}. Pediram para não receber:
                         {{ resumo.optout }}.
                     </p>
 
+                    <p
+                        v-if="dias_para_enviar"
+                        class="rounded-lg bg-secondary p-3 text-[13px]"
+                    >
+                        Para proteger o número, o WhatsApp sai aos poucos, das
+                        8h às 20h. Previsão: {{ dias_para_enviar }} dia(s).
+                    </p>
+
                     <button
+                        v-if="campanha.canal === 'email'"
                         type="button"
                         class="inline-flex items-center justify-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium hover:bg-secondary"
                         @click="enviarTeste"

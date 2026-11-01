@@ -18,6 +18,13 @@ class CampanhaRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'canal' => ['required', Rule::in(['email', 'whatsapp'])],
+            'whatsapp_conexao_id' => [
+                Rule::requiredIf($this->input('canal') === 'whatsapp'),
+                'nullable',
+                'integer',
+                Rule::exists('whatsapp_conexoes', 'id')->where('ativa', true)->whereNull('deleted_at'),
+            ],
             'assunto' => ['required', 'string', 'max:200'],
             'corpo' => ['required', 'string', 'max:200000'],
             'publico' => ['required', 'array'],

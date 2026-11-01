@@ -7,6 +7,7 @@ use App\Http\Controllers\InscricaoEventoPublicaController;
 use App\Http\Controllers\PreCadastroPublicoController;
 use App\Http\Controllers\VisitantePublicoController;
 use App\Http\Controllers\WebhookMercadoPagoController;
+use App\Http\Controllers\WebhookWhatsAppController;
 use App\Services\FotosDoAlbum;
 use Illuminate\Support\Facades\Route;
 
@@ -122,6 +123,13 @@ Route::middleware('noindex')->prefix('galeria')->name('galeria.')->group(functio
         ->middleware('throttle:galeria')
         ->name('foto');
 });
+
+// Sem sessão e sem CSRF: quem chama é a Evolution, com o token no cabeçalho.
+Route::post('webhooks/whatsapp/{instancia}', WebhookWhatsAppController::class)
+    ->where('instancia', '[A-Za-z0-9_-]+')
+    ->withoutMiddleware(['web'])
+    ->middleware('throttle:webhooks-whatsapp')
+    ->name('webhooks.whatsapp');
 
 // Sem sessão e sem CSRF: quem chama é o Mercado Pago. Sem throttle também, para
 // um pico de vendas não virar 429 e atrasar a confirmação dos pagamentos.

@@ -32,6 +32,7 @@ final class Permissoes
         'portaria',
         'galeria',
         'comunicacao',
+        'whatsapp',
         'relatorios',
     ];
 
@@ -86,6 +87,8 @@ final class Permissoes
         // Quem contribuiu com quanto. O pastor ve totais pelo modulo financeiro.
         'contribuicoes' => [self::PAPEL_ADMINISTRADOR],
         'financeiro' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR],
+        // Guarda a chave da Evolution e aponta o sistema para uma URL digitada na tela.
+        'whatsapp' => [self::PAPEL_ADMINISTRADOR],
     ];
 
     /** Permissoes fora do CRUD, por modulo. Entram junto com o modulo. */

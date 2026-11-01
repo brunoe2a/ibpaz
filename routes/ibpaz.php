@@ -23,6 +23,7 @@ use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\VisitanteController;
+use App\Http\Controllers\WhatsAppConexaoController;
 use App\Services\FotosDoAlbum;
 use Illuminate\Support\Facades\Route;
 
@@ -584,6 +585,31 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             Route::delete('{recado}', [RecadoController::class, 'destroy'])
                 ->middleware('permission:comunicacao.deletar')->name('destroy');
         });
+    });
+
+    // ---------------------------------------------------- WhatsApp
+    Route::prefix('whatsapp/conexoes')->name('whatsapp.conexoes.')->group(function (): void {
+        Route::get('/', [WhatsAppConexaoController::class, 'index'])
+            ->middleware('permission:whatsapp.visualizar')->name('index');
+        Route::post('/', [WhatsAppConexaoController::class, 'store'])
+            ->middleware('permission:whatsapp.cadastrar')->name('store');
+
+        Route::middleware('permission:whatsapp.visualizar')->group(function (): void {
+            Route::get('{conexao}/estado', [WhatsAppConexaoController::class, 'estado'])->name('estado');
+            Route::get('{conexao}/webhook', [WhatsAppConexaoController::class, 'conferirWebhook'])->name('webhook.conferir');
+        });
+
+        Route::middleware('permission:whatsapp.editar')->group(function (): void {
+            Route::put('{conexao}', [WhatsAppConexaoController::class, 'update'])->name('update');
+            Route::post('{conexao}/verificar', [WhatsAppConexaoController::class, 'verificar'])->name('verificar');
+            Route::post('{conexao}/qr-code', [WhatsAppConexaoController::class, 'qrCode'])->name('qr-code');
+            Route::post('{conexao}/desconectar', [WhatsAppConexaoController::class, 'desconectar'])->name('desconectar');
+            Route::post('{conexao}/webhook', [WhatsAppConexaoController::class, 'configurarWebhook'])->name('webhook.configurar');
+            Route::post('{conexao}/teste', [WhatsAppConexaoController::class, 'enviarTeste'])->name('teste');
+        });
+
+        Route::delete('{conexao}', [WhatsAppConexaoController::class, 'destroy'])
+            ->middleware('permission:whatsapp.deletar')->name('destroy');
     });
 
     // ---------------------------------------------------- Visitantes e congregados

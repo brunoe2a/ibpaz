@@ -67,6 +67,7 @@ class Congregacao extends Model
         TurmaBatismo::class,
         User::class,
         Visitante::class,
+        WhatsAppConexao::class,
     ];
 
     protected $table = 'congregacoes';

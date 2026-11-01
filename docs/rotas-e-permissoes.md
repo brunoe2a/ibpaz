@@ -5,14 +5,14 @@
 Uma permissão por módulo e ação, no formato `{modulo}.{acao}`. O catálogo vive em
 `app/Support/Permissoes.php` — módulo novo entra ali e o seeder cria as quatro permissões.
 
-**Módulos (16):** `usuarios`, `congregacoes`, `membros`, `pre-cadastros`, `visitantes`, `batismo`,
+**Módulos (17):** `usuarios`, `congregacoes`, `membros`, `pre-cadastros`, `visitantes`, `batismo`,
 `transferencias`, `departamentos`, `manutencao`, `cozinha`, `calendario`, `eventos`, `portaria`,
-`galeria`, `comunicacao`, `relatorios`.
+`galeria`, `comunicacao`, `whatsapp`, `relatorios`.
 
 **Ações (4):** `visualizar`, `cadastrar`, `editar`, `deletar`. Módulo pode ter ações além dessas, em
 `Permissoes::ACOES_EXTRAS`, como `comunicacao.enviar`.
 
-São 65 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
+São 69 permissões. O `PermissionSeeder` é idempotente e roda em todo deploy.
 
 ## Os papéis
 
@@ -46,8 +46,9 @@ recebem:
 | `gabinete` | pastor |
 | `contribuicoes` | administrador |
 | `financeiro` | administrador e pastor |
+| `whatsapp` | administrador |
 
-Os três ainda não existem em `MODULOS`, e a regra não concede nada até lá. A matriz completa de papel
+`gabinete`, `contribuicoes` e `financeiro` ainda não existem em `MODULOS`, e a regra não concede nada até lá. A matriz completa de papel
 por módulo está em `tests/Feature/Usuarios/MatrizDePermissoesTest.php`: módulo novo sem linha nela
 derruba o teste.
 

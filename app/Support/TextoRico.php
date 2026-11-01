@@ -18,6 +18,16 @@ final class TextoRico
         return trim(strip_tags($limpo, '<img>')) === '' ? null : $limpo;
     }
 
+    /** WhatsApp e texto puro: sem HTML para escapar. */
+    public static function preencherSimples(string $texto, string $nome, ?string $congregacao): string
+    {
+        return strtr($texto, [
+            '{nome}' => $nome,
+            '{primeiro_nome}' => explode(' ', trim($nome))[0],
+            '{congregacao}' => (string) $congregacao,
+        ]);
+    }
+
     /** Troca as variaveis com escape: nome de pessoa nao pode virar HTML. */
     public static function preencher(string $html, string $nome, ?string $congregacao): string
     {

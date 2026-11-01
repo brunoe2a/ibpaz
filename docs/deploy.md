@@ -223,6 +223,16 @@ BACKUP_AWS_BUCKET=...
 > Gmail comum bloqueia esse volume. Use um provedor transacional, com SPF e DKIM no domínio, antes da
 > primeira campanha.
 
+### WhatsApp
+
+Conexões são cadastradas na tela. No painel só ficam os ajustes de ritmo, todos opcionais:
+`WHATSAPP_INTERVALO_MIN`, `WHATSAPP_INTERVALO_MAX`, `WHATSAPP_JANELA_INICIO`, `WHATSAPP_JANELA_FIM` e
+`WHATSAPP_TETO_DIARIO`.
+
+> [!warning] Use um número dedicado
+> A Evolution não é a API oficial do WhatsApp. O número pode ser banido, mesmo com o ritmo acima. Não
+> use o número pessoal de ninguém.
+
 ### Mercado Pago
 
 `MERCADOPAGO_AMBIENTE` escolhe qual conjunto de credenciais o sistema usa: `teste` ou `producao`.

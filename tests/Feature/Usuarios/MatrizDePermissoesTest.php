@@ -34,7 +34,7 @@ class MatrizDePermissoesTest extends TestCase
 
         return [
             Permissoes::PAPEL_ADMINISTRADOR => ['comunicacao' => [...self::TUDO, 'enviar']] + array_fill_keys(Permissoes::MODULOS, self::TUDO),
-            Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar, 'comunicacao' => [...self::TUDO, 'enviar']]
+            Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar, 'comunicacao' => [...self::TUDO, 'enviar'], 'whatsapp' => self::NADA]
                 + array_fill_keys(Permissoes::MODULOS, self::TUDO),
             Permissoes::PAPEL_SECRETARIA => [
                 'usuarios' => self::LER,
@@ -52,6 +52,7 @@ class MatrizDePermissoesTest extends TestCase
                 'portaria' => self::TUDO,
                 'galeria' => self::TUDO,
                 'comunicacao' => [...self::TUDO, 'enviar'],
+                'whatsapp' => self::NADA,
                 'relatorios' => self::LER,
             ],
             Permissoes::PAPEL_LIDER_DEPARTAMENTO => [
