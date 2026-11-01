@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\CandidatoBatismo;
+use App\Services\Infantil\CadastroDeCriancas;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,6 +36,8 @@ final class VinculosDePessoa
             'campanha_destinatarios' => ['nome' => 'Anonimizado', 'endereco' => null, 'erro' => null],
             // O valor fica, porque e dinheiro que entrou. Some so quem deu.
             'contribuicoes' => ['membro_id' => null, 'visitante_id' => null],
+            // A linha sai em `aposAnonimizarResponsavel`, que avisa se a crianca ficou sozinha.
+            'crianca_responsaveis' => ['nome' => null, 'telefone' => null],
             'contagem_itens' => ['membro_id' => null, 'visitante_id' => null],
             'contribuicao_pagamentos' => [
                 'membro_id' => null, 'visitante_id' => null, 'nome_informado' => null,
@@ -56,6 +59,8 @@ final class VinculosDePessoa
     /** @param 'membro_id'|'visitante_id' $coluna */
     public static function anonimizar(string $coluna, int $id): void
     {
+        CadastroDeCriancas::aposAnonimizarResponsavel($coluna, $id);
+
         DB::table('candidato_batismo_filhos')
             ->whereIn(
                 'candidato_batismo_id',

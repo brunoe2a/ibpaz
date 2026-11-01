@@ -174,6 +174,10 @@ Contas a pagar, conciliação, orçamento, fornecedores e exportação seguem a 
 
 `/financeiro/contribuicoes-online` pede `contribuicoes.visualizar`; configurar e resolver pedem `contribuicoes.editar`. As rotas públicas `contribuicao.*` estão em `routes/publico.php`, com `noindex`, e as do portal em `/portal/contribuir` e `/portal/contribuicoes/*`.
 
+### Infantil
+
+Módulo restrito a administrador e pastor, com as ações extras `infantil.excepcional` e `infantil.exportar`. O papel `kids` tem só `visualizar` e `cadastrar`: entrada, saída, cadastro mínimo e chamado. Lista de crianças, ficha e salas pedem `infantil.editar`. A tela `/infantil/sessoes/{sessao}/checkin` libera câmera, e por isso se chega a ela por link comum. No portal, `/portal/filhos/*` parte do vínculo da ficha logada, e só o responsável principal altera.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

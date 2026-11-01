@@ -236,6 +236,12 @@ só a frequência.
 
 **`contribuicao_configuracoes`:** linha única com valores mínimo e máximo, tipos online, texto, interruptor do cartão público e alerta de recusas por hora. `membros` ganhou `lembrete_contribuicao`.
 
+## Departamento infantil
+
+**`criancas`:** campos de saúde criptografados no model, consentimento com data e autor. `data_nascimento` só fica nula depois de anonimizada. **`crianca_responsaveis`:** membro, visitante ou nome e telefone livres, com `principal` e `pode_retirar`. Entra em `VinculosDePessoa`.
+
+**`infantil_salas`**, **`infantil_sessoes`**, **`infantil_checkins`** (único por sessão e criança, `codigo_retirada` é hash, `tentativas_codigo`, `sem_consentimento`) e **`infantil_chamados`**.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

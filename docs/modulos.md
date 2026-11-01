@@ -237,6 +237,20 @@ Dízimo e oferta por Pix e cartão à vista, no portal e em `/contribuir`. Reapr
 
 **Portal.** Seção Contribuir, histórico por ano, recibo, informe e lembrete mensal, dia 5, sem valor, só para quem ligou. Tudo vem da ficha logada, sem id de pessoa na URL. O portal abre o pagamento com recarga inteira, porque a CSP do Mercado Pago só vale se a página nascer na rota dele.
 
+## Departamento infantil
+
+Criança só sai com quem pode retirá-la. `criancas` é cadastro próprio, porque `membro_filhos` é apagada e recriada a cada edição da ficha. "Trazer filhos da ficha" copia nome e nascimento, vincula o membro e o cônjuge, não duplica e ignora quem não tem nascimento ou já fez 18 anos.
+
+**Consentimento.** Sem autorização de um responsável, o cadastro é mínimo: nada de saúde nem imagem, e a criança aparece em pendências. No check-in ela entra só como atendimento do dia, com confirmação do operador. A autorização vem pelo portal ou pelo registro do termo em papel.
+
+**Entrada.** Busca por criança ou responsável, ou QR. Sala sugerida pela idade em Cuiabá. Sala cheia avisa e o operador decide. Alergia e necessidade especial aparecem em destaque. O código de 4 caracteres é mostrado uma vez e impresso em duas vias. No banco fica só o hash.
+
+**Saída.** QR do responsável, ou código mais a pessoa que está retirando. Os dois exigem `pode_retirar`, lido na hora: tirar a permissão invalida o QR sem revogar nada. Cinco códigos errados bloqueiam a criança para o código. Recusa é tela vermelha, sem atalho. Sem código, a retirada excepcional exige motivo e outro operador com `infantil.excepcional`, confirmando com a própria senha, e fica no Activity Log. A sessão não encerra com criança sem check-out.
+
+**Chamar o responsável.** Mostra o telefone e, com WhatsApp ativo, envia texto fixo, sem dado de saúde. Fica em `infantil_chamados`.
+
+**Proteção.** Alergias, medicamentos, necessidades e observações ficam criptografados e fora de Excel, PDF de lista, campanha e lembrete. Etiqueta leva primeiro nome, sala e código. Abrir a ficha fica no log. Foto só com `autoriza_imagem`, e tirar a autorização apaga a foto. Criança fica fora do reconhecimento facial. Responsável anonimizado sai do cadastro, e se a criança ficar sem ninguém a equipe é avisada. `ibpaz:anonimizar-criancas` roda todo dia e anonimiza aos 18 anos (`IBPAZ_INFANTIL_IDADE_LIMITE`), mantendo os check-ins para os números.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

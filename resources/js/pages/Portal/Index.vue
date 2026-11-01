@@ -9,6 +9,8 @@ import {
     ScanFace,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import MeusFilhos from '@/components/portal/MeusFilhos.vue';
+import type { DadosDosFilhos } from '@/components/portal/MeusFilhos.vue';
 import SecaoContribuir from '@/components/portal/SecaoContribuir.vue';
 import type { DadosDeContribuir } from '@/components/portal/SecaoContribuir.vue';
 import MinhasTarefas from '@/components/tarefas/MinhasTarefas.vue';
@@ -48,6 +50,7 @@ const props = defineProps<{
     }[];
     comunicacoes: { email: boolean; whatsapp: boolean };
     contribuir: DadosDeContribuir;
+    filhos: DadosDosFilhos;
     membro: {
         nome: string;
         foto_url: string | null;
@@ -369,6 +372,8 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
                 </li>
             </ul>
         </section>
+
+        <MeusFilhos :dados="filhos" />
 
         <SecaoContribuir :dados="contribuir" />
 

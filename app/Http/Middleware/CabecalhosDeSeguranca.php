@@ -30,7 +30,7 @@ class CabecalhosDeSeguranca
         $resposta->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         // So a tela da portaria usa camera. Nenhuma usa microfone ou geolocalizacao.
-        $camera = $request->routeIs('portaria.show') ? 'camera=(self)' : 'camera=()';
+        $camera = $request->routeIs('portaria.show', 'infantil.checkin') ? 'camera=(self)' : 'camera=()';
 
         $resposta->headers->set(
             'Permissions-Policy',
@@ -110,7 +110,7 @@ class CabecalhosDeSeguranca
             ...($pagamento ? ['frame-src https://*.mercadopago.com https://*.mercadolibre.com'] : []),
 
             // O decodificador de QR roda num worker criado a partir de um blob.
-            ...($request->routeIs('portaria.show') ? ["worker-src 'self' blob:"] : []),
+            ...($request->routeIs('portaria.show', 'infantil.checkin') ? ["worker-src 'self' blob:"] : []),
 
             // Nada de plugin, nada de <base> trocado, e o formulario so posta
             // para o proprio sistema.

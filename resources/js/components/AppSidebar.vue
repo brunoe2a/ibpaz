@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    Baby,
     Building2,
     CalendarDays,
     FileBarChart,
@@ -47,6 +48,7 @@ import * as preCadastros from '@/routes/pre-cadastros';
 import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
 import financeiro from '@/routes/financeiro';
+import infantil from '@/routes/infantil';
 import * as tarefas from '@/routes/tarefas';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
@@ -139,6 +141,27 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'Infantil',
+        icon: Baby,
+        items: [
+            {
+                title: 'Sessão do dia',
+                href: infantil.index(),
+                permission: 'infantil.visualizar',
+            },
+            {
+                title: 'Crianças',
+                href: infantil.criancas.index(),
+                permission: 'infantil.editar',
+            },
+            {
+                title: 'Salas',
+                href: infantil.salas.index(),
+                permission: 'infantil.editar',
             },
         ],
     },

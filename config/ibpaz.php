@@ -33,6 +33,11 @@ return [
         'prefixo' => 'ibpaz',
     ],
 
+    'infantil' => [
+        // Nesta idade o cadastro infantil e anonimizado.
+        'idade_limite' => (int) env('IBPAZ_INFANTIL_IDADE_LIMITE', 18),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Backup

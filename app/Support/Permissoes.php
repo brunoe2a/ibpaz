@@ -37,6 +37,7 @@ final class Permissoes
         'whatsapp',
         'financeiro',
         'contribuicoes',
+        'infantil',
         'relatorios',
     ];
 
@@ -57,6 +58,8 @@ final class Permissoes
 
     public const PAPEL_CONSELHO_FISCAL = 'conselho-fiscal';
 
+    public const PAPEL_KIDS = 'kids';
+
     public const PAPEL_MEMBRO = 'membro';
 
     public const PAPEIS = [
@@ -68,6 +71,7 @@ final class Permissoes
         self::PAPEL_RECEPCAO,
         self::PAPEL_TESOUREIRO,
         self::PAPEL_CONSELHO_FISCAL,
+        self::PAPEL_KIDS,
         self::PAPEL_MEMBRO,
     ];
 
@@ -81,6 +85,7 @@ final class Permissoes
         self::PAPEL_RECEPCAO => 'Recepção',
         self::PAPEL_TESOUREIRO => 'Tesoureiro',
         self::PAPEL_CONSELHO_FISCAL => 'Conselho fiscal',
+        self::PAPEL_KIDS => 'Voluntário do Kids',
         self::PAPEL_MEMBRO => 'Membro (portal)',
     ];
 
@@ -99,6 +104,8 @@ final class Permissoes
         // Quem contribuiu com quanto. O pastor ve totais pelo modulo financeiro.
         'contribuicoes' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_TESOUREIRO],
         'financeiro' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR, self::PAPEL_TESOUREIRO],
+        // Dado de crianca e de saude: a secretaria nao recebe o `visualizar` automatico.
+        'infantil' => [self::PAPEL_ADMINISTRADOR, self::PAPEL_PASTOR],
         // Guarda a chave da Evolution e aponta o sistema para uma URL digitada na tela.
         'whatsapp' => [self::PAPEL_ADMINISTRADOR],
     ];
@@ -107,6 +114,7 @@ final class Permissoes
     public const ACOES_EXTRAS = [
         'financeiro' => ['fechar', 'aprovar'],
         'comunicacao' => ['enviar'],
+        'infantil' => ['excepcional', 'exportar'],
     ];
 
     /**
@@ -188,6 +196,8 @@ final class Permissoes
             self::PAPEL_TESOUREIRO => [],
             // Le o livro e nao escreve. Contribuicao individual fica de fora.
             self::PAPEL_CONSELHO_FISCAL => in_array('financeiro', $modulos, true) ? ['financeiro.visualizar'] : [],
+            // Voluntario do domingo: entrada e saida, sem ficha, sem contato, sem exportar.
+            self::PAPEL_KIDS => in_array('infantil', $modulos, true) ? ['infantil.visualizar', 'infantil.cadastrar'] : [],
             self::PAPEL_MEMBRO => [],
         ];
 

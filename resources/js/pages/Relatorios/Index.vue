@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import {
+    Baby,
     CalendarDays,
     ChefHat,
     Download,
@@ -20,6 +21,7 @@ import { SimpleSelect } from '@/components/ui/searchable-select';
 import { usePermissoes } from '@/composables/usePermissoes';
 import * as calendarioRoutes from '@/routes/calendario';
 import financeiro from '@/routes/financeiro';
+import * as infantilRoutes from '@/routes/infantil';
 import * as cozinhaRoutes from '@/routes/cozinha';
 import * as membrosRel from '@/routes/relatorios/membros';
 import * as batismoRel from '@/routes/relatorios/batismo';
@@ -153,6 +155,27 @@ function relatorioFinanceiro(
 }
 
 const grupos = computed<Grupo[]>(() => [
+    {
+        titulo: 'Departamento infantil',
+        icone: Baby,
+        permissao: 'infantil.exportar',
+        relatorios: [
+            [
+                'Presença por sala',
+                'Check-ins e crianças no período.',
+                'presenca',
+            ],
+            ['Lotação', 'Maior presença de cada sala.', 'lotacao'],
+            ['Ausentes', 'Sem check-in há 4 semanas.', 'ausentes'],
+        ].flatMap(([titulo, descricao, chave]) =>
+            (['PDF', 'Excel'] as const).map((formato) => ({
+                titulo,
+                descricao,
+                formato,
+                url: `${comFiltros(infantilRoutes.relatorios.url(chave), ['congregacao_id', 'de', 'ate'])}${formato === 'Excel' ? '&formato=excel' : ''}`,
+            })),
+        ),
+    },
     {
         titulo: 'Financeiro',
         icone: Landmark,

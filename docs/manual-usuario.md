@@ -545,6 +545,22 @@ Um pagamento com a marca **Conferir** precisa da sua decisão: **Lançar** regis
 
 Reembolso se faz no painel do Mercado Pago. O sistema percebe e estorna o lançamento.
 
+## Voluntários do Kid's
+
+**Abrir o domingo.** Em **Infantil > Sessão do dia**, clique em **Abrir sessão** e depois em **Entrada e saída**.
+
+**Entrada.** Busque pelo nome ou leia o QR do responsável. Confira a sala sugerida. Se aparecer um aviso vermelho de alergia, leia com atenção e avise quem está na sala. Clique em **Fazer check-in**, anote o código e imprima a etiqueta: uma via fica na criança, a outra com o responsável. O código não aparece de novo.
+
+Criança nova? Use o cadastro mínimo, com nome, nascimento, responsável e telefone. Ela entra como atendimento do dia, e a secretaria pede a autorização depois.
+
+**Saída.** Na aba **Saída**, toque na criança. Leia o QR do responsável, ou escolha quem está retirando e digite o código da etiqueta. Se a tela ficar vermelha, não entregue a criança. Chame o líder.
+
+**Perdeu a etiqueta?** Use a retirada excepcional. Escreva o motivo e peça a um líder com permissão para confirmar com o login dele.
+
+**Criança chorando.** Na sessão do dia, **Chamar responsável** mostra o telefone e avisa pelo WhatsApp, se estiver ligado.
+
+**Fim do culto.** A sessão só encerra quando todas as crianças tiverem saído.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

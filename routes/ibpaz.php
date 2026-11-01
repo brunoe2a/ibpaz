@@ -23,10 +23,15 @@ use App\Http\Controllers\Financeiro\LancamentoController;
 use App\Http\Controllers\Financeiro\OrcamentoController;
 use App\Http\Controllers\Financeiro\PainelController;
 use App\Http\Controllers\Financeiro\RelatorioFinanceiroController;
+use App\Http\Controllers\Infantil\CriancaController;
+use App\Http\Controllers\Infantil\RelatorioInfantilController;
+use App\Http\Controllers\Infantil\SalaController;
+use App\Http\Controllers\Infantil\SessaoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\PortalContribuicaoController;
+use App\Http\Controllers\PortalFilhosController;
 use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
@@ -713,6 +718,46 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->middleware('permission:contribuicoes.editar')->name('contribuicoes.estornar');
     });
 
+    // ---------------------------------------------------- Departamento infantil
+    Route::prefix('infantil')->name('infantil.')->group(function (): void {
+        Route::middleware('permission:infantil.visualizar')->group(function (): void {
+            Route::get('/', [SessaoController::class, 'index'])->name('index');
+            Route::get('sessoes/{sessao}/checkin', [SessaoController::class, 'checkin'])->name('checkin');
+        });
+
+        Route::middleware('permission:infantil.cadastrar')->group(function (): void {
+            Route::post('sessoes', [SessaoController::class, 'abrir'])->name('sessoes.abrir');
+            Route::post('sessoes/{sessao}/encerrar', [SessaoController::class, 'encerrar'])->name('sessoes.encerrar');
+            Route::post('sessoes/{sessao}/ler', [SessaoController::class, 'lerResponsavel'])->name('sessoes.ler');
+            Route::post('sessoes/{sessao}/checkins', [SessaoController::class, 'registrar'])->name('checkins.store');
+            Route::post('sessoes/{sessao}/checkins/{checkin}/retirar', [SessaoController::class, 'retirar'])
+                ->middleware('throttle:infantil-retirada')->name('checkins.retirar');
+            Route::post('sessoes/{sessao}/checkins/{checkin}/excepcional', [SessaoController::class, 'excepcional'])
+                ->middleware('throttle:infantil-retirada')->name('checkins.excepcional');
+            Route::post('sessoes/{sessao}/checkins/{checkin}/chamar', [SessaoController::class, 'chamar'])->name('checkins.chamar');
+            Route::post('criancas', [CriancaController::class, 'store'])->name('criancas.store');
+        });
+
+        Route::middleware('permission:infantil.editar')->group(function (): void {
+            Route::get('criancas', [CriancaController::class, 'index'])->name('criancas.index');
+            Route::post('criancas/trazer-filhos', [CriancaController::class, 'trazerFilhos'])->name('criancas.trazer');
+            Route::get('criancas/{crianca}', [CriancaController::class, 'show'])->name('criancas.show');
+            Route::post('criancas/{crianca}', [CriancaController::class, 'update'])->name('criancas.update');
+            Route::post('criancas/{crianca}/consentimento', [CriancaController::class, 'consentir'])->name('criancas.consentir');
+            Route::post('criancas/{crianca}/responsaveis', [CriancaController::class, 'guardarResponsavel'])->name('responsaveis.store');
+            Route::put('criancas/{crianca}/responsaveis/{responsavel}', [CriancaController::class, 'atualizarResponsavel'])->name('responsaveis.update');
+            Route::delete('criancas/{crianca}/responsaveis/{responsavel}', [CriancaController::class, 'removerResponsavel'])->name('responsaveis.destroy');
+            Route::get('salas', [SalaController::class, 'index'])->name('salas.index');
+            Route::post('salas', [SalaController::class, 'store'])->name('salas.store');
+            Route::put('salas/{sala}', [SalaController::class, 'update'])->name('salas.update');
+        });
+
+        Route::get('relatorios/{relatorio}', [RelatorioInfantilController::class, 'gerar'])
+            ->whereIn('relatorio', RelatorioInfantilController::RELATORIOS)
+            ->middleware(['permission:infantil.exportar', 'throttle:relatorios'])
+            ->name('relatorios');
+    });
+
     // ---------------------------------------------------- Agenda e tarefas
     Route::prefix('agenda')->name('agenda.')->group(function (): void {
         Route::post('series', [AgendaController::class, 'guardarSerie'])
@@ -817,6 +862,11 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
         // Sem ID na URL: vale sempre a ficha de quem esta logado.
+        Route::post('filhos', [PortalFilhosController::class, 'store'])->name('filhos.store');
+        Route::post('filhos/trazer', [PortalFilhosController::class, 'trazer'])->name('filhos.trazer');
+        Route::put('filhos/{crianca}', [PortalFilhosController::class, 'update'])->name('filhos.update');
+        Route::post('filhos/{crianca}/responsaveis', [PortalFilhosController::class, 'guardarResponsavel'])->name('filhos.responsaveis.store');
+        Route::put('filhos/{crianca}/responsaveis/{responsavel}', [PortalFilhosController::class, 'autorizar'])->name('filhos.responsaveis.update');
         Route::post('contribuir', [PortalContribuicaoController::class, 'iniciar'])
             ->middleware('throttle:contribuicao-inicio')->name('contribuir');
         Route::post('contribuicoes/lembrete', [PortalContribuicaoController::class, 'lembrete'])->name('contribuicoes.lembrete');

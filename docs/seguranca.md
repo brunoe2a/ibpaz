@@ -495,3 +495,11 @@ Formulário público de cartão é alvo de teste de cartão roubado, e aqui não
 O limite por IP é o mesmo para quem usa o Wi-Fi da igreja. Quem esbarrar nele no domingo ainda tem o Pix, que não entra nesse limite.
 
 Dados de cartão ficam só no Brick. O CPF digitado vai ao Mercado Pago e não é gravado nem logado. A CSP do Mercado Pago vale também nas rotas `contribuicao.*`.
+
+## Departamento infantil
+
+Dado de criança tem proteção reforçada, e parte dele é dado de saúde (LGPD, art. 11 e 14). Os campos de saúde são criptografados em repouso e ficam fora do Activity Log, de exportações, campanhas e lembretes. O model não tem `LogsActivity` de propósito. Não existe link público de cadastro.
+
+O código de retirada tem 4 caracteres, cerca de 900 mil combinações, e guarda só o HMAC. A defesa contra adivinhação é o teto de 5 erros por check-in e de 20 tentativas por minuto por operador, somado à exigência de pessoa com `pode_retirar`.
+
+A retirada excepcional pede a senha do segundo operador na tela do primeiro. É a forma simples de exigir duas pessoas com um tablet só. Falha não revela se o e-mail existe.

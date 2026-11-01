@@ -11,6 +11,7 @@ use App\Models\Membro;
 use App\Models\Tarefa;
 use App\Services\ArquivoDoSistema;
 use App\Services\FotosDoAlbum;
+use App\Services\Infantil\FilhosDoMembro;
 use App\Services\MuralDoUsuario;
 use App\Services\ReconhecimentoFacial;
 use App\Services\VidaDoMembro;
@@ -32,6 +33,7 @@ class PortalMembroController extends Controller
         private readonly ReconhecimentoFacial $reconhecimento,
         private readonly ArquivoDoSistema $arquivos,
         private readonly MuralDoUsuario $mural,
+        private readonly FilhosDoMembro $filhos,
     ) {}
 
     public function index(Request $request): Response
@@ -55,6 +57,7 @@ class PortalMembroController extends Controller
             'agenda' => $this->vida->agenda($membro),
             'tarefas' => $this->tarefasDe($request),
             'contribuir' => $this->contribuir($membro),
+            'filhos' => $this->filhos->resumo($membro),
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),

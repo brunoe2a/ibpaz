@@ -174,6 +174,11 @@ class FortifyServiceProvider extends ServiceProvider
             ];
         });
 
+        // Quatro caracteres se adivinham com paciencia: o teto e por crianca e por operador.
+        RateLimiter::for('infantil-retirada', function (Request $request) {
+            return Limit::perMinute(20)->by('operador:'.$request->user()?->id);
+        });
+
         RateLimiter::for('contribuicao-inicio', function (Request $request) {
             return [Limit::perMinute(10)->by('min:'.$request->ip()), Limit::perHour(60)->by('hora:'.$request->ip())];
         });
