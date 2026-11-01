@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
@@ -25,6 +26,18 @@ class InfantilSala extends Model
     protected function casts(): array
     {
         return ['ativa' => 'boolean'];
+    }
+
+    /** @return BelongsTo<Congregacao, $this> */
+    public function congregacao(): BelongsTo
+    {
+        return $this->belongsTo(Congregacao::class);
+    }
+
+    /** @return BelongsTo<Setor, $this> */
+    public function setor(): BelongsTo
+    {
+        return $this->belongsTo(Setor::class);
     }
 
     /** @param Builder<self> $query */

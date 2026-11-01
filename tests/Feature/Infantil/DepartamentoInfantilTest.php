@@ -91,6 +91,27 @@ class DepartamentoInfantilTest extends TestCase
         $this->assertSame($mae->id, $checkin->fresh()->retirado_por_id);
     }
 
+    public function test_detalhes_da_sala_mostram_quem_esta_nela(): void
+    {
+        $this->entrada($this->crianca());
+        $this->kids->givePermissionTo('infantil.editar');
+
+        $this->actingAs($this->kids)->get(route('infantil.salas.show', $this->sala))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Infantil/Sala')
+                ->has('presentes', 1)
+                ->has('presentes.0', fn ($p) => $p->hasAll(['id', 'crianca_id', 'nome', 'idade', 'entrada']))
+                ->where('entradas_30_dias', 1));
+    }
+
+    public function test_sala_de_outra_congregacao_nao_abre(): void
+    {
+        $sala = InfantilSala::create(['congregacao_id' => $this->filial->id, 'nome' => 'Berçário', 'idade_minima' => 0, 'idade_maxima' => 2]);
+        $this->kids->givePermissionTo('infantil.editar');
+
+        $this->actingAs($this->kids)->get(route('infantil.salas.show', $sala))->assertForbidden();
+    }
+
     public function test_so_o_hash_fica_no_banco(): void
     {
         ['checkin' => $checkin, 'codigo' => $codigo] = $this->entrada($this->crianca());

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Pencil, Plus } from 'lucide-vue-next';
 import { ref } from 'vue';
 import CheckboxField from '@/components/CheckboxField.vue';
@@ -128,7 +128,14 @@ function salvar(): void {
                         :key="sala.id"
                         :class="{ 'opacity-50': !sala.ativa }"
                     >
-                        <td class="font-medium">{{ sala.nome }}</td>
+                        <td class="font-medium">
+                            <Link
+                                :href="infantil.salas.show.url(sala.id)"
+                                class="hover:underline"
+                            >
+                                {{ sala.nome }}
+                            </Link>
+                        </td>
                         <td>
                             {{ sala.idade_minima }} a {{ sala.idade_maxima }}
                         </td>

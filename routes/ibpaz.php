@@ -915,6 +915,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::delete('criancas/{crianca}/responsaveis/{responsavel}', [CriancaController::class, 'removerResponsavel'])->name('responsaveis.destroy');
             Route::get('salas', [SalaController::class, 'index'])->name('salas.index');
             Route::post('salas', [SalaController::class, 'store'])->name('salas.store');
+            Route::get('salas/{sala}', [SalaController::class, 'show'])->name('salas.show');
             Route::put('salas/{sala}', [SalaController::class, 'update'])->name('salas.update');
         });
 
