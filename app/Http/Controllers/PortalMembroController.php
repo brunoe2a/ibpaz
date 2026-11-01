@@ -8,6 +8,7 @@ use App\Models\AlbumFoto;
 use App\Models\Membro;
 use App\Services\ArquivoDoSistema;
 use App\Services\FotosDoAlbum;
+use App\Services\MuralDoUsuario;
 use App\Services\ReconhecimentoFacial;
 use App\Services\VidaDoMembro;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,7 @@ class PortalMembroController extends Controller
         private readonly FotosDoAlbum $fotos,
         private readonly ReconhecimentoFacial $reconhecimento,
         private readonly ArquivoDoSistema $arquivos,
+        private readonly MuralDoUsuario $mural,
     ) {}
 
     public function index(Request $request): Response
@@ -42,6 +44,11 @@ class PortalMembroController extends Controller
                 'status_rotulo' => $membro->status->rotulo(),
                 'status_tom' => $membro->status->tom(),
             ],
+            'recados' => $this->mural->recados($request->user(), 5),
+            'comunicacoes' => [
+                'email' => $membro->email_optout_em === null,
+                'whatsapp' => $membro->whatsapp_optout_em === null,
+            ],
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),
@@ -53,6 +60,25 @@ class PortalMembroController extends Controller
                 'pode_autorizar' => $membro->ehAdulto(),
             ],
         ]);
+    }
+
+    public function comunicacoes(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'email' => ['required', 'boolean'],
+            'whatsapp' => ['required', 'boolean'],
+        ]);
+
+        $membro = $this->fichaDe($request);
+
+        $membro->forceFill([
+            'email_optout_em' => $dados['email'] ? null : ($membro->email_optout_em ?? now()),
+            'whatsapp_optout_em' => $dados['whatsapp'] ? null : ($membro->whatsapp_optout_em ?? now()),
+        ])->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Preferências salvas.']);
+
+        return back();
     }
 
     public function arquivo(Request $request, AlbumFoto $foto, string $tamanho): StreamedResponse

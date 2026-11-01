@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -94,6 +95,12 @@ class User extends Authenticatable implements PasskeyUser
     public function membro(): BelongsTo
     {
         return $this->belongsTo(Membro::class);
+    }
+
+    /** @return BelongsToMany<Recado, $this> */
+    public function recadosLidos(): BelongsToMany
+    {
+        return $this->belongsToMany(Recado::class, 'recado_leituras')->withPivot('lido_em');
     }
 
     /** Papel principal (o sistema trabalha com um papel por usuario). */

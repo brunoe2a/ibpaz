@@ -139,6 +139,10 @@ O supervisor mantém quatro:
 | `laravel-queue` | `queue:work` — e-mail e upload saem da requisição |
 | `laravel-schedule` | `schedule:work` — sem ele, nenhum agendamento roda em produção |
 
+O `queue:work` consome `default` antes de `comunicacao`: uma campanha grande não atrasa senha nem
+inscrição. Agendamentos em `routes/console.php`: lembretes a cada 15 minutos, parabéns às 8h e retenção
+de visitantes às 4h, em Cuiabá.
+
 ## Configuração no EasyPanel
 
 - **Source:** repositório GitHub + branch (`main`).
@@ -188,6 +192,8 @@ ADMIN_NAME="Administrador IBPaz"
 ADMIN_EMAIL=...
 ADMIN_PASSWORD=...            # troque no primeiro acesso
 
+COMUNICACAO_EMAILS_POR_MINUTO=30   # confira o limite do provedor de SMTP
+
 BACKUP_ATIVO=false            # ver a seção Backup antes de ligar
 BACKUP_SENHA=...
 BACKUP_AVISO_EMAIL=...
@@ -212,6 +218,10 @@ BACKUP_AWS_BUCKET=...
 > Sem essa variável o cookie de sessão sai **sem** a flag `Secure`, e o browser o envia
 > também em HTTP. Como o Traefik atende nas duas portas, o cookie pode trafegar em claro.
 > Definir `SESSION_SECURE_COOKIE=true` em todo ambiente servido por HTTPS.
+
+> [!warning] E-mail em massa pede SMTP próprio
+> Gmail comum bloqueia esse volume. Use um provedor transacional, com SPF e DKIM no domínio, antes da
+> primeira campanha.
 
 ### Mercado Pago
 

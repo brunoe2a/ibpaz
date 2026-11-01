@@ -477,3 +477,20 @@ semana sem receber nenhum.
 **Congregado e membro.** O sistema avisa depois de quatro visitas, mas quem decide é você, em **Tornar
 congregado**. **Tornar membro** abre a ficha de membro já preenchida, e **Inscrever no batismo** leva os
 dados para a ficha de batismo.
+
+## Comunicação
+
+**Campanhas.** Em **Comunicação > Campanhas**, clique em **Nova campanha**, escreva a mensagem e escolha
+quem recebe. A contagem ao lado mostra quantas pessoas recebem e quantas ficaram de fora. Use `{nome}`,
+`{primeiro_nome}` e `{congregacao}` para personalizar. Salve o rascunho, use **Enviar para mim** para ver
+como ficou e depois **Enviar agora**, ou escolha uma data.
+
+**Recados.** Em **Comunicação > Recados**, publique avisos com data de início e de fim. Eles aparecem no
+painel e no portal do membro.
+
+**Sino.** O número no alto da tela conta recados e lembretes que você ainda não abriu.
+
+**Parabéns e lembretes.** Em **Comunicação > Configurações**, ligue o parabéns por e-mail, edite o texto e
+escolha quais lembretes saem, com quantos dias de antecedência e por onde.
+
+**No portal.** O membro escolhe em **Comunicações** se quer receber e-mails e WhatsApp da igreja.

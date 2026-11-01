@@ -48,6 +48,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $consentimento_ip
  * @property string|null $observacoes
  * @property CarbonInterface|null $anonimizado_em
+ * @property CarbonInterface|null $email_optout_em
+ * @property CarbonInterface|null $whatsapp_optout_em
  */
 #[Fillable([
     'congregacao_id', 'categoria', 'situacao', 'nome', 'sexo', 'data_nascimento', 'celular',
@@ -78,6 +80,8 @@ class Visitante extends Model
             'aceita_contato' => 'boolean',
             'consentimento_em' => 'datetime',
             'anonimizado_em' => 'datetime',
+            'email_optout_em' => 'datetime',
+            'whatsapp_optout_em' => 'datetime',
         ];
     }
 

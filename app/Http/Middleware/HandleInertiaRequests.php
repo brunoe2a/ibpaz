@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\MuralDoUsuario;
 use App\Support\Permissoes;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -54,6 +55,8 @@ class HandleInertiaRequests extends Middleware
                 'congregacao_id' => $user?->congregacao_id,
                 've_todas_congregacoes' => $user?->veTodasCongregacoes() ?? false,
             ],
+            // Conta a cada navegacao. Sem Reverb, e o que basta para o sino.
+            'avisos_nao_lidos' => fn (): int => $user === null ? 0 : app(MuralDoUsuario::class)->naoLidos($user),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

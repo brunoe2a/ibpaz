@@ -45,6 +45,7 @@
         "@inertiajs/vue3": "^3.0.0",
         "@laravel/passkeys": "^0.2.0",
         "@vladmandic/face-api": "^1.7.15",
+        "@vueup/vue-quill": "^1.5.5",
         "@vueuse/core": "^12.8.2",
         "chart.js": "^4.5.1",
         "class-variance-authority": "^0.7.1",

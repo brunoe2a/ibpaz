@@ -349,3 +349,50 @@
         background: var(--secondary);
     }
 }
+
+/* HTML do editor rico: recados e campanhas. */
+.conteudo-rico {
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.conteudo-rico > * + * {
+    margin-top: 0.6em;
+}
+
+.conteudo-rico h1,
+.conteudo-rico h2,
+.conteudo-rico h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+.conteudo-rico h1 {
+    font-size: 1.4em;
+}
+
+.conteudo-rico h2 {
+    font-size: 1.2em;
+}
+
+.conteudo-rico ul {
+    list-style: disc;
+    padding-left: 1.4em;
+}
+
+.conteudo-rico ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+}
+
+.conteudo-rico a {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.conteudo-rico img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}

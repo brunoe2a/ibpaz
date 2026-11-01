@@ -33,8 +33,8 @@ class MatrizDePermissoesTest extends TestCase
         $tudoMenosApagar = ['visualizar', 'cadastrar', 'editar'];
 
         return [
-            Permissoes::PAPEL_ADMINISTRADOR => array_fill_keys(Permissoes::MODULOS, self::TUDO),
-            Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar]
+            Permissoes::PAPEL_ADMINISTRADOR => ['comunicacao' => [...self::TUDO, 'enviar']] + array_fill_keys(Permissoes::MODULOS, self::TUDO),
+            Permissoes::PAPEL_PASTOR => ['usuarios' => $tudoMenosApagar, 'comunicacao' => [...self::TUDO, 'enviar']]
                 + array_fill_keys(Permissoes::MODULOS, self::TUDO),
             Permissoes::PAPEL_SECRETARIA => [
                 'usuarios' => self::LER,
@@ -51,11 +51,13 @@ class MatrizDePermissoesTest extends TestCase
                 'eventos' => self::TUDO,
                 'portaria' => self::TUDO,
                 'galeria' => self::TUDO,
+                'comunicacao' => [...self::TUDO, 'enviar'],
                 'relatorios' => self::LER,
             ],
             Permissoes::PAPEL_LIDER_DEPARTAMENTO => [
                 'membros' => self::LER,
                 'departamentos' => ['visualizar', 'editar'],
+                'comunicacao' => ['visualizar', 'cadastrar', 'editar', 'enviar'],
                 'relatorios' => self::LER,
             ] + array_fill_keys(Permissoes::MODULOS, self::NADA),
             Permissoes::PAPEL_PORTARIA => ['portaria' => ['visualizar', 'cadastrar']]

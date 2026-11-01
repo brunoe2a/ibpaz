@@ -29,6 +29,7 @@ Tipografia: Inter (texto), Inter Tight (títulos) e JetBrains Mono (rótulos em 
 | `<select>` | `SimpleSelect` (lista fixa) ou `SearchableSelect` (dado do banco), de `ui/searchable-select` |
 | `<input type="checkbox">` | `CheckboxField` |
 | `<input type="radio">` | `RadioField`, que recebe o grupo inteiro em `options` |
+| `<textarea>` com formatação | `RichTextField`, nunca o `QuillEditor` direto |
 | `<input type="date">` | `DatePicker`, ou `CampoData` em formulário |
 | Botões soltos na linha | `MenuDeAcoes` com `ItemDeAcao` |
 | Confirmação e aviso do navegador | `useSwal` (`confirmDelete`, `confirmAction`, `toastSuccess`...) |

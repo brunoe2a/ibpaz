@@ -10,6 +10,8 @@ import {
     UsersRound,
     Wrench,
 } from 'lucide-vue-next';
+import MuralDeRecados from '@/components/MuralDeRecados.vue';
+import type { RecadoDoMural } from '@/components/MuralDeRecados.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import GraficoCard from '@/components/GraficoCard.vue';
@@ -26,6 +28,7 @@ type Serie = { rotulos: string[]; valores: number[] };
 
 defineProps<{
     saudacao: string;
+    recados: RecadoDoMural[];
     membros: {
         ativos: number;
         novos_no_mes: number;
@@ -148,6 +151,8 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
         </PageHero>
 
         <!-- Indicadores -->
+        <MuralDeRecados :recados="recados" />
+
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
                 v-if="membros"

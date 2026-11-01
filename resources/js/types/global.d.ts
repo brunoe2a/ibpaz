@@ -18,6 +18,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            avisos_nao_lidos: number;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

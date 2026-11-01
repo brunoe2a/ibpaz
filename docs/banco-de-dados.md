@@ -185,6 +185,22 @@ some junto com a inscrição.
 `evento_inscricoes` e `candidatos_batismo` ganharam `visitante_id`. Toda tabela com `membro_id` e
 `visitante_id` entra em `VinculosDePessoa`.
 
+## Comunicação
+
+**`campanhas`:** assunto, corpo sanitizado, `publico` em JSON, status, agendamento e quem criou e enviou.
+
+**`campanha_destinatarios`:** uma linha por pessoa, com o endereço usado, status e motivo. Os uniques em
+campanha e pessoa impedem linha duplicada.
+
+**`recados`** e **`recado_leituras`:** mural e quem leu.
+
+**`lembretes_enviados`:** unique em tipo, referência, destinatário e canal.
+
+**`comunicacao_configuracoes`:** chave e valor em JSON. **`parabens_enviados`:** membro e ano.
+
+`membros` e `visitantes` ganharam `email_optout_em` e `whatsapp_optout_em`. O sino usa a tabela
+`notifications` do Laravel.
+
 ## Galeria e portal do membro
 
 Migration `2026_10_31_000400_create_galeria_tables`.

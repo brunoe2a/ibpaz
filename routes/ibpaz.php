@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\AlbumController;
+use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\BatismoController;
 use App\Http\Controllers\CalendarioController;
+use App\Http\Controllers\CampanhaController;
+use App\Http\Controllers\ComunicacaoController;
 use App\Http\Controllers\CongregacaoController;
 use App\Http\Controllers\CozinhaController;
 use App\Http\Controllers\DepartamentoController;
@@ -13,6 +16,7 @@ use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\PortalMembroController;
 use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
+use App\Http\Controllers\RecadoController;
 use App\Http\Controllers\ReconhecimentoFacialController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\TransferenciaController;
@@ -524,6 +528,64 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         });
 
     // ---------------------------------------------------------- Portal do membro
+    // ---------------------------------------------------- Comunicacao
+    Route::get('avisos', [AvisoController::class, 'index'])->name('avisos.index');
+    Route::delete('avisos/lidos', [AvisoController::class, 'limpar'])->name('avisos.limpar');
+
+    Route::prefix('comunicacao')->group(function (): void {
+        Route::post('imagens', [ComunicacaoController::class, 'enviarImagem'])
+            ->middleware('permission:comunicacao.cadastrar|comunicacao.editar')
+            ->name('comunicacao.imagens.store');
+
+        Route::get('aniversariantes', [ComunicacaoController::class, 'aniversariantes'])
+            ->middleware('permission:comunicacao.visualizar')
+            ->name('comunicacao.aniversariantes');
+
+        Route::get('configuracoes', [ComunicacaoController::class, 'configuracoes'])
+            ->middleware('permission:comunicacao.editar')
+            ->name('comunicacao.configuracoes');
+
+        Route::put('configuracoes', [ComunicacaoController::class, 'salvarConfiguracoes'])
+            ->middleware('permission:comunicacao.editar')
+            ->name('comunicacao.configuracoes.salvar');
+
+        Route::prefix('campanhas')->name('campanhas.')->group(function (): void {
+            Route::get('/', [CampanhaController::class, 'index'])
+                ->middleware('permission:comunicacao.visualizar')->name('index');
+            Route::get('nova', [CampanhaController::class, 'create'])
+                ->middleware('permission:comunicacao.cadastrar')->name('create');
+            Route::post('resumo', [CampanhaController::class, 'resumo'])
+                ->middleware('permission:comunicacao.cadastrar')->name('resumo');
+            Route::post('/', [CampanhaController::class, 'store'])
+                ->middleware('permission:comunicacao.cadastrar')->name('store');
+            Route::get('{campanha}', [CampanhaController::class, 'show'])
+                ->middleware('permission:comunicacao.visualizar')->name('show');
+            Route::get('{campanha}/editar', [CampanhaController::class, 'edit'])
+                ->middleware('permission:comunicacao.editar')->name('edit');
+            Route::put('{campanha}', [CampanhaController::class, 'update'])
+                ->middleware('permission:comunicacao.editar')->name('update');
+            Route::post('{campanha}/teste', [CampanhaController::class, 'enviarTeste'])
+                ->middleware('permission:comunicacao.cadastrar')->name('teste');
+            Route::post('{campanha}/disparar', [CampanhaController::class, 'disparar'])
+                ->middleware('permission:comunicacao.enviar')->name('disparar');
+            Route::post('{campanha}/interromper', [CampanhaController::class, 'interromper'])
+                ->middleware('permission:comunicacao.enviar')->name('interromper');
+            Route::delete('{campanha}', [CampanhaController::class, 'destroy'])
+                ->middleware('permission:comunicacao.deletar')->name('destroy');
+        });
+
+        Route::prefix('recados')->name('recados.')->group(function (): void {
+            Route::get('/', [RecadoController::class, 'index'])
+                ->middleware('permission:comunicacao.visualizar')->name('index');
+            Route::post('/', [RecadoController::class, 'store'])
+                ->middleware('permission:comunicacao.cadastrar')->name('store');
+            Route::put('{recado}', [RecadoController::class, 'update'])
+                ->middleware('permission:comunicacao.editar')->name('update');
+            Route::delete('{recado}', [RecadoController::class, 'destroy'])
+                ->middleware('permission:comunicacao.deletar')->name('destroy');
+        });
+    });
+
     // ---------------------------------------------------- Visitantes e congregados
     Route::get('pessoas/buscar', [PessoaController::class, 'buscar'])
         ->middleware('permission:membros.visualizar|visitantes.visualizar')
@@ -573,6 +635,8 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
         Route::get('/', [PortalMembroController::class, 'index'])->name('index');
+
+        Route::put('comunicacoes', [PortalMembroController::class, 'comunicacoes'])->name('comunicacoes');
 
         Route::put('reconhecimento-facial', [PortalMembroController::class, 'reconhecimentoFacial'])
             ->name('reconhecimento-facial');

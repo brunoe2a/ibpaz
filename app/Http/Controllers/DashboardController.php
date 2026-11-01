@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Congregacao;
 use App\Models\User;
+use App\Services\MuralDoUsuario;
 use App\Services\PainelDaIgreja;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class DashboardController extends Controller
 {
     public function __construct(
         private readonly PainelDaIgreja $painel,
+        private readonly MuralDoUsuario $mural,
     ) {}
 
     public function __invoke(Request $request): Response|RedirectResponse
@@ -80,6 +82,7 @@ class DashboardController extends Controller
         return inertia('Dashboard', [
             ...$blocos,
             'saudacao' => $this->saudacao($usuario->name),
+            'recados' => $this->mural->recados($usuario, 3),
             'congregacoes' => Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']),
             'filtros' => ['congregacao_id' => $congregacaoId === null ? '' : (string) $congregacaoId],
         ]);

@@ -1,6 +1,6 @@
 # Módulos e regras de negócio
 
-Treze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
+Catorze módulos. Cada um tem sua permissão (`{modulo}.{acao}`) e todos respeitam o mesmo escopo de
 congregação.
 
 ---
@@ -118,6 +118,43 @@ evento e pequeno grupo.
 `visitante_id`, com o trait `TemPessoa`, e entra em `VinculosDePessoa::tabelas()`. Conversão e
 anonimização leem de lá, e um teste derruba quem esquecer. `BuscaDePessoas`, em `GET /pessoas/buscar`,
 e `PessoaSelect.vue` fazem a busca que respeita congregação e permissão.
+
+---
+
+## Comunicação
+
+E-mail em massa, recados, lembretes automáticos e parabéns.
+
+**Quem recebe.** `PublicoDaComunicacao` é o único lugar que decide. Só membro ativo e, se pedido,
+visitante que aceitou contato. O alcance sai de quem envia: usuário de filial não alcança a sede, e
+líder só alcança o próprio departamento, mesmo forjando a requisição.
+
+**Campanhas.** Rascunho, teste para o próprio e-mail, envio agora ou agendado.
+
+1. `ProcessarCampanha` fotografa o público em `campanha_destinatarios` e despacha um job por pessoa, na
+   fila `comunicacao`, no ritmo de `COMUNICACAO_EMAILS_POR_MINUTO`.
+2. Sem e-mail e opt-out ficam registrados como fora do envio, com o motivo.
+3. Rodar de novo não reenvia: o job reivindica a linha pendente antes de mandar.
+4. Interromper vale para quem ainda não recebeu. Só a campanha sem envio pode ser apagada.
+
+**Opt-out.** Todo e-mail em massa leva link assinado e `List-Unsubscribe`. A página pede um clique,
+porque leitor de e-mail abre links sozinho. A pessoa também escolhe no portal. Inscrição e senha
+continuam chegando: não são comunicação em massa.
+
+**Recados.** Mural com início, fim e público, no dashboard, no portal e na tela do sino. Conteúdo
+editado volta a contar como não lido.
+
+**Lembretes.** Quem quer avisar implementa `FonteDeLembretes` e entra em `DispararLembretes::FONTES`.
+`ibpaz:disparar-lembretes` roda a cada 15 minutos e grava em `lembretes_enviados` antes de entregar: o
+unique impede o mesmo aviso duas vezes. Fontes atuais: evento inscrito, escala da cozinha e visitante
+sem contato. Por padrão só aparecem no sino: e-mail é opção da tela de configuração.
+
+**Parabéns.** Desligado por padrão. `ibpaz:parabenizar-aniversariantes`, às 8h de Cuiabá, uma vez por
+ano por pessoa. Quem nasceu em 29/02 recebe em 28/02 nos anos não bissextos.
+
+**Texto rico.** `RichTextField.vue` é o único editor. O backend sanitiza ao gravar com `TextoRico`, e
+`v-html` só aparece nesse conteúdo. Imagem sobe pelo recodificador e fica em rota pública com UUID,
+porque e-mail não abre URL assinada que expirou.
 
 ---
 

@@ -71,6 +71,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $conjuge_religiao
  * @property CarbonInterface|null $data_casamento
  * @property bool $pertence_pg
+ * @property CarbonInterface|null $email_optout_em
+ * @property CarbonInterface|null $whatsapp_optout_em
  * @property string|null $pg_qual
  * @property string|null $motivo_escolha_ibpaz
  * @property string|null $observacoes

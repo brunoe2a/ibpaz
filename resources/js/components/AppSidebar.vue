@@ -11,6 +11,7 @@ import {
     UserRound,
     UsersRound,
     Wrench,
+    Megaphone,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -28,6 +29,9 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import * as albuns from '@/routes/albuns';
+import * as campanhas from '@/routes/campanhas';
+import { aniversariantes, configuracoes } from '@/routes/comunicacao';
+import * as recados from '@/routes/recados';
 import * as batismo from '@/routes/batismo';
 import * as calendario from '@/routes/calendario';
 import * as congregacoes from '@/routes/congregacoes';
@@ -127,6 +131,32 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'Comunicação',
+        icon: Megaphone,
+        items: [
+            {
+                title: 'Campanhas',
+                href: campanhas.index(),
+                permission: 'comunicacao.visualizar',
+            },
+            {
+                title: 'Recados',
+                href: recados.index(),
+                permission: 'comunicacao.visualizar',
+            },
+            {
+                title: 'Aniversariantes',
+                href: aniversariantes(),
+                permission: 'comunicacao.visualizar',
+            },
+            {
+                title: 'Configurações',
+                href: configuracoes(),
+                permission: 'comunicacao.editar',
             },
         ],
     },

@@ -351,6 +351,18 @@ conhecido nunca altera o cadastro: soma uma visita e deixa uma anotação quando
 **Risco aceito:** quem conhece um número pode somar visitas a ele, no máximo uma por dia. Não revela nada
 e não muda dado nenhum.
 
+### Descadastro e texto rico
+
+`/descadastro/{tipo}/{id}` exige assinatura, sem validade de propósito: o link vive no e-mail. Só desliga
+o recebimento e não mostra nenhum dado. Fica fora do CSRF porque o botão do leitor de e-mail faz POST sem
+token, e a assinatura cobre esse caso.
+
+`/comunicacao/imagens/{uuid}` é pública de propósito, para abrir no e-mail. O nome é aleatório, e o
+arquivo passa pelo recodificador. Não publique nela nada que não possa sair num e-mail.
+
+HTML do editor é sanitizado ao gravar, com a allowlist de `config/purifier.php`. `data:` fica fora:
+imagem em base64 incharia o banco. E-mail em massa não tem pixel nem rastreio de clique.
+
 ### Credencial e câmera
 
 O QR não contém token nem dado pessoal, só ids e a assinatura, que usa chave derivada da `APP_KEY` por

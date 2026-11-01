@@ -1,0 +1,283 @@
+<script setup lang="ts">
+import { Head, useForm } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
+import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
+import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
+import CampoSelect from '@/components/ficha/CampoSelect.vue';
+import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import PageHero from '@/components/PageHero.vue';
+import RichTextField from '@/components/RichTextField.vue';
+import { usePermissoes } from '@/composables/usePermissoes';
+import { useSwal } from '@/composables/useSwal';
+import * as campanhasRoutes from '@/routes/campanhas';
+
+type Opcao = { value: string; label: string };
+
+type Publico = {
+    congregacao_id: number | null;
+    departamento_ids: number[];
+    sexo: string | null;
+    idade_min: number | null;
+    idade_max: number | null;
+    aniversariantes_mes: boolean;
+    incluir_membros: boolean;
+    incluir_visitantes: boolean;
+    incluir_congregados: boolean;
+};
+
+const props = defineProps<{
+    campanha: {
+        id: number;
+        assunto: string;
+        corpo: string;
+        publico: Partial<Publico>;
+    } | null;
+    congregacoes: OpcaoCongregacao[];
+    departamentos: Opcao[];
+    sexos: Opcao[];
+    somente_departamento: boolean;
+}>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'Campanhas', href: '/comunicacao/campanhas' },
+            { title: 'Mensagem', href: '#' },
+        ],
+    },
+});
+
+const { veTodasCongregacoes } = usePermissoes();
+const { toastError } = useSwal();
+
+const barra = [
+    [{ header: [1, 2, 3, false] }],
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ color: [] }, { background: [] }],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    [{ align: [] }],
+    ['link', 'image', 'blockquote'],
+    ['clean'],
+];
+
+const form = useForm({
+    assunto: props.campanha?.assunto ?? '',
+    corpo: props.campanha?.corpo ?? (null as string | null),
+    publico: {
+        congregacao_id: null,
+        departamento_ids: [],
+        sexo: null,
+        idade_min: null,
+        idade_max: null,
+        aniversariantes_mes: false,
+        incluir_membros: true,
+        incluir_visitantes: false,
+        incluir_congregados: false,
+        ...props.campanha?.publico,
+    } as Publico,
+});
+
+const resumo = ref<{
+    total: number;
+    recebem: number;
+    sem_contato: number;
+    optout: number;
+} | null>(null);
+let espera: ReturnType<typeof setTimeout> | undefined;
+
+function cookieCsrf(): string {
+    const valor = document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1];
+
+    return valor ? decodeURIComponent(valor) : '';
+}
+
+async function contar(): Promise<void> {
+    try {
+        const resposta = await fetch(campanhasRoutes.resumo.url(), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-XSRF-TOKEN': cookieCsrf(),
+            },
+            body: JSON.stringify({ publico: form.publico }),
+        });
+
+        resumo.value = resposta.ok ? await resposta.json() : null;
+    } catch {
+        resumo.value = null;
+    }
+}
+
+watch(
+    () => form.publico,
+    () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => void contar(), 300);
+    },
+    { deep: true, immediate: true },
+);
+
+onBeforeUnmount(() => clearTimeout(espera));
+
+const textoDoResumo = computed(() => {
+    if (resumo.value === null) {
+        return 'Calculando...';
+    }
+
+    const { recebem, sem_contato, optout } = resumo.value;
+
+    return `Recebem: ${recebem}. Sem e-mail: ${sem_contato}. Pediram para não receber: ${optout}.`;
+});
+
+function alternarDepartamento(id: number, marcado: boolean): void {
+    const lista = form.publico.departamento_ids;
+
+    form.publico.departamento_ids = marcado
+        ? [...lista, id]
+        : lista.filter((item) => item !== id);
+}
+
+function salvar(): void {
+    const aoFalhar = () => toastError('Confira os campos destacados.');
+
+    if (props.campanha) {
+        form.put(campanhasRoutes.update.url(props.campanha.id), {
+            onError: aoFalhar,
+        });
+
+        return;
+    }
+
+    form.post(campanhasRoutes.store.url(), { onError: aoFalhar });
+}
+</script>
+
+<template>
+    <Head title="Mensagem" />
+
+    <form class="flex flex-col gap-6 p-4 sm:p-6" @submit.prevent="salvar">
+        <PageHero
+            title="Nova "
+            title-accent="mensagem"
+            description="Use {nome}, {primeiro_nome} e {congregacao} para personalizar."
+        />
+
+        <div class="grid gap-6 xl:grid-cols-[2fr_1fr]">
+            <section class="adm-card flex flex-col gap-4 p-5">
+                <CampoTexto
+                    v-model="form.assunto"
+                    label="Assunto"
+                    :error="form.errors.assunto"
+                />
+                <RichTextField
+                    v-model="form.corpo"
+                    label="Mensagem"
+                    :toolbar="barra"
+                    :error="form.errors.corpo"
+                />
+            </section>
+
+            <section class="adm-card flex flex-col gap-4 p-5">
+                <p class="adm-eyebrow">Quem recebe</p>
+
+                <div v-if="veTodasCongregacoes">
+                    <label class="field-label">Congregação</label>
+                    <CongregacaoSelect
+                        v-model="form.publico.congregacao_id"
+                        :congregacoes="congregacoes"
+                        permitir-todas
+                    />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <p class="field-label">
+                        {{
+                            somente_departamento
+                                ? 'Seus departamentos'
+                                : 'Departamentos (vazio é a igreja toda)'
+                        }}
+                    </p>
+                    <div class="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                        <CheckboxField
+                            v-for="departamento in departamentos"
+                            :key="departamento.value"
+                            :model-value="
+                                form.publico.departamento_ids.includes(
+                                    Number(departamento.value),
+                                )
+                            "
+                            :label="departamento.label"
+                            @update:model-value="
+                                alternarDepartamento(
+                                    Number(departamento.value),
+                                    $event,
+                                )
+                            "
+                        />
+                    </div>
+                </div>
+
+                <CampoSelect
+                    v-model="form.publico.sexo"
+                    label="Sexo"
+                    :opcoes="sexos"
+                    rotulo-vazio="Todos"
+                />
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="field-label">Idade mínima</label>
+                        <input
+                            v-model.number="form.publico.idade_min"
+                            type="number"
+                            min="0"
+                            class="field-input"
+                        />
+                    </div>
+                    <div>
+                        <label class="field-label">Idade máxima</label>
+                        <input
+                            v-model.number="form.publico.idade_max"
+                            type="number"
+                            min="0"
+                            class="field-input"
+                        />
+                    </div>
+                </div>
+
+                <CheckboxField
+                    v-model="form.publico.aniversariantes_mes"
+                    label="Só aniversariantes do mês"
+                />
+                <CheckboxField
+                    v-model="form.publico.incluir_membros"
+                    label="Membros ativos"
+                />
+                <template v-if="!somente_departamento">
+                    <CheckboxField
+                        v-model="form.publico.incluir_visitantes"
+                        label="Visitantes que aceitaram contato"
+                    />
+                    <CheckboxField
+                        v-model="form.publico.incluir_congregados"
+                        label="Congregados que aceitaram contato"
+                    />
+                </template>
+
+                <p class="rounded-lg bg-secondary p-3 text-[13px]">
+                    {{ textoDoResumo }}
+                </p>
+
+                <button
+                    type="submit"
+                    class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                    :disabled="form.processing"
+                >
+                    Salvar rascunho
+                </button>
+            </section>
+        </div>
+    </form>
+</template>

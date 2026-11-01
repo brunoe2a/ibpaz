@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\ComunicacaoController;
+use App\Http\Controllers\DescadastroController;
 use App\Http\Controllers\GaleriaPublicaController;
 use App\Http\Controllers\InscricaoEventoPublicaController;
 use App\Http\Controllers\PreCadastroPublicoController;
@@ -55,6 +57,25 @@ Route::middleware('noindex')->prefix('visitante')->name('visitante.')->group(fun
 
     Route::get('obrigado', [VisitantePublicoController::class, 'obrigado'])->name('obrigado');
 });
+
+// Link assinado no rodape do e-mail. O POST tambem vem do botao do leitor de e-mail,
+// que nao tem token de CSRF.
+Route::middleware(['noindex', 'signed', 'throttle:descadastro'])
+    ->prefix('descadastro/{tipo}/{id}')
+    ->name('descadastro.')
+    ->whereIn('tipo', ['membro', 'visitante'])
+    ->whereNumber('id')
+    ->group(function (): void {
+        Route::get('/', [DescadastroController::class, 'mostrar'])->name('mostrar');
+        Route::post('/', [DescadastroController::class, 'confirmar'])->name('confirmar');
+    });
+
+// Imagem de e-mail e recado: precisa abrir fora do sistema, para sempre. O nome e um UUID.
+Route::get('comunicacao/imagens/{nome}', [ComunicacaoController::class, 'imagem'])
+    ->whereUuid('nome')
+    ->withoutMiddleware(['web'])
+    ->middleware('throttle:galeria')
+    ->name('comunicacao.imagem');
 
 // Link compartilhado pela igreja, sem lugar no Google: o preview no WhatsApp
 // vem das metatags do servidor, e o `noindex` vale para todas as telas.

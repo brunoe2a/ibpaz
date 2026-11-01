@@ -31,6 +31,7 @@ final class VinculosDePessoa
                 'consentimento_ip' => null,
             ],
             'candidatos_batismo' => self::camposDaCandidatura(),
+            'campanha_destinatarios' => ['nome' => 'Anonimizado', 'endereco' => null, 'erro' => null],
         ];
     }
 

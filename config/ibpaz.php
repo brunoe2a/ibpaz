@@ -58,6 +58,10 @@ return [
     |
     */
 
+    'comunicacao' => [
+        'emails_por_minuto' => (int) env('COMUNICACAO_EMAILS_POR_MINUTO', 30),
+    ],
+
     'visitantes' => [
         'visitas_para_congregado' => 4,
         'dias_sem_contato' => 7,

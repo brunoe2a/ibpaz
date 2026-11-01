@@ -53,6 +53,7 @@ class Congregacao extends Model
      */
     public const VINCULOS = [
         Album::class,
+        Campanha::class,
         CandidatoBatismo::class,
         ChamadoManutencao::class,
         Departamento::class,
@@ -61,6 +62,7 @@ class Congregacao extends Model
         Membro::class,
         PreCadastro::class,
         Programacao::class,
+        Recado::class,
         Setor::class,
         TurmaBatismo::class,
         User::class,

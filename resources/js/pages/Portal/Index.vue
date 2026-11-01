@@ -9,6 +9,9 @@ import {
     ScanFace,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import MuralDeRecados from '@/components/MuralDeRecados.vue';
+import type { RecadoDoMural } from '@/components/MuralDeRecados.vue';
+import PreferenciasDeComunicacao from '@/components/PreferenciasDeComunicacao.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import GradeDeFotos from '@/components/galeria/GradeDeFotos.vue';
 import VisualizadorDeFotos from '@/components/galeria/VisualizadorDeFotos.vue';
@@ -30,6 +33,8 @@ type FotoDoPortal = {
 };
 
 const props = defineProps<{
+    recados: RecadoDoMural[];
+    comunicacoes: { email: boolean; whatsapp: boolean };
     membro: {
         nome: string;
         foto_url: string | null;
@@ -159,6 +164,8 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
                 />
             </template>
         </PageHero>
+
+        <MuralDeRecados :recados="recados" />
 
         <div class="grid gap-5 xl:grid-cols-2">
             <section class="adm-card flex flex-col gap-3 p-5">
@@ -329,6 +336,8 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
                 :total="fotos.total"
             />
         </section>
+
+        <PreferenciasDeComunicacao :valores="comunicacoes" />
 
         <section class="adm-card flex flex-col items-start gap-2 p-5">
             <div class="flex items-center gap-2">
