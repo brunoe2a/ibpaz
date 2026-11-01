@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bem;
 use App\Models\Congregacao;
 use App\Models\Tarefa;
 use App\Models\User;
 use App\Services\MuralDoUsuario;
 use App\Services\PainelDaIgreja;
+use App\Services\Patrimonio\CadastroDeBens;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -78,6 +80,13 @@ class DashboardController extends Controller
         if ($usuario->can('manutencao.visualizar')) {
             $blocos['manutencao'] = $this->painel->indicadoresDeManutencao($usuario, $congregacaoId);
             $blocos['ultimos_chamados'] = $this->painel->ultimosChamados($usuario, $congregacaoId);
+        }
+
+        if ($usuario->can('patrimonio.visualizar')) {
+            $blocos['patrimonio'] = [
+                'ativos' => Bem::query()->visiveisPara($usuario)->emUso()->count(),
+                'aguardando' => $usuario->can('patrimonio.editar') ? app(CadastroDeBens::class)->aguardando($usuario)->count() : 0,
+            ];
         }
 
         return inertia('Dashboard', [

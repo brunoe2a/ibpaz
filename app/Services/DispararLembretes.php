@@ -13,8 +13,10 @@ use App\Services\Lembretes\ContaAPagarAtrasada;
 use App\Services\Lembretes\ContaAPagarVencendo;
 use App\Services\Lembretes\ContatoDeAcompanhamento;
 use App\Services\Lembretes\CultoEscalado;
+use App\Services\Lembretes\EmprestimoDeBemAtrasado;
 use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
+use App\Services\Lembretes\GarantiaDeBemVencendo;
 use App\Services\Lembretes\HorarioNoGabinete;
 use App\Services\Lembretes\Lembrete;
 use App\Services\Lembretes\LembreteDeContribuicao;
@@ -22,6 +24,7 @@ use App\Services\Lembretes\RelatorioPgPendente;
 use App\Services\Lembretes\TarefaAtrasada;
 use App\Services\Lembretes\TarefaVencendo;
 use App\Services\Lembretes\TemaDoPgDisponivel;
+use App\Services\Lembretes\TombamentoParado;
 use App\Services\Lembretes\VisitanteSemContato;
 use App\Services\WhatsApp\EnfileirarWhatsApp;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +53,9 @@ class DispararLembretes
         TemaDoPgDisponivel::class,
         HorarioNoGabinete::class,
         ContatoDeAcompanhamento::class,
+        GarantiaDeBemVencendo::class,
+        EmprestimoDeBemAtrasado::class,
+        TombamentoParado::class,
     ];
 
     public function __construct(

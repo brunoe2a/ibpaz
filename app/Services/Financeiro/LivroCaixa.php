@@ -2,6 +2,7 @@
 
 namespace App\Services\Financeiro;
 
+use App\Models\Bem;
 use App\Models\ContaFinanceira;
 use App\Models\ContaPagar;
 use App\Models\Contribuicao;
@@ -11,8 +12,11 @@ use App\Models\FinanceiroConfiguracao;
 use App\Models\Fundo;
 use App\Models\Lancamento;
 use App\Models\User;
+use App\Notifications\AvisoDoSistema;
+use App\Services\Patrimonio\CadastroDeBens;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -100,6 +104,23 @@ class LivroCaixa
                     'lancamento_id' => null,
                 ]));
         });
+
+        $this->avisarPatrimonio($lancamento);
+    }
+
+    /** O bem fica: estorno muda o dinheiro, nao o que esta na sala. */
+    private function avisarPatrimonio(Lancamento $lancamento): void
+    {
+        $bens = Bem::query()->where('lancamento_id', $lancamento->id)->pluck('plaqueta');
+
+        if ($bens->isEmpty()) {
+            return;
+        }
+
+        Notification::send(
+            CadastroDeBens::equipe($lancamento->congregacao_id),
+            new AvisoDoSistema('Compra estornada', "O lançamento dos bens {$bens->join(', ')} foi estornado. Os bens continuam cadastrados.", route('patrimonio.index')),
+        );
     }
 
     /**

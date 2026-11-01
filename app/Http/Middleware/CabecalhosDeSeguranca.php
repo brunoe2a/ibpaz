@@ -30,7 +30,7 @@ class CabecalhosDeSeguranca
         $resposta->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         // So a tela da portaria usa camera. Nenhuma usa microfone ou geolocalizacao.
-        $camera = $request->routeIs('portaria.show', 'infantil.checkin') ? 'camera=(self)' : 'camera=()';
+        $camera = $request->routeIs('portaria.show', 'infantil.checkin', 'patrimonio.inventarios.conferencia') ? 'camera=(self)' : 'camera=()';
 
         $resposta->headers->set(
             'Permissions-Policy',

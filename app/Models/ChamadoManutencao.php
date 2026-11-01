@@ -22,6 +22,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int $id
  * @property int $congregacao_id
  * @property int $setor_id
+ * @property int|null $bem_id
  * @property string $titulo
  * @property string|null $descricao
  * @property PrioridadeChamado $prioridade
@@ -35,7 +36,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $observacoes_conclusao
  */
 #[Fillable([
-    'congregacao_id', 'setor_id', 'titulo', 'descricao', 'prioridade', 'status',
+    'congregacao_id', 'setor_id', 'bem_id', 'titulo', 'descricao', 'prioridade', 'status',
     'aberto_por', 'responsavel_id', 'data_abertura', 'data_prevista',
     'data_conclusao', 'custo', 'observacoes_conclusao',
 ])]
@@ -74,6 +75,12 @@ class ChamadoManutencao extends Model
     public function congregacao(): BelongsTo
     {
         return $this->belongsTo(Congregacao::class);
+    }
+
+    /** @return BelongsTo<Bem, $this> */
+    public function bem(): BelongsTo
+    {
+        return $this->belongsTo(Bem::class)->withTrashed();
     }
 
     /** @return BelongsTo<Setor, $this> */

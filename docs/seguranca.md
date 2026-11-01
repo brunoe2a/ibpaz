@@ -517,3 +517,10 @@ O repositório legado tem dados reais. Nada dele entra aqui nem no Obsidian.
 - O texto não vai para Activity Log, notificação, lembrete, tarefa, ficha do membro nem relatório. Lembrete diz só dia e hora.
 - Leitura, impressão e abertura de histórico ficam registradas sem conteúdo.
 - Corrida de agendamento: trava no usuário do pastor dentro da transação, mais `chave_horario` única.
+
+## Patrimônio
+
+- O QR leva só a plaqueta, sem dado do bem, e a ficha exige login.
+- Valor de aquisição, valor de baixa e fornecedor saem da resposta para quem não tem `patrimonio.editar` nem `financeiro.visualizar`, e o relatório de valor devolve 403.
+- Documentos saem por rota autenticada. Fotos por URL assinada temporária.
+- Anonimização limpa `responsavel_membro_id` e `destino_membro_id`.

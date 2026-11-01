@@ -94,6 +94,12 @@ final class VinculosDePessoa
             )
             ->delete();
 
+        // O patrimonio aponta para a pessoa por outro nome de coluna.
+        if ($coluna === 'membro_id') {
+            DB::table('bens')->where('responsavel_membro_id', $id)->update(['responsavel_membro_id' => null]);
+            DB::table('bem_movimentos')->where('destino_membro_id', $id)->update(['destino_membro_id' => null, 'destino_pessoa' => 'Anonimizado']);
+        }
+
         // Reserva na agenda antes do agendamento, que guarda o vinculo.
         DB::table('programacoes')
             ->whereIn('id', DB::table('gabinete_agendamentos')->where($coluna, $id)->whereNotNull('programacao_id')->select('programacao_id'))

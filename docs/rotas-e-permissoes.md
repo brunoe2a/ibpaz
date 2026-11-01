@@ -197,6 +197,18 @@ Módulo `pequenos-grupos`, sob `/pgs`. Secretaria lê. `lider-departamento` tem 
 
 O administrador não recebe `gabinete` nem `gabinete-agenda`.
 
+## Patrimônio
+
+| Rotas | Acesso |
+|---|---|
+| `/patrimonio`, `/patrimonio/{bem}`, `/patrimonio/plaqueta/{plaqueta}`, `/patrimonio/relatorios/{relatorio}` | `patrimonio.visualizar`, com recorte de congregação e departamento |
+| `POST /patrimonio` | `patrimonio.cadastrar` |
+| tombamento, etiquetas, categorias, inventários, movimentos, anexos | `patrimonio.editar` |
+| baixa e remoção | `patrimonio.deletar` |
+| `POST /patrimonio/{bem}/venda` | `financeiro.cadastrar` |
+
+Transferência entre congregações exige `CongregacaoPermitida` no destino e acesso ao bem na origem. A rota de conferência libera a câmera no `Permissions-Policy`.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

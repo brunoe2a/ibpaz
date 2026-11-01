@@ -42,6 +42,7 @@ final class Permissoes
         'pequenos-grupos',
         'gabinete',
         'gabinete-agenda',
+        'patrimonio',
         'relatorios',
     ];
 
@@ -190,6 +191,8 @@ final class Permissoes
             // O recorte fica no controller: so quem lidera o departamento EBD.
             ...(in_array('ebd', $modulos, true) ? ['ebd.visualizar', 'ebd.cadastrar', 'ebd.editar'] : []),
             ...(in_array('pequenos-grupos', $modulos, true) ? self::doModulo('pequenos-grupos') : []),
+            // O recorte fica em `Bem::scopeVisiveisPara`: so o proprio departamento.
+            ...(in_array('patrimonio', $modulos, true) ? ['patrimonio.visualizar'] : []),
         ];
 
         $papeis = [

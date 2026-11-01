@@ -599,6 +599,16 @@ Em Atendimentos o pastor registra a conversa. Outro pastor só lê se o autor ma
 
 A tarefa criada a partir de um atendimento não leva nada do texto, e todo pastor a enxerga. Escreva um título que não identifique a conversa.
 
+## Patrimônio
+
+Em Manutenção, Patrimônio ficam os bens da igreja. Compra paga pela tesouraria em conta de imobilizado aparece em Tombamento: confira a nota, escolha categoria, setor e quantas unidades, e confirme. Doação entra por Novo bem, com o nome do doador.
+
+Para etiquetar, filtre por setor e clique em Etiquetas do setor, ou abra a ficha do bem. Imprima em folha A4 e recorte na linha tracejada.
+
+Para fazer inventário, abra um em Inventários e clique em Conferir por QR no celular. Escolha o setor onde você está e aponte para as etiquetas. Bem de outro setor é só anotado. Ao concluir, o que não foi lido fica como não encontrado, sem baixa automática, e você escolhe quais setores atualizar.
+
+Baixa pede motivo. Acima do valor configurado, outra pessoa precisa aprovar. Baixa por venda deixa um botão para lançar a entrada na tesouraria.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

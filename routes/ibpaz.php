@@ -33,6 +33,11 @@ use App\Http\Controllers\Infantil\SalaController;
 use App\Http\Controllers\Infantil\SessaoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
+use App\Http\Controllers\Patrimonio\BemController;
+use App\Http\Controllers\Patrimonio\CategoriaPatrimonioController;
+use App\Http\Controllers\Patrimonio\InventarioController;
+use App\Http\Controllers\Patrimonio\RelatorioPatrimonioController;
+use App\Http\Controllers\Patrimonio\TombamentoController;
 use App\Http\Controllers\PessoaController;
 use App\Http\Controllers\Pg\PgController;
 use App\Http\Controllers\PortalContribuicaoController;
@@ -724,6 +729,50 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
         Route::post('contribuicoes/{contribuicao}/estornar', [ContribuicaoController::class, 'estornar'])
             ->middleware('permission:contribuicoes.editar')->name('contribuicoes.estornar');
+    });
+
+    // ---------------------------------------------------- Patrimonio
+    Route::prefix('patrimonio')->name('patrimonio.')->group(function (): void {
+        Route::middleware('permission:patrimonio.visualizar')->group(function (): void {
+            Route::get('/', [BemController::class, 'index'])->name('index');
+            Route::get('plaqueta/{plaqueta}', [BemController::class, 'porPlaqueta'])->name('plaqueta');
+            Route::get('relatorios/{relatorio}', [RelatorioPatrimonioController::class, 'gerar'])->name('relatorios');
+        });
+
+        Route::middleware('permission:patrimonio.editar')->group(function (): void {
+            Route::get('tombamento', [TombamentoController::class, 'index'])->name('tombamento');
+            Route::post('tombamento/{lancamento}', [TombamentoController::class, 'tombar'])->name('tombamento.store');
+            Route::get('etiquetas', [BemController::class, 'etiquetas'])->name('etiquetas');
+            Route::get('categorias', [CategoriaPatrimonioController::class, 'index'])->name('categorias.index');
+            Route::post('categorias', [CategoriaPatrimonioController::class, 'store'])->name('categorias.store');
+            Route::put('categorias/{categoria}', [CategoriaPatrimonioController::class, 'update'])->name('categorias.update');
+            Route::delete('categorias/{categoria}', [CategoriaPatrimonioController::class, 'destroy'])->name('categorias.destroy');
+            Route::post('configuracao', [CategoriaPatrimonioController::class, 'configurar'])->name('configuracao');
+            Route::get('inventarios', [InventarioController::class, 'index'])->name('inventarios.index');
+            Route::post('inventarios', [InventarioController::class, 'store'])->name('inventarios.store');
+            Route::get('inventarios/{inventario}', [InventarioController::class, 'show'])->name('inventarios.show');
+            Route::get('inventarios/{inventario}/conferencia', [InventarioController::class, 'conferencia'])->name('inventarios.conferencia');
+            Route::post('inventarios/{inventario}/conferir', [InventarioController::class, 'conferir'])->name('inventarios.conferir');
+            Route::post('inventarios/{inventario}/concluir', [InventarioController::class, 'concluir'])->name('inventarios.concluir');
+            Route::post('inventarios/{inventario}/setores', [InventarioController::class, 'corrigirSetores'])->name('inventarios.setores');
+        });
+
+        Route::post('/', [BemController::class, 'store'])->middleware('permission:patrimonio.cadastrar')->name('store');
+
+        Route::get('{bem}', [BemController::class, 'show'])->middleware('permission:patrimonio.visualizar')->name('show');
+        Route::get('{bem}/documentos/{documento}', [BemController::class, 'baixarDocumento'])->middleware('permission:patrimonio.visualizar')->name('documentos.baixar');
+        Route::delete('{bem}', [BemController::class, 'destroy'])->middleware('permission:patrimonio.deletar')->name('destroy');
+        Route::post('{bem}/baixar', [BemController::class, 'baixar'])->middleware('permission:patrimonio.deletar')->name('baixar');
+        Route::post('{bem}/venda', [BemController::class, 'lancarVenda'])->middleware('permission:financeiro.cadastrar')->name('venda');
+
+        Route::middleware('permission:patrimonio.editar')->group(function (): void {
+            Route::put('{bem}', [BemController::class, 'update'])->name('update');
+            Route::post('{bem}/transferir', [BemController::class, 'transferir'])->name('transferir');
+            Route::post('{bem}/emprestar', [BemController::class, 'emprestar'])->name('emprestar');
+            Route::post('{bem}/devolver', [BemController::class, 'devolver'])->name('devolver');
+            Route::post('{bem}/manutencao', [BemController::class, 'manutencao'])->name('manutencao');
+            Route::post('{bem}/anexos', [BemController::class, 'anexar'])->name('anexos');
+        });
     });
 
     // ---------------------------------------------------- Gabinete pastoral

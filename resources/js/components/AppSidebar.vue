@@ -54,6 +54,7 @@ import ebd from '@/routes/ebd';
 import financeiro from '@/routes/financeiro';
 import gabinete from '@/routes/gabinete';
 import infantil from '@/routes/infantil';
+import patrimonio from '@/routes/patrimonio';
 import pg from '@/routes/pg';
 import * as tarefas from '@/routes/tarefas';
 import * as transferencias from '@/routes/transferencias';
@@ -379,6 +380,21 @@ const itensDeGestao: NavItem[] = [
                 title: 'Manutenção',
                 href: manutencao.index(),
                 permission: 'manutencao.visualizar',
+            },
+            {
+                title: 'Patrimônio',
+                href: patrimonio.index(),
+                permission: 'patrimonio.visualizar',
+            },
+            {
+                title: 'Tombamento',
+                href: patrimonio.tombamento(),
+                permission: 'patrimonio.editar',
+            },
+            {
+                title: 'Categorias de bens',
+                href: patrimonio.categorias.index(),
+                permission: 'patrimonio.editar',
             },
             {
                 title: 'Cozinha (escala)',

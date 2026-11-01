@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
+    Boxes,
     Cake,
     CalendarDays,
     ChefHat,
@@ -47,6 +48,7 @@ defineProps<{
         saidas: number[];
     } | null;
     batismo: { em_aulas: number } | null;
+    patrimonio?: { ativos: number; aguardando: number };
     manutencao: {
         abertos: number;
         urgentes: number;
@@ -181,6 +183,17 @@ function direcaoDoDelta(delta: number): 'up' | 'down' | 'steady' {
                 :value="String(batismo.em_aulas)"
                 :icon="GraduationCap"
                 tone="purple"
+            />
+            <StatCard
+                v-if="patrimonio"
+                label="Bens em uso"
+                :value="String(patrimonio.ativos)"
+                :icon="Boxes"
+                :footer="
+                    patrimonio.aguardando > 0
+                        ? `${patrimonio.aguardando} aguardando tombamento`
+                        : undefined
+                "
             />
             <StatCard
                 v-if="manutencao"

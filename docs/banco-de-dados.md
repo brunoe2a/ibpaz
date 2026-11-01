@@ -260,6 +260,16 @@ só a frequência.
 
 Sem exclusão lógica: a exclusão de pessoa apaga as linhas de verdade (`VinculosDePessoa::APAGADAS`).
 
+## Patrimônio
+
+- `patrimonio_categorias`: nome, tipo, `vida_util_meses`, ativa.
+- `patrimonio_sequencias`: linha única com `ultimo`, contador das plaquetas.
+- `bens`: cadastro, aquisição, status, baixa (`baixado_em`, `motivo_baixa`, `valor_baixa`, `baixa_solicitada_por`, `lancamento_baixa_id`), `previsao_devolucao`, `lancamento_id`, `conta_pagar_id`, soft deletes.
+- `bem_fotos`, `bem_documentos`: `caminho`, `nome_original`, `enviado_por`.
+- `bem_movimentos`: tipo, origem e destino (setor, congregação, `destino_membro_id` ou `destino_pessoa`), data, previsão, observação, autor.
+- `inventarios` e `inventario_itens` (único por inventário e bem).
+- `chamados_manutencao.bem_id`, `financeiro_configuracoes.patrimonio_alcada_baixa` e `patrimonio_plano_venda_id`.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

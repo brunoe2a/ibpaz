@@ -7,6 +7,7 @@ use App\Enums\StatusChamado;
 use App\Exports\ChamadosManutencaoExport;
 use App\Http\Requests\ChamadoManutencaoRequest;
 use App\Http\Requests\MoverChamadoRequest;
+use App\Models\Bem;
 use App\Models\ChamadoAnexo;
 use App\Models\ChamadoManutencao;
 use App\Models\Congregacao;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Rules\CongregacaoPermitida;
 use App\Services\ArquivoDoSistema;
 use App\Services\MoverChamadoDeManutencao;
+use App\Services\Patrimonio\MovimentarBem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +34,7 @@ class ManutencaoController extends Controller
     public function __construct(
         private readonly ArquivoDoSistema $arquivos,
         private readonly MoverChamadoDeManutencao $movimentos,
+        private readonly MovimentarBem $bens,
     ) {}
 
     public function index(Request $request): Response
@@ -67,6 +70,9 @@ class ManutencaoController extends Controller
             'chamados' => $chamados,
             'filtros' => $filtros,
             'setores' => $this->setoresParaTela($request),
+            'bens' => array_values(Bem::query()->visiveisPara($request->user())->emUso()->orderBy('nome')->get(['id', 'nome', 'plaqueta', 'setor_id'])
+                ->map(fn (Bem $bem): array => ['value' => (string) $bem->id, 'label' => "{$bem->plaqueta} {$bem->nome}", 'setor_id' => $bem->setor_id])
+                ->all()),
             'congregacoes' => $this->congregacoes(),
             'responsaveis' => $this->responsaveis(),
             'opcoes' => [
@@ -148,7 +154,7 @@ class ManutencaoController extends Controller
 
     public function store(ChamadoManutencaoRequest $request): RedirectResponse
     {
-        $dados = $request->safe()->except(['fotos']);
+        $dados = $request->safe()->except(['fotos', 'bem_em_manutencao']);
 
         $chamado = DB::transaction(function () use ($request, $dados): ChamadoManutencao {
             $chamado = new ChamadoManutencao($dados);
@@ -158,6 +164,11 @@ class ManutencaoController extends Controller
 
             $this->guardarFotos($request, $chamado, 'antes');
             $this->movimentos->registrarAbertura($chamado, $request->user());
+
+            // So com a marca: chamado de ar barulhento nao tira o aparelho de uso.
+            if ($chamado->bem !== null && $request->boolean('bem_em_manutencao')) {
+                $this->bens->enviarParaManutencao($chamado->bem, $request->user(), "Chamado {$chamado->titulo}");
+            }
 
             return $chamado;
         });
@@ -172,7 +183,7 @@ class ManutencaoController extends Controller
         $this->garantirAcesso($request, $chamado);
 
         DB::transaction(function () use ($request, $chamado): void {
-            $chamado->update($request->safe()->except(['fotos']));
+            $chamado->update($request->safe()->except(['fotos', 'bem_em_manutencao']));
             $this->guardarFotos($request, $chamado, 'antes');
         });
 
@@ -305,6 +316,12 @@ class ManutencaoController extends Controller
     {
         abort_unless($request->user()->can('manutencao.deletar'), 403);
         $this->garantirAcessoAoSetor($request, $setor);
+
+        if ($setor->temBens()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'O setor tem bens do patrimônio. Transfira os bens antes.']);
+
+            return back();
+        }
 
         if ($setor->chamados()->exists()) {
             $setor->update(['ativo' => false]);

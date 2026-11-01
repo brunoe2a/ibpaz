@@ -35,6 +35,9 @@ class ChamadoManutencaoRequest extends FormRequest
                     'O setor selecionado é de outra congregação.',
                 ),
             ],
+            // O bem tem de estar no setor escolhido.
+            'bem_id' => ['nullable', 'integer', Rule::exists('bens', 'id')->where('setor_id', $this->integer('setor_id'))->whereNull('deleted_at')],
+            'bem_em_manutencao' => ['boolean'],
             'titulo' => ['required', 'string', 'max:255'],
             'descricao' => ['nullable', 'string', 'max:2000'],
             'prioridade' => ['required', Rule::enum(PrioridadeChamado::class)],

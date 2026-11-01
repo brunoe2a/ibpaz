@@ -14,8 +14,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $alcada_aprovacao
  * @property array<int|string, array<string, int|null>>|null $contas_padrao por congregacao e forma
  * @property array<string, array<string, string>>|null $planos_por_categoria
+ * @property string|null $patrimonio_alcada_baixa
+ * @property int|null $patrimonio_plano_venda_id
  */
-#[Fillable(['data_inicio', 'alcada_aprovacao', 'contas_padrao', 'planos_por_categoria'])]
+#[Fillable(['data_inicio', 'alcada_aprovacao', 'contas_padrao', 'planos_por_categoria', 'patrimonio_alcada_baixa', 'patrimonio_plano_venda_id'])]
 class FinanceiroConfiguracao extends Model
 {
     protected $table = 'financeiro_configuracoes';

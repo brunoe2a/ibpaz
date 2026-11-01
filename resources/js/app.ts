@@ -16,6 +16,9 @@ createInertiaApp({
         switch (true) {
             case name.startsWith('auth/'):
                 return AuthLayout;
+            // Tela cheia no celular, sem menu em volta da camera.
+            case name === 'Patrimonio/Conferencia':
+                return [];
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
             default:

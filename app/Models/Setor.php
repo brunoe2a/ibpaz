@@ -58,6 +58,12 @@ class Setor extends Model
         return $this->hasMany(ChamadoManutencao::class);
     }
 
+    /** Conta tambem o bem excluido: a plaqueta dele continua apontando para ca. */
+    public function temBens(): bool
+    {
+        return Bem::withTrashed()->where('setor_id', $this->id)->exists();
+    }
+
     /**
      * @param  Builder<self>  $query
      */

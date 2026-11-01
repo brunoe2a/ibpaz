@@ -23,6 +23,7 @@ import ItemDeAcao from '@/components/ItemDeAcao.vue';
 import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
 import PageHero from '@/components/PageHero.vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import Paginacao from '@/components/Paginacao.vue';
 import type { LinkPaginacao } from '@/components/Paginacao.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -81,6 +82,7 @@ const props = defineProps<{
         ate: string;
     };
     setores: Setor[];
+    bens: { value: string; label: string; setor_id: number | null }[];
     congregacoes: OpcaoCongregacao[];
     responsaveis: { value: string; label: string }[];
     opcoes: {
@@ -145,6 +147,8 @@ const modalChamado = ref(false);
 const formChamado = useForm({
     congregacao_id: null as number | null,
     setor_id: null as string | null,
+    bem_id: null as string | null,
+    bem_em_manutencao: false,
     titulo: '',
     descricao: null as string | null,
     prioridade: 'media',
@@ -167,6 +171,10 @@ function selecionarFotos(evento: Event): void {
         (evento.target as HTMLInputElement).files ?? [],
     );
 }
+
+const bensDoSetor = computed(() =>
+    props.bens.filter((bem) => String(bem.setor_id) === formChamado.setor_id),
+);
 
 function salvarChamado(): void {
     formChamado.post(manutencaoRoutes.store.url(), {
@@ -542,6 +550,22 @@ const opcoesDeSetor = computed(() => opcoesPorNome(props.setores));
                     :error="formChamado.errors.setor_id"
                 />
             </div>
+
+            <template v-if="bensDoSetor.length > 0">
+                <CampoSelect
+                    v-model="formChamado.bem_id"
+                    label="Bem"
+                    :opcoes="bensDoSetor"
+                    rotulo-vazio="Nenhum bem específico"
+                    :error="formChamado.errors.bem_id"
+                />
+                <CheckboxField
+                    v-if="formChamado.bem_id"
+                    v-model="formChamado.bem_em_manutencao"
+                    label="Tirar o bem de uso"
+                    description="Só marque se o bem parou. Um ruído não tira o aparelho de uso."
+                />
+            </template>
 
             <CampoArea
                 v-model="formChamado.descricao"

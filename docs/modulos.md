@@ -297,6 +297,18 @@ A secretaria (`gabinete-agenda`) marca, remarca e cancela vendo dia, hora, nome 
 
 Excluir uma pessoa apaga agendamentos, atendimentos e acompanhamentos dela, e a reserva na agenda. Pastor desligado perde o acesso no ato. O administrador transfere os registros para outro pastor em uma tela que mostra só a quantidade.
 
+## Patrimônio
+
+Cadastro de bens com plaqueta (`IBP-000123`), QR, fotos, documentos, movimentos e inventário. A plaqueta sai de um contador próprio dentro de transação com trava, então bem excluído nunca devolve o número. O QR leva só a URL `/patrimonio/plaqueta/{plaqueta}`, que exige login.
+
+Compra realizada em conta do plano com `imobilizado` aparece em Aguardando tombamento. A fila não é uma tabela: sai da consulta ao livro-caixa dos lançamentos que ainda não têm bem. Quem tomba escolhe nome, categoria, setor e unidades. O valor é rateado com a sobra dos centavos na última unidade, e a trava no lançamento impede tombar duas vezes. Se a conta a pagar for estornada e paga de novo, o novo lançamento não volta à fila. O estorno de bem já tombado avisa a equipe do patrimônio e mantém o bem.
+
+Todo movimento (transferência, empréstimo, devolução, manutenção, retorno, baixa) grava histórico e muda o bem na mesma transação, em `MovimentarBem`. Baixa exige motivo. Acima da alçada (padrão R$ 1.000,00, em Categorias de bens) fica pedida até outra pessoa aprovar. Venda gera a entrada na tesouraria por um botão, uma vez só.
+
+Inventário fotografa os bens na abertura. A conferência por QR grava `outro_setor` sem mudar o cadastro, e concluir marca o resto como `nao_encontrado` sem baixar nada. O relatório de divergências tem ação em lote para atualizar o setor. Depreciação linear só para relatório.
+
+Chamado ganha `bem_id`. O bem só sai de uso se a pessoa marcar. Setor com bem não pode ser excluído. Valor de aquisição só para quem tem `patrimonio.editar` ou `financeiro.visualizar`. Líder vê os bens do próprio departamento.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em
