@@ -145,7 +145,10 @@ class PortariaTest extends TestCase
         $evento = $this->evento();
         $codigo = $this->codigo($this->inscricao($evento));
 
-        $resultado = $this->ler($evento, substr($codigo, 0, -1).'0');
+        // A assinatura é hexadecimal: se já termina em 0, trocar por 0 não forja nada.
+        $forjado = substr($codigo, 0, -1).(str_ends_with($codigo, '0') ? '1' : '0');
+
+        $resultado = $this->ler($evento, $forjado);
 
         $this->assertSame('recusado', $resultado['veredito']);
         $this->assertNull($resultado['nome']);
