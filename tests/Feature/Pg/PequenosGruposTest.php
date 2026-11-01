@@ -15,6 +15,7 @@ use App\Models\PgParticipante;
 use App\Models\PgRede;
 use App\Models\PgRegiao;
 use App\Models\PgReuniao;
+use App\Models\PgTema;
 use App\Models\User;
 use App\Models\Visitante;
 use App\Services\DispararLembretes;
@@ -446,5 +447,65 @@ class PequenosGruposTest extends TestCase
 
         $this->actingAs($admin)->get(route('pg.show', $this->grupo))->assertOk()
             ->assertInertia(fn ($pagina) => $pagina->has('regioes', 1)->has('publicos', 5)->where('grupo.regiao_id', $this->regiao->id));
+    }
+
+    public function test_gestao_abre_o_formulario_preenchido_para_corrigir(): void
+    {
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Saiu Depois')->id, 'entrada' => '2026-01-01', 'saida' => '2026-11-12']);
+        $this->pgs->lancar($this->grupo, $this->dados(['pedidos_oracao' => 'Pedido sigiloso']), [$presente->id], $this->membroUsuario());
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->get(route('pg.reunioes.lancar', [$this->grupo, 'data' => '2026-11-11']))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Pg/LancarRelatorio')
+                ->where('inicial.crentes_maiores_12', 3)
+                ->where('inicial.pedidos_oracao', 'Pedido sigiloso')
+                ->where('inicial.presentes', [$presente->id])
+                ->has('participantes', 1));
+    }
+
+    public function test_quem_nao_ve_o_sigilo_corrige_sem_apagar_o_que_nao_viu(): void
+    {
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui')->id, 'entrada' => '2026-01-01']);
+        $reuniao = $this->pgs->lancar($this->grupo, $this->dados(['pedidos_oracao' => 'Pedido sigiloso', 'obs_presenca' => 'Observação sigilosa']), [$presente->id], $this->membroUsuario());
+        $auxiliar = $this->lider(papel: 'auxiliar');
+
+        $this->actingAs($auxiliar)->post(route('portal.pg.lancar', $this->grupo), $this->dados(['crentes_maiores_12' => 9]))->assertSessionHasNoErrors();
+
+        $reuniao->refresh();
+        $this->assertSame(12, $reuniao->total);
+        $this->assertSame('Pedido sigiloso', $reuniao->pedidos_oracao);
+        $this->assertSame('Observação sigilosa', $reuniao->obs_presenca);
+        $this->assertSame(1, $reuniao->presencas()->count());
+    }
+
+    public function test_formulario_de_correcao_nao_entrega_sigilo_a_quem_nao_ve(): void
+    {
+        $this->pgs->lancar($this->grupo, $this->dados(['pedidos_oracao' => 'Pedido sigiloso', 'obs_presenca' => 'Observação sigilosa']), [], $this->membroUsuario());
+        $usuario = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $usuario->givePermissionTo('pequenos-grupos.cadastrar');
+
+        $this->actingAs($usuario)->get(route('pg.reunioes.lancar', [$this->grupo, 'data' => '2026-11-11']))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->where('ve_oracao', false)->where('inicial.pedidos_oracao', null)->where('inicial.obs_presenca', null));
+    }
+
+    public function test_formulario_e_lancamento_ficam_dentro_da_congregacao(): void
+    {
+        $alheia = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR, ['congregacao_id' => $this->filial->id]);
+        $alheia->syncRoles(Permissoes::PAPEL_SECRETARIA);
+        $alheia->givePermissionTo('pequenos-grupos.cadastrar');
+
+        $this->actingAs($alheia->fresh())->get(route('pg.reunioes.lancar', $this->grupo))->assertForbidden();
+        $this->actingAs($alheia->fresh())->post(route('pg.reunioes.store', $this->grupo), $this->dados())->assertForbidden();
+    }
+
+    public function test_tema_de_outra_congregacao_nao_entra_no_relatorio(): void
+    {
+        $tema = PgTema::create(['congregacao_id' => $this->filial->id, 'data' => '2026-11-01', 'titulo' => 'Alheio']);
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->post(route('pg.reunioes.store', $this->grupo), $this->dados(['tema_id' => $tema->id]))->assertSessionHasErrors('tema_id');
+        $this->assertSame(0, PgReuniao::count());
     }
 }

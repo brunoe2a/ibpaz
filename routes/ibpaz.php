@@ -838,6 +838,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::post('temas', [PgController::class, 'guardarTema'])->name('temas.store');
             Route::post('{grupo}/lideres', [PgController::class, 'guardarLider'])->whereNumber('grupo')->name('lideres.store');
             Route::post('{grupo}/participantes', [PgController::class, 'guardarParticipante'])->whereNumber('grupo')->name('participantes.store');
+            Route::get('{grupo}/reunioes/lancar', [PgController::class, 'formularioDeRelatorio'])->whereNumber('grupo')->name('reunioes.lancar');
             Route::post('{grupo}/reunioes', [PgController::class, 'lancar'])->whereNumber('grupo')->name('reunioes.store');
         });
 

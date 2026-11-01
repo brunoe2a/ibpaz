@@ -9,9 +9,7 @@ use App\Models\PequenoGrupo;
 use App\Models\PgParticipante;
 use App\Models\PgRegiao;
 use App\Models\PgReuniao;
-use App\Models\PgTema;
 use App\Models\Visitante;
-use App\Services\ArquivoDoSistema;
 use App\Services\Pg\AcessoAoPg;
 use App\Services\Pg\PequenosGrupos;
 use App\Services\Pg\RelatoriosDePg;
@@ -28,7 +26,6 @@ class PortalPgController extends Controller
         private readonly AcessoAoPg $acesso,
         private readonly PequenosGrupos $pgs,
         private readonly RelatoriosDePg $relatorios,
-        private readonly ArquivoDoSistema $arquivos,
     ) {}
 
     public function grupo(Request $request, PequenoGrupo $grupo): Response
@@ -39,28 +36,13 @@ class PortalPgController extends Controller
         $hoje = now('America/Cuiaba')->toDateString();
         $veOracao = $this->acesso->vePedidosDeOracao($usuario, $grupo);
 
-        $participantes = $grupo->participantes()->whereNull('saida')
-            ->with(['membro:id,nome,batismo_data,data_nascimento', 'visitante:id,nome,data_nascimento'])
-            ->get()
-            ->sortBy(fn (PgParticipante $p): string => (string) $p->pessoaNome());
-
         return Inertia::render('Portal/PgGrupo', [
             'grupo' => $grupo->only(['id', 'nome']),
             'pode_lancar' => $this->acesso->podeLancar($usuario, $grupo),
             'hoje' => $hoje,
             'sugestao_de_data' => $this->pgs->ultimaData($grupo) ?? $hoje,
-            'participantes' => array_values($participantes->map(fn (PgParticipante $p): array => [
-                'id' => $p->id,
-                'nome' => $p->pessoaNome(),
-                'batizado' => $p->batizado(),
-                'menor_12' => $p->menorDe12($hoje),
-            ])->all()),
-            'temas' => PgTema::query()->where('congregacao_id', $grupo->congregacao_id)->latest('data')->limit(12)->get()
-                ->map(fn (PgTema $t): array => [
-                    'value' => (string) $t->id,
-                    'label' => $t->titulo,
-                    'material_url' => $this->arquivos->url($t->material_pdf),
-                ])->all(),
+            'participantes' => $this->relatorios->participantesDoFormulario($grupo, $hoje),
+            'temas' => $this->relatorios->temasDoFormulario($grupo->congregacao_id, 12),
             'reunioes' => $grupo->reunioes()->with('tema:id,titulo')->latest('data')->limit(20)->get()
                 ->map(fn (PgReuniao $r): array => [
                     'id' => $r->id,
@@ -77,7 +59,13 @@ class PortalPgController extends Controller
     {
         abort_unless($this->acesso->podeLancar($request->user(), $grupo), 404);
 
-        $this->pgs->lancar($grupo, PgController::validarReuniao($request), array_map('intval', (array) $request->input('presentes', [])), $request->user());
+        $this->pgs->lancar(
+            $grupo,
+            PgController::validarReuniao($request),
+            array_map('intval', (array) $request->input('presentes', [])),
+            $request->user(),
+            veSigilo: $this->acesso->vePedidosDeOracao($request->user(), $grupo),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Relatório enviado.']);
 

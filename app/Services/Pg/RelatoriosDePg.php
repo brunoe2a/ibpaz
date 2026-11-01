@@ -5,12 +5,55 @@ namespace App\Services\Pg;
 use App\Models\PequenoGrupo;
 use App\Models\PgParticipante;
 use App\Models\PgReuniao;
+use App\Models\PgTema;
+use App\Services\ArquivoDoSistema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class RelatoriosDePg
 {
-    public function __construct(private readonly PequenosGrupos $pgs) {}
+    public function __construct(
+        private readonly PequenosGrupos $pgs,
+        private readonly ArquivoDoSistema $arquivos,
+    ) {}
+
+    /** @return list<array<string, int|string|null>> */
+    public function temasDoFormulario(int $congregacaoId, int $limite): array
+    {
+        return array_values(PgTema::query()->where('congregacao_id', $congregacaoId)->latest('data')->limit($limite)->get()
+            ->map(fn (PgTema $t): array => [
+                'value' => (string) $t->id,
+                'label' => $t->titulo,
+                'material_url' => $this->arquivos->url($t->material_pdf),
+            ])->all());
+    }
+
+    /**
+     * Quem nao tinha saido do PG naquela data, mais quem ja consta como presente: sem
+     * isso, corrigir um relatorio antigo apagaria a presenca de quem saiu depois. A
+     * entrada nao filtra, porque o visitante e cadastrado depois da reuniao em que veio.
+     *
+     * @param  list<int>  $presentes
+     * @return list<array{id: int, nome: string|null, batizado: bool, menor_12: bool}>
+     */
+    public function participantesDoFormulario(PequenoGrupo $grupo, string $data, array $presentes = []): array
+    {
+        $participantes = $grupo->participantes()
+            ->where(fn (Builder $q) => $q
+                ->whereNull('saida')
+                ->orWhereDate('saida', '>', $data)
+                ->orWhereIn('id', $presentes))
+            ->with(['membro:id,nome,batismo_data,data_nascimento', 'visitante:id,nome,data_nascimento'])
+            ->get()
+            ->sortBy(fn (PgParticipante $p): string => (string) $p->pessoaNome());
+
+        return array_values($participantes->map(fn (PgParticipante $p): array => [
+            'id' => $p->id,
+            'nome' => $p->pessoaNome(),
+            'batizado' => $p->batizado(),
+            'menor_12' => $p->menorDe12($data),
+        ])->all());
+    }
 
     /** @return array<string, int|float> */
     public function painel(?int $congregacaoId): array

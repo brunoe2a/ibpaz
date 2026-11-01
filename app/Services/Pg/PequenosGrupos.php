@@ -6,6 +6,7 @@ use App\Models\PequenoGrupo;
 use App\Models\PgLider;
 use App\Models\PgParticipante;
 use App\Models\PgReuniao;
+use App\Models\PgTema;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -23,11 +24,13 @@ class PequenosGrupos
      *
      * @param  array<string, mixed>  $dados
      * @param  array<int, int>  $presentes  participantes
+     * @param  bool  $veSigilo  se quem lanca le pedidos, observacao de presenca e lista de presentes
      */
-    public function lancar(PequenoGrupo $grupo, array $dados, array $presentes, User $usuario, bool $semPrazo = false): PgReuniao
+    public function lancar(PequenoGrupo $grupo, array $dados, array $presentes, User $usuario, bool $semPrazo = false, bool $veSigilo = true): PgReuniao
     {
         $data = (string) $dados['data_reuniao'];
         $this->garantirPrazo($data, $semPrazo);
+        $this->garantirTema($grupo, $dados['tema_id'] ?? null);
 
         $realizada = (bool) ($dados['realizada'] ?? true);
 
@@ -41,9 +44,18 @@ class PequenosGrupos
             $contadores[$campo] = $realizada ? (int) ($dados[$campo] ?? 0) : 0;
         }
 
-        return DB::transaction(function () use ($grupo, $dados, $data, $realizada, $contadores, $presentes, $usuario): PgReuniao {
+        return DB::transaction(function () use ($grupo, $dados, $data, $realizada, $contadores, $presentes, $usuario, $veSigilo): PgReuniao {
             $reuniao = PgReuniao::query()->where('pequeno_grupo_id', $grupo->id)->whereDate('data', $data)->first()
                 ?? new PgReuniao(['pequeno_grupo_id' => $grupo->id, 'data' => $data]);
+
+            // Quem nao le o que esta gravado corrige no escuro: o que veio em branco
+            // fica como estava, senao a correcao apagaria o texto de outra pessoa.
+            $manter = ! $veSigilo && $reuniao->exists;
+            $sigilo = fn (string $campo): ?string => match (true) {
+                ! $realizada => null,
+                $manter && blank($dados[$campo] ?? null) => $reuniao->getAttribute($campo),
+                default => $dados[$campo] ?? null,
+            };
 
             $reuniao->fill([
                 ...$contadores,
@@ -52,11 +64,15 @@ class PequenosGrupos
                 'tema_id' => $dados['tema_id'] ?? null,
                 'tema_livre' => $dados['tema_livre'] ?? null,
                 'total' => array_sum($contadores),
-                'obs_presenca' => $realizada ? ($dados['obs_presenca'] ?? null) : null,
+                'obs_presenca' => $sigilo('obs_presenca'),
                 'obs_licao' => $realizada ? ($dados['obs_licao'] ?? null) : null,
-                'pedidos_oracao' => $realizada ? ($dados['pedidos_oracao'] ?? null) : null,
+                'pedidos_oracao' => $sigilo('pedidos_oracao'),
                 'lancado_por' => $usuario->id,
             ])->save();
+
+            if ($manter && $realizada && $presentes === []) {
+                return $reuniao;
+            }
 
             $validos = $realizada
                 ? PgParticipante::query()->where('pequeno_grupo_id', $grupo->id)->whereIn('id', $presentes)->pluck('id')
@@ -193,6 +209,14 @@ class PequenosGrupos
         $hoje = CarbonImmutable::parse($this->hoje());
 
         return ($hoje->dayOfWeek === $grupo->dia_semana ? $hoje : $hoje->previous($grupo->dia_semana))->toDateString();
+    }
+
+    /** `exists` prova que o tema existe, nao que ele e desta congregacao. */
+    private function garantirTema(PequenoGrupo $grupo, mixed $temaId): void
+    {
+        if ($temaId !== null && ! PgTema::query()->where('congregacao_id', $grupo->congregacao_id)->whereKey($temaId)->exists()) {
+            throw ValidationException::withMessages(['tema_id' => 'Este tema é de outra congregação.']);
+        }
     }
 
     private function garantirPrazo(string $data, bool $semPrazo): void

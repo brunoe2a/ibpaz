@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Pencil } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 import Abas from '@/components/Abas.vue';
@@ -204,6 +204,13 @@ function encerrar(): void {
         >
             <template #actions>
                 <StatusTag tone="info">{{ grupo.status_rotulo }}</StatusTag>
+                <Link
+                    v-if="pode('pequenos-grupos.cadastrar')"
+                    :href="pg.reunioes.lancar.url(grupo.id)"
+                    class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium"
+                >
+                    Lançar relatório
+                </Link>
                 <button
                     v-if="pode('pequenos-grupos.editar')"
                     type="button"
@@ -281,7 +288,18 @@ function encerrar(): void {
                                 }}
                             </td>
                             <td class="text-right">{{ reuniao.total }}</td>
-                            <td class="text-right">
+                            <td class="text-right whitespace-nowrap">
+                                <Link
+                                    v-if="pode('pequenos-grupos.cadastrar')"
+                                    :href="
+                                        pg.reunioes.lancar.url(grupo.id, {
+                                            query: { data: reuniao.data },
+                                        })
+                                    "
+                                    class="mr-3 text-[13px] font-medium text-primary"
+                                >
+                                    Corrigir
+                                </Link>
                                 <a
                                     :href="
                                         pg.reunioes.pdf.url({

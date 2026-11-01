@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pg;
 use App\Enums\StatusMembro;
 use App\Exports\TabelaExport;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Pg\Concerns\RecorteDoPg;
 use App\Models\Congregacao;
 use App\Models\Membro;
 use App\Models\PequenoGrupo;
@@ -14,14 +15,12 @@ use App\Models\PgRede;
 use App\Models\PgRegiao;
 use App\Models\PgReuniao;
 use App\Models\PgTema;
-use App\Models\User;
 use App\Rules\CongregacaoPermitida;
 use App\Rules\PertenceAMesmaCongregacao;
 use App\Services\ArquivoDoSistema;
 use App\Services\Pg\AcessoAoPg;
 use App\Services\Pg\PequenosGrupos;
 use App\Services\Pg\RelatoriosDePg;
-use App\Services\RecorteDeLider;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -35,11 +34,12 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PgController extends Controller
 {
+    use RecorteDoPg;
+
     public function __construct(
         private readonly PequenosGrupos $pgs,
         private readonly RelatoriosDePg $relatorios,
         private readonly AcessoAoPg $acesso,
-        private readonly RecorteDeLider $recorte,
         private readonly ArquivoDoSistema $arquivos,
     ) {}
 
@@ -238,11 +238,49 @@ class PgController extends Controller
     {
         $this->garantirGrupo($request, $grupo);
 
-        $this->pgs->lancar($grupo, self::validarReuniao($request), array_map('intval', (array) $request->input('presentes', [])), $request->user(), semPrazo: true);
+        $this->pgs->lancar(
+            $grupo,
+            self::validarReuniao($request),
+            array_map('intval', (array) $request->input('presentes', [])),
+            $request->user(),
+            semPrazo: true,
+            veSigilo: $this->acesso->vePedidosDeOracao($request->user(), $grupo),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Relatório lançado.']);
 
-        return back();
+        return redirect()->route('pg.show', $grupo);
+    }
+
+    /**
+     * Lancar ou corrigir: corrigir e relancar a mesma data, entao a tela e uma so.
+     * Trocar a data recarrega, para mostrar o que ja esta gravado naquele dia.
+     */
+    public function formularioDeRelatorio(Request $request, PequenoGrupo $grupo): Response
+    {
+        $this->garantirGrupo($request, $grupo);
+
+        $hoje = now('America/Cuiaba')->toDateString();
+        $data = $request->validate(['data' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.$hoje]])['data'] ?? $this->pgs->ultimaData($grupo) ?? $hoje;
+        $veOracao = $this->acesso->vePedidosDeOracao($request->user(), $grupo);
+
+        $reuniao = $grupo->reunioes()->whereDate('data', $data)->first();
+        /** @var list<int> $presentes */
+        $presentes = $reuniao?->presencas()->pluck('participante_id')->all() ?? [];
+
+        return inertia('Pg/LancarRelatorio', [
+            'grupo' => $grupo->only(['id', 'nome']),
+            'data' => $data,
+            've_oracao' => $veOracao,
+            'participantes' => $this->relatorios->participantesDoFormulario($grupo, $data, $presentes),
+            'temas' => $this->relatorios->temasDoFormulario($grupo->congregacao_id, 100),
+            'inicial' => $reuniao === null ? null : [
+                ...$reuniao->only(['realizada', 'motivo_nao_realizada', 'tema_id', 'tema_livre', 'crentes_maiores_12', 'crentes_menores_12', 'nao_crentes_maiores_12', 'nao_crentes_menores_12', 'obs_licao']),
+                'obs_presenca' => $veOracao ? $reuniao->obs_presenca : null,
+                'pedidos_oracao' => $veOracao ? $reuniao->pedidos_oracao : null,
+                'presentes' => $veOracao ? $presentes : [],
+            ],
+        ]);
     }
 
     public function organizacao(Request $request): Response
@@ -505,40 +543,9 @@ class PgController extends Controller
     }
 
     /** @return list<array{value: string, label: string}> */
-    private function opcoesDeRegiao(User $usuario): array
-    {
-        return array_values(PgRegiao::query()
-            ->whereHas('rede', fn (Builder $q) => $q->when(! $usuario->veTodasCongregacoes(), fn (Builder $r) => $r->where('congregacao_id', $usuario->congregacao_id)))
-            ->orderBy('nome')
-            ->get()
-            ->map(fn (PgRegiao $r): array => ['value' => (string) $r->id, 'label' => $r->nome])
-            ->all());
-    }
-
-    /** @return list<array{value: string, label: string}> */
     private function membros(?int $congregacao): array
     {
         return array_values(Membro::query()->where('congregacao_id', $congregacao)->where('status', StatusMembro::Ativo)->orderBy('nome')->get(['id', 'nome'])
             ->map(fn (Membro $m): array => ['value' => (string) $m->id, 'label' => $m->nome])->all());
-    }
-
-    private function congregacaoDaTela(Request $request): ?int
-    {
-        $usuario = $request->user();
-
-        return $usuario->veTodasCongregacoes()
-            ? ($request->integer('congregacao_id') ?: Congregacao::sede()?->id)
-            : $usuario->congregacao_id;
-    }
-
-    private function garantirRecorte(Request $request): void
-    {
-        abort_unless($this->recorte->permite($request->user(), AcessoAoPg::DEPARTAMENTO), 403);
-    }
-
-    private function garantirGrupo(Request $request, PequenoGrupo $grupo): void
-    {
-        $this->garantirRecorte($request);
-        abort_unless(PequenoGrupo::query()->visiveisPara($request->user())->whereKey($grupo->id)->exists(), 403);
     }
 }
