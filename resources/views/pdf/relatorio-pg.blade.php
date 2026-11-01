@@ -19,6 +19,8 @@
     <div class="documento">Relatório de {{ $reuniao->data->format('d/m/Y') }}</div>
 </div>
 
+<p>Líder: {{ $lider ?? 'Não informado' }}</p>
+
 @if ($reuniao->realizada)
     <p>Tema: {{ $reuniao->tema->titulo ?? $reuniao->tema_livre ?? 'Não informado' }}</p>
     <table class="l">
@@ -29,6 +31,10 @@
             <td>{{ $reuniao->total }}</td>
         </tr>
     </table>
+    @if ($presentes !== [])
+        <h3>Presentes ({{ count($presentes) }})</h3>
+        <p>{{ implode(', ', $presentes) }}</p>
+    @endif
     @if ($reuniao->obs_licao)
         <h3>Impressões sobre a lição</h3>
         <p>{{ $reuniao->obs_licao }}</p>

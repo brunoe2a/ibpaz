@@ -616,4 +616,29 @@ class PequenosGruposTest extends TestCase
             ->get(route('pg.lideres.index'))
             ->assertInertia(fn ($p) => $p->where('lideres.total', 1)->where('lideres.data.0.nome', 'Fora'));
     }
+
+    public function test_pdf_traz_lider_da_data_e_presentes_so_para_quem_ve(): void
+    {
+        $antigo = $this->membro('Titular Antigo');
+        PgLider::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $antigo->id, 'papel' => 'lider', 'inicio' => '2026-01-01', 'fim' => '2026-11-12']);
+        PgLider::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Titular Novo')->id, 'papel' => 'lider', 'inicio' => '2026-11-12']);
+        $reuniao = $this->reuniaoComOracao();
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui Presente')->id, 'entrada' => '2026-01-01']);
+        $reuniao->presencas()->create(['participante_id' => $presente->id]);
+        $this->grupo->load('lideres.membro');
+
+        $this->assertSame('Titular Antigo', $this->grupo->liderEm('2026-11-11')?->membro?->nome);
+        $this->assertSame('Titular Novo', $this->grupo->liderEm('2026-11-13')?->membro?->nome);
+
+        $html = fn (bool $ve): string => view('pdf.relatorio-pg', [
+            'reuniao' => $reuniao, 'grupo' => $this->grupo, 'lider' => 'Titular Antigo', 'veOracao' => $ve,
+            'presentes' => $ve ? $reuniao->load(PgReuniao::COM_PRESENTES)->nomesDosPresentes() : [],
+        ])->render();
+
+        $this->assertStringContainsString('Rui Presente', $html(true));
+        $this->assertStringContainsString('Titular Antigo', $html(false));
+        $this->assertStringNotContainsString('Rui Presente', $html(false));
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))->get(route('pg.reunioes.pdf', [$this->grupo, $reuniao]))->assertOk();
+    }
 }

@@ -834,7 +834,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::get('consolidado', [PgController::class, 'consolidadoPdf'])->name('consolidado');
             Route::get('excel', [PgController::class, 'excel'])->name('excel');
             Route::get('{grupo}', [PgController::class, 'show'])->whereNumber('grupo')->name('show');
-            Route::get('{grupo}/reunioes/{reuniao}/pdf', [PgController::class, 'relatorioPdf'])->whereNumber('grupo')->name('reunioes.pdf');
+            Route::get('{grupo}/reunioes/{reuniao}/pdf', [PgController::class, 'relatorioPdf'])->whereNumber('grupo')->middleware('throttle:relatorios')->name('reunioes.pdf');
         });
 
         Route::middleware('permission:pequenos-grupos.cadastrar')->group(function (): void {
@@ -1045,7 +1045,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
         Route::post('pg/{grupo}/reunioes', [PortalPgController::class, 'lancar'])->name('pg.lancar');
         Route::post('pg/{grupo}/visitantes', [PortalPgController::class, 'guardarVisitante'])->name('pg.visitantes');
         Route::post('pg/{grupo}/participantes/{participante}/saida', [PortalPgController::class, 'registrarSaida'])->name('pg.saida');
-        Route::get('pg/{grupo}/reunioes/{reuniao}/pdf', [PortalPgController::class, 'relatorioPdf'])->name('pg.pdf');
+        Route::get('pg/{grupo}/reunioes/{reuniao}/pdf', [PortalPgController::class, 'relatorioPdf'])->middleware('throttle:relatorios')->name('pg.pdf');
         Route::get('ebd/{classe}', [PortalEbdController::class, 'classe'])->name('ebd.classe');
         Route::post('ebd/{classe}/chamada', [PortalEbdController::class, 'chamada'])->name('ebd.chamada');
         Route::post('ebd/{classe}/matriculas', [PortalEbdController::class, 'matricular'])->name('ebd.matricular');

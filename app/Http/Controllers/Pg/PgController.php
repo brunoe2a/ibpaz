@@ -445,9 +445,18 @@ class PgController extends Controller
 
     public static function pdfDaReuniao(PgReuniao $reuniao, PequenoGrupo $grupo, bool $veOracao): HttpResponse
     {
+        $grupo->loadMissing('lideres.membro:id,nome');
+
+        // Lista de presentes tem a mesma regra de obs_presenca: sem acesso, nem carrega.
+        if ($veOracao) {
+            $reuniao->load(PgReuniao::COM_PRESENTES);
+        }
+
         return Pdf::loadView('pdf.relatorio-pg', [
             'reuniao' => $reuniao->load(['tema:id,titulo']),
             'grupo' => $grupo,
+            'lider' => $grupo->liderEm($reuniao->data->toDateString())?->membro?->nome,
+            'presentes' => $veOracao ? $reuniao->nomesDosPresentes() : [],
             'veOracao' => $veOracao,
         ])->setPaper('a4')->download("relatorio-pg-{$reuniao->id}.pdf");
     }
