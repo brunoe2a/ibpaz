@@ -557,4 +557,63 @@ class PequenosGruposTest extends TestCase
         $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]))
             ->get(route('pg.relatorios.show', $reuniao))->assertForbidden();
     }
+
+    public function test_lista_de_participantes_calcula_ultima_reuniao_e_destaca_quem_sumiu(): void
+    {
+        $sumiu = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Sumido')->id, 'entrada' => '2026-01-01', 'observacoes' => 'Nota sigilosa']);
+        $veio = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Veio')->id, 'entrada' => '2026-01-01']);
+        PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Novato')->id, 'entrada' => '2026-11-10']);
+        PgParticipante::create(['pequeno_grupo_id' => $this->grupoDaFilial()->id, 'membro_id' => $this->membro('Alheio')->id, 'entrada' => '2026-01-01']);
+        PgReuniao::create(['pequeno_grupo_id' => $this->grupo->id, 'data' => '2026-10-17'])->presencas()->create(['participante_id' => $veio->id]);
+        PgReuniao::create(['pequeno_grupo_id' => $this->grupo->id, 'data' => '2026-10-16'])->presencas()->create(['participante_id' => $sumiu->id]);
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->sede->id]);
+
+        $this->actingAs($secretaria)->get(route('pg.participantes.index'))
+            ->assertInertia(fn ($p) => $p->component('Pg/Participantes')->where('participantes.total', 3)
+                ->where('participantes.data.0.nome', 'Novato')->where('participantes.data.0.ausente', false)->where('participantes.data.0.ultima_reuniao', null)
+                ->where('participantes.data.1.nome', 'Sumido')->where('participantes.data.1.ausente', true)->where('participantes.data.1.ultima_reuniao', '2026-10-16')
+                ->where('participantes.data.1.observacoes', null)
+                ->where('participantes.data.2.nome', 'Veio')->where('participantes.data.2.ausente', false));
+
+        $this->actingAs($secretaria)->get(route('pg.participantes.index', ['busca' => 'Sumi']))
+            ->assertInertia(fn ($p) => $p->where('participantes.total', 1));
+        $this->actingAs($secretaria)->get(route('pg.participantes.index', ['busca' => '_']))
+            ->assertInertia(fn ($p) => $p->where('participantes.total', 0));
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]))
+            ->get(route('pg.participantes.index'))
+            ->assertInertia(fn ($p) => $p->where('participantes.total', 1)->where('participantes.data.0.nome', 'Alheio'));
+    }
+
+    public function test_observacao_do_participante_e_de_quem_administra_e_nao_cruza_congregacao(): void
+    {
+        $participante = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui')->id, 'entrada' => '2026-01-01']);
+        $dados = ['observacoes' => 'Precisa de visita'];
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))->put(route('pg.participantes.observacao', $participante), $dados)->assertForbidden();
+
+        $alheio = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]);
+        $alheio->givePermissionTo('pequenos-grupos.editar');
+        $this->actingAs($alheio->fresh())->put(route('pg.participantes.observacao', $participante), $dados)->assertForbidden();
+        $this->assertNull($participante->fresh()->observacoes);
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->put(route('pg.participantes.observacao', $participante), $dados)->assertSessionHasNoErrors();
+        $this->assertSame('Precisa de visita', $participante->fresh()->observacoes);
+    }
+
+    public function test_lista_de_lideres_filtra_nao_expoe_telefone_e_fica_na_congregacao(): void
+    {
+        $lider = $this->membro('Lia', ['celular' => '65999990000']);
+        $this->pgs->definirLider($this->grupo, $lider->id, 'lider');
+        $outra = Membro::create(['congregacao_id' => $this->filial->id, 'nome' => 'Fora', 'status' => StatusMembro::Ativo, 'forma_entrada' => FormaEntrada::CadastroInicial]);
+        $this->pgs->definirLider($this->grupoDaFilial(), $outra->id, 'lider');
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->sede->id]);
+
+        $resposta = $this->actingAs($secretaria)->get(route('pg.lideres.index', ['regiao_id' => $this->regiao->id, 'busca' => 'Li']));
+        $resposta->assertInertia(fn ($p) => $p->component('Pg/Lideres')->where('lideres.total', 1)->where('lideres.data.0.nome', 'Lia'));
+        $this->assertStringNotContainsString('65999990000', $resposta->getContent());
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]))
+            ->get(route('pg.lideres.index'))
+            ->assertInertia(fn ($p) => $p->where('lideres.total', 1)->where('lideres.data.0.nome', 'Fora'));
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\TemPessoa;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,9 @@ class PgParticipante extends Model
 {
     use TemPessoa;
 
+    /** Passou disso sem reuniao, a lista geral chama a atencao. */
+    public const DIAS_SEM_REUNIAO = 29;
+
     protected $table = 'pg_participantes';
 
     /** @return array<string, string> */
@@ -34,6 +38,14 @@ class PgParticipante extends Model
     public function grupo(): BelongsTo
     {
         return $this->belongsTo(PequenoGrupo::class, 'pequeno_grupo_id');
+    }
+
+    /** Quem nunca veio conta desde a entrada, para nao marcar quem chegou ontem. */
+    public function sumiu(?string $ultimaReuniao, string $hoje): bool
+    {
+        $limite = CarbonImmutable::parse($hoje)->subDays(self::DIAS_SEM_REUNIAO)->toDateString();
+
+        return ($ultimaReuniao ?? $this->entrada->toDateString()) < $limite;
     }
 
     /** Para a sugestao de contadores: crente e quem tem batismo na ficha. */

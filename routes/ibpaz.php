@@ -39,6 +39,7 @@ use App\Http\Controllers\Patrimonio\InventarioController;
 use App\Http\Controllers\Patrimonio\RelatorioPatrimonioController;
 use App\Http\Controllers\Patrimonio\TombamentoController;
 use App\Http\Controllers\PessoaController;
+use App\Http\Controllers\Pg\PessoasController;
 use App\Http\Controllers\Pg\PgController;
 use App\Http\Controllers\Pg\RelatoriosController;
 use App\Http\Controllers\PortalContribuicaoController;
@@ -828,6 +829,8 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::get('declarados', [PgController::class, 'declarados'])->name('declarados');
             Route::get('relatorios', [RelatoriosController::class, 'index'])->name('relatorios.index');
             Route::get('relatorios/{reuniao}', [RelatoriosController::class, 'show'])->whereNumber('reuniao')->name('relatorios.show');
+            Route::get('participantes', [PessoasController::class, 'participantes'])->name('participantes.index');
+            Route::get('lideres', [PessoasController::class, 'lideres'])->name('lideres.index');
             Route::get('consolidado', [PgController::class, 'consolidadoPdf'])->name('consolidado');
             Route::get('excel', [PgController::class, 'excel'])->name('excel');
             Route::get('{grupo}', [PgController::class, 'show'])->whereNumber('grupo')->name('show');
@@ -847,6 +850,7 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
 
         Route::middleware('permission:pequenos-grupos.editar')->group(function (): void {
             Route::put('{grupo}', [PgController::class, 'update'])->whereNumber('grupo')->name('update');
+            Route::put('participantes/{participante}/observacao', [PessoasController::class, 'guardarObservacao'])->whereNumber('participante')->name('participantes.observacao');
             Route::post('{grupo}/lideres/{lider}/encerrar', [PgController::class, 'encerrarLider'])->whereNumber('grupo')->name('lideres.encerrar');
             Route::post('{grupo}/participantes/{participante}/saida', [PgController::class, 'registrarSaida'])->whereNumber('grupo')->name('participantes.saida');
             Route::post('{grupo}/multiplicar', [PgController::class, 'multiplicar'])->whereNumber('grupo')->name('multiplicar');
