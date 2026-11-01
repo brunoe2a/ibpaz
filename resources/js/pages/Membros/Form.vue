@@ -9,6 +9,7 @@ import {
     Sparkles,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import CampoPg from '@/components/ficha/CampoPg.vue';
 import ArquivoField from '@/components/ArquivoField.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
@@ -425,7 +426,7 @@ function salvar(): void {
                     </div>
                 </SecaoFicha>
 
-                <FichaFamilia :opcoes="opcoes" />
+                <FichaFamilia :opcoes="opcoes" cadastra-familiares />
 
                 <!-- Vida na igreja -->
                 <SecaoFicha
@@ -433,25 +434,12 @@ function salvar(): void {
                     titulo="Vida na igreja"
                     :icone="HeartHandshake"
                 >
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <label
-                            class="flex cursor-pointer items-center gap-2.5 self-end pb-2 text-sm"
-                        >
-                            <input
-                                v-model="form.pertence_pg"
-                                type="checkbox"
-                                class="size-4 rounded border-border accent-[var(--primary)]"
-                            />
-                            Pertence a um PG
-                        </label>
-                        <div class="sm:col-span-2">
-                            <CampoTexto
-                                v-model="form.pg_qual"
-                                label="Qual PG"
-                                :error="form.errors.pg_qual"
-                            />
-                        </div>
-                    </div>
+                    <CampoPg
+                        v-model:pertence="form.pertence_pg"
+                        v-model:qual="form.pg_qual"
+                        :pgs="opcoes.pgs ?? []"
+                        :error="form.errors.pg_qual"
+                    />
 
                     <div class="mt-4 flex flex-col gap-4">
                         <CampoArea

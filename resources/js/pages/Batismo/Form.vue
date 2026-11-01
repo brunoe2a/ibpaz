@@ -8,11 +8,12 @@ import {
     Save,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
+import CampoPg from '@/components/ficha/CampoPg.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
-import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import FichaDadosPessoais from '@/components/ficha/FichaDadosPessoais.vue';
 import FichaDadosProfissionais from '@/components/ficha/FichaDadosProfissionais.vue';
 import FichaFamilia from '@/components/ficha/FichaFamilia.vue';
@@ -273,25 +274,12 @@ function salvar(): void {
                     descricao="Perguntas da ficha física de batismo."
                     :icone="HeartHandshake"
                 >
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <label
-                            class="flex cursor-pointer items-center gap-2.5 self-end pb-2 text-sm"
-                        >
-                            <input
-                                v-model="form.pertence_pg"
-                                type="checkbox"
-                                class="size-4 rounded border-border accent-[var(--primary)]"
-                            />
-                            Pertence a um PG
-                        </label>
-                        <div class="sm:col-span-2">
-                            <CampoTexto
-                                v-model="form.pg_qual"
-                                label="Qual PG"
-                                :error="form.errors.pg_qual"
-                            />
-                        </div>
-                    </div>
+                    <CampoPg
+                        v-model:pertence="form.pertence_pg"
+                        v-model:qual="form.pg_qual"
+                        :pgs="opcoes.pgs ?? []"
+                        :error="form.errors.pg_qual"
+                    />
 
                     <div class="mt-4">
                         <CampoArea
@@ -301,25 +289,16 @@ function salvar(): void {
                         />
                     </div>
 
-                    <label
+                    <div
                         v-if="!vinculadaAMembro"
-                        class="mt-4 flex cursor-pointer items-start gap-3 rounded-[10px] border border-border p-4"
+                        class="mt-4 flex items-start gap-3 rounded-[10px] border border-border p-4"
                     >
-                        <input
+                        <CheckboxField
                             v-model="form.deseja_ser_membro"
-                            type="checkbox"
-                            class="mt-0.5 size-4 rounded border-border accent-[var(--primary)]"
+                            label="Deseja se tornar membro da IBPaz"
+                            description="Marcado: ao registrar o batismo, a ficha de membro é criada automaticamente com estes dados."
                         />
-                        <span class="flex flex-col gap-0.5">
-                            <span class="text-sm font-medium">
-                                Deseja se tornar membro da IBPaz
-                            </span>
-                            <span class="text-[12px] text-muted-foreground">
-                                Marcado: ao registrar o batismo, a ficha de
-                                membro é criada automaticamente com estes dados.
-                            </span>
-                        </span>
-                    </label>
+                    </div>
 
                     <p
                         v-else

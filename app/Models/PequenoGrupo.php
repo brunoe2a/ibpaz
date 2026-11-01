@@ -89,6 +89,18 @@ class PequenoGrupo extends Model
         $query->when(! $usuario->veTodasCongregacoes(), fn (Builder $q) => $q->where('congregacao_id', $usuario->congregacao_id));
     }
 
+    /**
+     * PGs para o select da ficha. O valor é o nome: é ele que `pg_qual` guarda.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function opcoesDaFicha(User $usuario): array
+    {
+        $nomes = self::query()->visiveisPara($usuario)->emAtividade()->orderBy('nome')->pluck('nome')->unique()->all();
+
+        return array_map(fn (string $nome): array => ['value' => $nome, 'label' => $nome], array_values($nomes));
+    }
+
     /** @param Builder<self> $query */
     public function scopeEmAtividade(Builder $query): void
     {

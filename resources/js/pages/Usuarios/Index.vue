@@ -13,6 +13,7 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import ArquivoField from '@/components/ArquivoField.vue';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
@@ -550,19 +551,11 @@ useSenhaTemporaria();
                     <InputError :message="form.errors.papel" />
                 </div>
                 <div class="flex flex-col justify-end pb-1">
-                    <label
-                        class="flex cursor-pointer items-center gap-2.5 text-sm"
-                    >
-                        <input
-                            v-model="form.ativo"
-                            type="checkbox"
-                            class="size-4 rounded border-border accent-[var(--primary)]"
-                        />
-                        Usuário ativo
-                    </label>
-                    <p class="mt-1 text-[12px] text-muted-foreground">
-                        Inativos não conseguem entrar no sistema.
-                    </p>
+                    <CheckboxField
+                        v-model="form.ativo"
+                        label="Usuário ativo"
+                        description="Inativos não conseguem entrar no sistema."
+                    />
                 </div>
             </div>
 

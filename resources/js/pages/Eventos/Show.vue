@@ -523,6 +523,12 @@ const formEquipe = useForm({
     membros: [] as number[],
 });
 
+function alternarMembroDaEquipe(id: number, marcado: boolean): void {
+    formEquipe.membros = marcado
+        ? [...formEquipe.membros, id]
+        : formEquipe.membros.filter((membro) => membro !== id);
+}
+
 function salvarEquipe(): void {
     formEquipe.post(equipesRoutes.store.url(props.evento.id), {
         ...opcoesDoPost,
@@ -905,17 +911,13 @@ const opcoesDeDataDoEvento = computed(() =>
                         :key="presenca.id"
                         class="flex items-center justify-between gap-3 border-b border-[color:var(--border-soft)] px-4 py-2.5 last:border-0"
                     >
-                        <label
-                            class="flex flex-1 cursor-pointer items-center gap-3"
-                        >
-                            <input
+                        <div class="flex-1">
+                            <CheckboxField
                                 v-model="rascunhoPresenca[presenca.id]"
-                                type="checkbox"
+                                :label="presenca.nome"
                                 :disabled="!pode_lancar"
-                                class="size-4 rounded border-border accent-[var(--primary)]"
                             />
-                            <span class="text-sm">{{ presenca.nome }}</span>
-                        </label>
+                        </div>
                         <StatusTag v-if="presenca.avulso" tone="info"
                             >avulso</StatusTag
                         >
@@ -1521,19 +1523,26 @@ const opcoesDeDataDoEvento = computed(() =>
                             id="equipe-membros"
                             class="mt-1 max-h-40 overflow-y-auto rounded-[10px] border border-border bg-card p-1"
                         >
-                            <label
+                            <div
                                 v-for="membro in membros"
                                 :key="membro.value"
-                                class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-secondary"
+                                class="rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-secondary"
                             >
-                                <input
-                                    v-model="formEquipe.membros"
-                                    type="checkbox"
-                                    :value="Number(membro.value)"
-                                    class="size-3.5 accent-[var(--primary)]"
+                                <CheckboxField
+                                    :model-value="
+                                        formEquipe.membros.includes(
+                                            Number(membro.value),
+                                        )
+                                    "
+                                    :label="membro.label"
+                                    @update:model-value="
+                                        alternarMembroDaEquipe(
+                                            Number(membro.value),
+                                            $event,
+                                        )
+                                    "
                                 />
-                                <span class="truncate">{{ membro.label }}</span>
-                            </label>
+                            </div>
 
                             <p
                                 v-if="membros.length === 0"

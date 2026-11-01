@@ -15,11 +15,14 @@ use App\Http\Requests\MembroRequest;
 use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
+use App\Models\PequenoGrupo;
 use App\Models\PgParticipante;
 use App\Models\TransferenciaSaida;
+use App\Models\User;
 use App\Models\Visitante;
 use App\Services\AcessoAoPortal;
 use App\Services\ArquivoDoSistema;
+use App\Services\CadastroDeFamiliares;
 use App\Services\ConverterVisitanteEmMembro;
 use App\Services\Ebd\EstatisticasDaEbd;
 use App\Services\GerenciarStatusDoMembro;
@@ -44,6 +47,7 @@ class MembroController extends Controller
         private readonly ArquivoDoSistema $arquivos,
         private readonly GerenciarStatusDoMembro $status,
         private readonly VinculoDeConjuge $conjuges,
+        private readonly CadastroDeFamiliares $familiares,
         private readonly AcessoAoPortal $portal,
         private readonly ReconhecimentoFacial $reconhecimento,
         private readonly ConverterVisitanteEmMembro $conversao,
@@ -214,7 +218,8 @@ class MembroController extends Controller
             }
 
             $membro->save();
-            $this->sincronizarFilhos($membro, $filhos);
+            $this->sincronizarFilhos($membro, $filhos, $request->user());
+            $conjugeId ??= $this->conjugeDigitado($membro, null, $request->user());
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
             $this->status->registrarEntrada($membro, $request->user());
 
@@ -240,6 +245,7 @@ class MembroController extends Controller
         unset($dados['filhos'], $dados['foto'], $dados['remover_foto'], $dados['conjuge_membro_id']);
 
         DB::transaction(function () use ($request, $membro, $dados, $filhos, $conjugeId): void {
+            $nomeAnterior = $membro->conjuge_nome;
             $membro->fill($dados);
 
             if ($request->boolean('remover_foto')) {
@@ -260,7 +266,8 @@ class MembroController extends Controller
             }
 
             $membro->save();
-            $this->sincronizarFilhos($membro, $filhos);
+            $this->sincronizarFilhos($membro, $filhos, $request->user());
+            $conjugeId ??= $this->conjugeDigitado($membro, $nomeAnterior, $request->user());
             $this->conjuges->sincronizar($membro, $conjugeId === null ? null : (int) $conjugeId);
         });
 
@@ -436,6 +443,7 @@ class MembroController extends Controller
             'status' => StatusMembro::paraSelect(),
             'cargos' => CargoEclesiastico::paraSelect(),
             'membros' => Membro::opcoesDeSelect($conjuges),
+            'pgs' => PequenoGrupo::opcoesDaFicha($request->user()),
         ];
     }
 
@@ -503,6 +511,7 @@ class MembroController extends Controller
             'conjuge_nome_exibicao' => $membro->nomeDoConjuge(),
             'filhos' => $membro->relationLoaded('filhos')
                 ? $membro->filhos->map(fn ($filho): array => [
+                    'filho_membro_id' => $filho->filho_membro_id,
                     'nome' => $filho->nome,
                     'data_nascimento' => $filho->data_nascimento?->format('Y-m-d'),
                 ])->all()
@@ -515,18 +524,46 @@ class MembroController extends Controller
      * substituir. Nao ha id estavel do lado da tela, e um repeater com 2 filhos
      * significa exatamente 2 filhos.
      *
-     * @param  array<int, array{nome: string, data_nascimento?: string|null}>  $filhos
+     * @param  array<int, array{nome: string, data_nascimento?: string|null, filho_membro_id?: int|string|null, cadastro?: array{sexo?: string|null, celular?: string|null, email?: string|null}|null}>  $filhos
      */
-    private function sincronizarFilhos(Membro $membro, array $filhos): void
+    private function sincronizarFilhos(Membro $membro, array $filhos, User $usuario): void
     {
         $membro->filhos()->delete();
 
         foreach ($filhos as $filho) {
+            $fichaDoFilho = $filho['filho_membro_id'] ?? null;
+
+            if ($fichaDoFilho === null && isset($filho['cadastro'])) {
+                $fichaDoFilho = $this->familiares->filho($membro, [
+                    'nome' => $filho['nome'],
+                    'data_nascimento' => $filho['data_nascimento'] ?? null,
+                    'cadastro' => $filho['cadastro'],
+                ], $usuario);
+            }
+
             $membro->filhos()->create([
+                'filho_membro_id' => $fichaDoFilho,
                 'nome' => $filho['nome'],
                 'data_nascimento' => $filho['data_nascimento'] ?? null,
             ]);
         }
+    }
+
+    /**
+     * Nome digitado sem escolher ninguem na lista vira ficha vinculada.
+     *
+     * So quando o nome mudou: salvar uma ficha antiga, ou desfazer um vinculo,
+     * nao pode criar membro a partir do texto que ja estava la.
+     */
+    private function conjugeDigitado(Membro $membro, ?string $nomeAnterior, User $usuario): ?int
+    {
+        $nome = trim((string) $membro->conjuge_nome);
+
+        if ($membro->estado_civil !== EstadoCivil::Casado || $nome === '' || $nome === trim((string) $nomeAnterior)) {
+            return null;
+        }
+
+        return $this->familiares->conjuge($membro, $usuario);
     }
 
     /**

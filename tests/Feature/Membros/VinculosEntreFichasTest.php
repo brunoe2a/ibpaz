@@ -48,6 +48,108 @@ class VinculosEntreFichasTest extends TestCase
         $this->assertSame($ana->id, $joao->fresh()?->conjuge_membro_id);
     }
 
+    public function test_conjuge_digitado_vira_ficha_vinculada(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $ana = Membro::factory()->create(['congregacao_id' => $sede->id, 'nome' => 'Ana Prado', 'sexo' => 'F']);
+
+        $this->actingAs($secretaria)
+            ->put(route('membros.update', $ana), $this->fichaDe($ana, [
+                'estado_civil' => 'casado',
+                'conjuge_nome' => 'João Prado',
+                'conjuge_profissao' => 'Pedreiro',
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $joao = Membro::query()->where('nome', 'João Prado')->firstOrFail();
+
+        $this->assertSame($joao->id, $ana->fresh()?->conjuge_membro_id);
+        $this->assertSame($ana->id, $joao->conjuge_membro_id);
+        $this->assertSame($sede->id, $joao->congregacao_id);
+        $this->assertSame('M', $joao->sexo?->value);
+        $this->assertSame('Pedreiro', $joao->ocupacao_principal);
+        $this->assertSame(1, $joao->historicoStatus()->count());
+    }
+
+    public function test_conjuge_digitado_que_ja_e_membro_vincula_sem_duplicar(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $ana = Membro::factory()->create(['congregacao_id' => $sede->id]);
+        $joao = Membro::factory()->create(['congregacao_id' => $sede->id, 'nome' => 'João Prado']);
+
+        $this->actingAs($secretaria)->put(route('membros.update', $ana), $this->fichaDe($ana, [
+            'estado_civil' => 'casado',
+            'conjuge_nome' => 'João Prado',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame($joao->id, $ana->fresh()?->conjuge_membro_id);
+        $this->assertSame(1, Membro::query()->where('nome', 'João Prado')->count());
+    }
+
+    public function test_salvar_ficha_antiga_nao_cria_conjuge_do_texto_que_ja_existia(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $ana = Membro::factory()->create([
+            'congregacao_id' => $sede->id, 'estado_civil' => 'casado', 'conjuge_nome' => 'João Antigo',
+        ]);
+
+        $this->actingAs($secretaria)->put(route('membros.update', $ana), $this->fichaDe($ana, [
+            'estado_civil' => 'casado',
+            'conjuge_nome' => 'João Antigo',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertNull($ana->fresh()?->conjuge_membro_id);
+        $this->assertSame(0, Membro::query()->where('nome', 'João Antigo')->count());
+    }
+
+    public function test_filho_maior_com_cadastro_vira_ficha_vinculada(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $sede = Congregacao::factory()->sede()->create();
+        $ana = Membro::factory()->create(['congregacao_id' => $sede->id, 'nome' => 'Ana Prado', 'sexo' => 'F']);
+
+        $filho = [
+            'nome' => 'Lucas Prado',
+            'data_nascimento' => '2005-03-10',
+            'cadastro' => ['sexo' => 'M', 'celular' => '(65) 99999-1234', 'email' => 'lucas@example.com'],
+        ];
+
+        $this->actingAs($secretaria)
+            ->put(route('membros.update', $ana), $this->fichaDe($ana, ['filhos' => [$filho]]))
+            ->assertSessionHasNoErrors();
+
+        $ficha = Membro::query()->where('nome', 'Lucas Prado')->firstOrFail();
+
+        $this->assertSame($ficha->id, $ana->filhos()->first()?->filho_membro_id);
+        $this->assertSame('65999991234', $ficha->celular);
+        $this->assertSame('Ana Prado', $ficha->nome_mae);
+
+        // Salvar de novo, com o vínculo que a tela devolve, não duplica.
+        $this->actingAs($secretaria)->put(route('membros.update', $ana), $this->fichaDe($ana, ['filhos' => [
+            ['nome' => 'Lucas Prado', 'data_nascimento' => '2005-03-10', 'filho_membro_id' => $ficha->id],
+        ]]))->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Membro::query()->where('nome', 'Lucas Prado')->count());
+        $this->assertSame($ficha->id, $ana->filhos()->first()?->filho_membro_id);
+    }
+
+    public function test_filho_de_outra_congregacao_e_recusado(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => null]);
+        $sede = Congregacao::factory()->sede()->create();
+        $filial = Congregacao::factory()->create();
+        $ana = Membro::factory()->create(['congregacao_id' => $sede->id]);
+        $outro = Membro::factory()->create(['congregacao_id' => $filial->id]);
+
+        $this->actingAs($secretaria)->put(route('membros.update', $ana), $this->fichaDe($ana, ['filhos' => [
+            ['nome' => 'Lucas', 'filho_membro_id' => $outro->id],
+        ]]))->assertSessionHasErrors('filhos.0.filho_membro_id');
+    }
+
     public function test_trocar_o_conjuge_desfaz_o_vinculo_anterior(): void
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);

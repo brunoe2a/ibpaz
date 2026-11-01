@@ -1,14 +1,23 @@
 <script setup lang="ts">
-import { Baby, HeartHandshake, Plus, Trash2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import {
+    Baby,
+    HeartHandshake,
+    Link2,
+    Plus,
+    Trash2,
+    UserPlus,
+} from 'lucide-vue-next';
+import { computed, reactive, ref } from 'vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import SecaoFicha from '@/components/ficha/SecaoFicha.vue';
 import InputError from '@/components/InputError.vue';
+import Modal from '@/components/Modal.vue';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { usarFicha } from '@/composables/useFichaCompartilhada';
-import type { BlocoFamilia, OpcoesDaFicha } from '@/types/ficha';
+import { MASCARA_TELEFONE } from '@/types/ficha';
+import type { BlocoFamilia, FilhoDaFicha, OpcoesDaFicha } from '@/types/ficha';
 
 /**
  * Bloco "Família" — cônjuge (só para casados, como na ficha física) e filhos.
@@ -17,7 +26,14 @@ import type { BlocoFamilia, OpcoesDaFicha } from '@/types/ficha';
  * também tem filhos, e escondê-los atrás de um campo de estado civil apagaria
  * dado real da secretaria.
  */
-const props = defineProps<{ opcoes: OpcoesDaFicha }>();
+const props = defineProps<{
+    opcoes: OpcoesDaFicha;
+    /** Ficha de membro: cônjuge digitado e filho maior viram fichas próprias. */
+    cadastraFamiliares?: boolean;
+}>();
+
+/** Quem passa desta idade pode ganhar ficha própria de membro. */
+const IDADE_PARA_CADASTRO = 16;
 
 const form = usarFicha<BlocoFamilia>();
 const errors = computed(() => form.errors);
@@ -25,6 +41,19 @@ const errors = computed(() => form.errors);
 const ehCasado = computed(() => form.estado_civil === 'casado');
 
 const temVinculo = computed(() => form.conjuge_membro_id !== null);
+
+const nomeInicialDoConjuge = (form.conjuge_nome ?? '').trim();
+
+const conjugeSeraCadastrado = computed(() => {
+    const nome = (form.conjuge_nome ?? '').trim();
+
+    return (
+        props.cadastraFamiliares &&
+        !temVinculo.value &&
+        nome !== '' &&
+        nome !== nomeInicialDoConjuge
+    );
+});
 
 /**
  * O select trabalha com string; a ficha guarda o id como número.
@@ -48,6 +77,69 @@ const conjugeVinculado = computed({
 
 function adicionarFilho(): void {
     form.filhos.push({ nome: '', data_nascimento: null });
+}
+
+function idade(nascimento: string | null): number | null {
+    if (!nascimento) {
+        return null;
+    }
+
+    const data = new Date(`${nascimento}T12:00:00`);
+    const hoje = new Date();
+    const fezAniversario =
+        hoje.getMonth() > data.getMonth() ||
+        (hoje.getMonth() === data.getMonth() &&
+            hoje.getDate() >= data.getDate());
+
+    return hoje.getFullYear() - data.getFullYear() - (fezAniversario ? 0 : 1);
+}
+
+function podeVirarMembro(filho: FilhoDaFicha): boolean {
+    return (
+        props.cadastraFamiliares === true &&
+        !filho.filho_membro_id &&
+        (idade(filho.data_nascimento) ?? 0) > IDADE_PARA_CADASTRO
+    );
+}
+
+const filhoEmCadastro = ref<FilhoDaFicha | null>(null);
+const rascunho = reactive({
+    nome: '' as string | null,
+    sexo: null as string | null,
+    celular: null as string | null,
+    email: null as string | null,
+});
+
+function abrirCadastro(filho: FilhoDaFicha): void {
+    rascunho.nome = filho.nome;
+    rascunho.sexo = filho.cadastro?.sexo ?? null;
+    rascunho.celular = filho.cadastro?.celular ?? null;
+    rascunho.email = filho.cadastro?.email ?? null;
+    filhoEmCadastro.value = filho;
+}
+
+function definirNascimento(filho: FilhoDaFicha, valor: string | null): void {
+    filho.data_nascimento = valor;
+
+    if (podeVirarMembro(filho) && !filho.cadastro) {
+        abrirCadastro(filho);
+    }
+}
+
+function confirmarCadastro(): void {
+    const filho = filhoEmCadastro.value;
+
+    if (!filho) {
+        return;
+    }
+
+    filho.nome = rascunho.nome ?? '';
+    filho.cadastro = {
+        sexo: rascunho.sexo,
+        celular: rascunho.celular,
+        email: rascunho.email,
+    };
+    filhoEmCadastro.value = null;
 }
 
 function removerFilho(indice: number): void {
@@ -75,7 +167,11 @@ function removerFilho(indice: number): void {
                         v-model="conjugeVinculado"
                         :options="opcoes.membros"
                         allow-empty
-                        empty-label="Não é membro da IBPaz"
+                        :empty-label="
+                            cadastraFamiliares
+                                ? 'Cadastrar pelo nome ao lado'
+                                : 'Não é membro da IBPaz'
+                        "
                         placeholder="Buscar pelo nome..."
                     />
                 </div>
@@ -93,7 +189,9 @@ function removerFilho(indice: number): void {
                     :dica="
                         temVinculo
                             ? 'Preenchido pelo cadastro vinculado.'
-                            : undefined
+                            : conjugeSeraCadastrado
+                              ? 'Ao salvar, esta pessoa vira membro e fica vinculada.'
+                              : undefined
                     "
                     :desabilitado="temVinculo"
                     :error="errors.conjuge_nome"
@@ -166,28 +264,105 @@ function removerFilho(indice: number): void {
                 <div
                     v-for="(filho, indice) in form.filhos"
                     :key="indice"
-                    class="grid items-end gap-3 sm:grid-cols-[1fr_200px_auto]"
+                    class="flex flex-col gap-1.5"
                 >
-                    <CampoTexto
-                        v-model="filho.nome"
-                        label="Nome"
-                        :error="errors[`filhos.${indice}.nome`]"
-                    />
-                    <CampoData
-                        v-model="filho.data_nascimento"
-                        label="Nascimento"
-                        :error="errors[`filhos.${indice}.data_nascimento`]"
-                    />
-                    <button
-                        type="button"
-                        title="Remover filho"
-                        class="mb-0.5 grid size-[38px] place-items-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                        @click="removerFilho(indice)"
+                    <div
+                        class="grid items-end gap-3 sm:grid-cols-[1fr_200px_auto]"
                     >
-                        <Trash2 class="size-4" />
+                        <CampoTexto
+                            v-model="filho.nome"
+                            label="Nome"
+                            :error="errors[`filhos.${indice}.nome`]"
+                        />
+                        <CampoData
+                            :model-value="filho.data_nascimento"
+                            label="Nascimento"
+                            @update:model-value="
+                                definirNascimento(filho, $event)
+                            "
+                            :error="errors[`filhos.${indice}.data_nascimento`]"
+                        />
+                        <button
+                            type="button"
+                            title="Remover filho"
+                            class="mb-0.5 grid size-[38px] place-items-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
+                            @click="removerFilho(indice)"
+                        >
+                            <Trash2 class="size-4" />
+                        </button>
+                    </div>
+
+                    <p
+                        v-if="filho.filho_membro_id"
+                        class="inline-flex items-center gap-1.5 text-[12px] font-medium text-success"
+                    >
+                        <Link2 class="size-3.5" />
+                        Membro vinculado
+                    </p>
+                    <button
+                        v-else-if="podeVirarMembro(filho)"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 self-start text-[12px] font-medium text-primary"
+                        @click="abrirCadastro(filho)"
+                    >
+                        <UserPlus class="size-3.5" />
+                        {{
+                            filho.cadastro
+                                ? 'Será cadastrado ao salvar. Editar dados'
+                                : 'Cadastrar como membro'
+                        }}
                     </button>
                 </div>
             </div>
         </div>
+
+        <Modal
+            :open="filhoEmCadastro !== null"
+            title="Cadastrar filho como membro"
+            eyebrow="Maior de 16 anos"
+            @close="filhoEmCadastro = null"
+        >
+            <div class="flex flex-col gap-4">
+                <p class="text-[13px] text-muted-foreground">
+                    A ficha nasce ao salvar esta, na mesma congregação e já
+                    vinculada. O resto pode ser completado depois.
+                </p>
+                <CampoTexto v-model="rascunho.nome" label="Nome" />
+                <CampoSelect
+                    v-model="rascunho.sexo"
+                    label="Sexo"
+                    :opcoes="opcoes.sexos"
+                />
+                <CampoTexto
+                    v-model="rascunho.celular"
+                    label="Celular"
+                    placeholder="(65) 99999-8888"
+                    :mascara="MASCARA_TELEFONE"
+                />
+                <CampoTexto
+                    v-model="rascunho.email"
+                    label="E-mail"
+                    type="email"
+                />
+            </div>
+
+            <template #footer>
+                <button
+                    type="button"
+                    class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    @click="filhoEmCadastro = null"
+                >
+                    Agora não
+                </button>
+                <button
+                    type="button"
+                    :disabled="!rascunho.nome?.trim()"
+                    class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+                    @click="confirmarCadastro"
+                >
+                    Cadastrar ao salvar
+                </button>
+            </template>
+        </Modal>
     </SecaoFicha>
 </template>

@@ -56,7 +56,11 @@ type Ficha = Record<string, unknown> & {
     forma_entrada_rotulo: string;
     idade: number | null;
     congregacao_nome: string | null;
-    filhos: { nome: string; data_nascimento: string | null }[];
+    filhos: {
+        nome: string;
+        data_nascimento: string | null;
+        filho_membro_id: number | null;
+    }[];
 };
 
 type CandidaturaAoBatismo = {
@@ -709,7 +713,18 @@ function excluir(): void {
                                 :key="i"
                                 class="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-[13px]"
                             >
-                                <span>{{ filho.nome }}</span>
+                                <Link
+                                    v-if="filho.filho_membro_id"
+                                    :href="
+                                        membrosRoutes.show.url(
+                                            filho.filho_membro_id,
+                                        )
+                                    "
+                                    class="font-medium text-primary hover:underline"
+                                >
+                                    {{ filho.nome }}
+                                </Link>
+                                <span v-else>{{ filho.nome }}</span>
                                 <span class="text-muted-foreground">
                                     {{
                                         formatarData(filho.data_nascimento) ||

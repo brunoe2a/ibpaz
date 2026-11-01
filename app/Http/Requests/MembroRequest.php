@@ -126,6 +126,19 @@ class MembroRequest extends FormRequest
             'filhos' => ['array', 'max:20'],
             'filhos.*.nome' => ['required', 'string', 'max:255'],
             'filhos.*.data_nascimento' => ['nullable', 'date', 'before_or_equal:today'],
+            'filhos.*.filho_membro_id' => [
+                'nullable', 'integer',
+                new PertenceAMesmaCongregacao(
+                    'membros',
+                    $this->congregacaoAlvo(),
+                    'O filho selecionado é membro de outra congregação.',
+                ),
+            ],
+            // Filho maior: dados básicos da ficha que nasce ao salvar.
+            'filhos.*.cadastro' => ['nullable', 'array'],
+            'filhos.*.cadastro.sexo' => ['nullable', Rule::enum(Sexo::class)],
+            'filhos.*.cadastro.celular' => ['nullable', 'string', 'max:20'],
+            'filhos.*.cadastro.email' => ['nullable', 'email', 'max:255'],
 
             // Vida na igreja
             'pertence_pg' => ['boolean'],

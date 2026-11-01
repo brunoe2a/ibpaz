@@ -12,6 +12,7 @@ import {
     Users,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import DatePicker from '@/components/DatePicker.vue';
 import InputError from '@/components/InputError.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
@@ -565,14 +566,7 @@ const opcoesDeEstado = computed(() =>
                 </div>
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2.5 text-sm">
-                <input
-                    v-model="form.ativa"
-                    type="checkbox"
-                    class="size-4 rounded border-border accent-[var(--primary)]"
-                />
-                Congregação ativa
-            </label>
+            <CheckboxField v-model="form.ativa" label="Congregação ativa" />
         </form>
 
         <template #footer>

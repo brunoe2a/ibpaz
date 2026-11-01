@@ -15,6 +15,7 @@ use App\Http\Requests\RegistrarBatismoRequest;
 use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
+use App\Models\PequenoGrupo;
 use App\Models\TurmaBatismo;
 use App\Models\Visitante;
 use App\Services\RegistrarBatismo;
@@ -393,6 +394,7 @@ class BatismoController extends Controller
             'escolaridades' => Escolaridade::paraSelect(),
             'formas_entrada' => FormaEntrada::paraSelect(),
             'status' => StatusCandidato::paraSelect(),
+            'pgs' => PequenoGrupo::opcoesDaFicha($request->user()),
             'membros' => Membro::opcoesDeSelect(
                 Membro::query()->visiveisPara($request->user())->presentes(),
             ),

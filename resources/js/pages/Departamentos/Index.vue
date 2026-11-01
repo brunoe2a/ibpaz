@@ -9,6 +9,7 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import CheckboxField from '@/components/CheckboxField.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
@@ -443,14 +444,7 @@ function salvar(): void {
                 </p>
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2.5 text-sm">
-                <input
-                    v-model="form.ativo"
-                    type="checkbox"
-                    class="size-4 rounded border-border accent-[var(--primary)]"
-                />
-                Departamento ativo
-            </label>
+            <CheckboxField v-model="form.ativo" label="Departamento ativo" />
         </form>
 
         <template #footer>

@@ -12,6 +12,7 @@ import {
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 import { hojeIso } from '@/lib/datas';
+import CheckboxField from '@/components/CheckboxField.vue';
 import TurmaFormModal from '@/components/batismo/TurmaFormModal.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
@@ -550,16 +551,14 @@ const quantosViramMembros = computed(
 
         <ul class="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
             <li v-for="candidato in candidatos" :key="candidato.id">
-                <label
-                    class="flex cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2.5 transition-colors hover:bg-secondary"
+                <div
+                    class="rounded-[10px] px-3 py-2.5 transition-colors hover:bg-secondary"
                 >
-                    <input
+                    <CheckboxField
                         v-model="rascunhoChamada[candidato.id]"
-                        type="checkbox"
-                        class="size-4 rounded border-border accent-[var(--primary)]"
+                        :label="candidato.nome"
                     />
-                    <span class="text-sm">{{ candidato.nome }}</span>
-                </label>
+                </div>
             </li>
         </ul>
 
@@ -607,22 +606,18 @@ const quantosViramMembros = computed(
                 <p class="field-label mb-2">Quem será batizado</p>
                 <ul class="flex max-h-[32vh] flex-col gap-1 overflow-y-auto">
                     <li v-for="candidato in batizaveis" :key="candidato.id">
-                        <label
-                            class="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 transition-colors hover:bg-secondary"
+                        <div
+                            class="flex items-center justify-between gap-3 rounded-[10px] px-3 py-2 transition-colors hover:bg-secondary"
                         >
-                            <span class="flex items-center gap-3">
-                                <input
-                                    type="checkbox"
-                                    :checked="
-                                        selecionados.includes(candidato.id)
-                                    "
-                                    class="size-4 rounded border-border accent-[var(--primary)]"
-                                    @change="alternarSelecao(candidato.id)"
-                                />
-                                <span class="text-sm">{{
-                                    candidato.nome
-                                }}</span>
-                            </span>
+                            <CheckboxField
+                                :model-value="
+                                    selecionados.includes(candidato.id)
+                                "
+                                :label="candidato.nome"
+                                @update:model-value="
+                                    alternarSelecao(candidato.id)
+                                "
+                            />
                             <StatusTag
                                 :tone="
                                     candidato.deseja_ser_membro
@@ -636,7 +631,7 @@ const quantosViramMembros = computed(
                                         : 'só batismo'
                                 }}
                             </StatusTag>
-                        </label>
+                        </div>
                     </li>
                 </ul>
             </div>

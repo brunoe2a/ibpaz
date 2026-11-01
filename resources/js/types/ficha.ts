@@ -13,6 +13,14 @@ import type { OpcaoSelect } from '@/components/ficha/CampoSelect.vue';
 export type FilhoDaFicha = {
     nome: string;
     data_nascimento: string | null;
+    /** Ficha do filho, quando ele também é membro. */
+    filho_membro_id?: number | null;
+    /** Dados básicos da ficha que nasce ao salvar. */
+    cadastro?: {
+        sexo: string | null;
+        celular: string | null;
+        email: string | null;
+    } | null;
 };
 
 export type BlocoDadosPessoais = {
@@ -62,6 +70,8 @@ export type OpcoesDaFicha = {
     escolaridades: OpcaoSelect[];
     formas_entrada: OpcaoSelect[];
     status: OpcaoSelect[];
+    /** PGs em atividade, pelo nome. */
+    pgs?: OpcaoSelect[];
     /**
      * Cargo eclesiástico — só a ficha de membro pergunta isso. A ficha de
      * batismo não envia esta chave nem lê `opcoes.cargos`: o campo mora só em
