@@ -79,6 +79,19 @@ class AgendaETarefasTest extends TestCase
         $this->assertSame(0, $serie->ocorrencias->filter(fn ($o) => $o->data_inicio->dayOfWeek !== 0)->count());
     }
 
+    public function test_serie_criada_pela_tela_ja_gera_as_datas(): void
+    {
+        $this->travelTo('2026-11-01 12:00:00');
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->post(route('agenda.series.store'), [
+            'congregacao_id' => $this->sede->id, 'titulo' => 'Culto', 'tipo' => 'culto',
+            'frequencia' => 'semanal', 'dia_semana' => 0, 'hora_inicio' => '09:00',
+            'inicio' => '2026-11-01',
+        ])->assertRedirect();
+
+        $this->assertSame(53, ProgramacaoSerie::first()->ocorrencias()->count());
+    }
+
     public function test_mes_sem_quinto_domingo_fica_sem_ocorrencia(): void
     {
         $this->travelTo('2026-01-01 12:00:00');

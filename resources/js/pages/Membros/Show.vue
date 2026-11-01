@@ -19,6 +19,7 @@ import {
     UserRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import AvatarPessoa from '@/components/AvatarPessoa.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
@@ -198,14 +199,14 @@ const modalStatus = ref(false);
 // que é também o nome que o AlterarStatusMembroRequest espera.
 const formStatus = useForm({
     status: props.membro.status,
-    data_mudanca: new Date().toISOString().slice(0, 10),
+    data_mudanca: hojeIso(),
     motivo: '',
 });
 
 function abrirStatus(): void {
     formStatus.clearErrors();
     formStatus.status = props.membro.status;
-    formStatus.data_mudanca = new Date().toISOString().slice(0, 10);
+    formStatus.data_mudanca = hojeIso();
     formStatus.motivo = '';
     modalStatus.value = true;
 }
@@ -228,16 +229,14 @@ const formTransferencia = useForm({
     igreja_destino: '',
     cidade_destino: '',
     estado_destino: '',
-    data_transferencia: new Date().toISOString().slice(0, 10),
+    data_transferencia: hojeIso(),
     observacoes: '',
 });
 
 function abrirTransferencia(): void {
     formTransferencia.reset();
     formTransferencia.clearErrors();
-    formTransferencia.data_transferencia = new Date()
-        .toISOString()
-        .slice(0, 10);
+    formTransferencia.data_transferencia = hojeIso();
     modalTransferencia.value = true;
 }
 
@@ -519,7 +518,9 @@ function excluir(): void {
                         </div>
                         <div>
                             <dt class="field-label">Estado civil</dt>
-                            <dd class="text-sm">{{ texto('estado_civil') }}</dd>
+                            <dd class="text-sm">
+                                {{ texto('estado_civil_rotulo') }}
+                            </dd>
                         </div>
                         <div>
                             <dt class="field-label">Natural de</dt>

@@ -490,6 +490,7 @@ class MembroController extends Controller
             'sexo' => $membro->sexo?->value,
             'sexo_rotulo' => $membro->sexo?->rotulo(),
             'estado_civil' => $membro->estado_civil?->value,
+            'estado_civil_rotulo' => $membro->estado_civil?->rotulo(),
             'escolaridade' => $membro->escolaridade?->value,
             'conjuge_escolaridade' => $membro->conjuge_escolaridade?->value,
             'data_recebimento' => $membro->data_recebimento?->format('Y-m-d'),

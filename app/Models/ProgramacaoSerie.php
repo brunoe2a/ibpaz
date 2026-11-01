@@ -40,6 +40,9 @@ class ProgramacaoSerie extends Model
 
     protected $table = 'programacao_series';
 
+    /** Sem isto o model recem-criado le `ativa` nula, e o gerador nao cria data nenhuma. */
+    protected $attributes = ['ativa' => true];
+
     /** @return array<string, string> */
     protected function casts(): array
     {

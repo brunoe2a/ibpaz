@@ -10,6 +10,7 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
@@ -90,13 +91,13 @@ const presencaMedia = computed(() => {
 const modalAula = ref(false);
 
 const formAula = useForm({
-    data_aula: new Date().toISOString().slice(0, 10),
+    data_aula: hojeIso(),
     tema: '',
 });
 
 function abrirNovaAula(): void {
     formAula.clearErrors();
-    formAula.data_aula = new Date().toISOString().slice(0, 10);
+    formAula.data_aula = hojeIso();
     formAula.tema = '';
     modalAula.value = true;
 }
@@ -172,7 +173,7 @@ const selecionados = ref<number[]>([]);
 
 const formBatismo = useForm({
     batismo_local: '',
-    batismo_data: new Date().toISOString().slice(0, 10),
+    batismo_data: hojeIso(),
     candidatos: [] as number[],
 });
 
@@ -194,7 +195,7 @@ function abrirBatismoEmLote(): void {
     selecionados.value = batizaveis.value.map((c) => c.id);
     formBatismo.clearErrors();
     formBatismo.batismo_local = '';
-    formBatismo.batismo_data = new Date().toISOString().slice(0, 10);
+    formBatismo.batismo_data = hojeIso();
     modalBatismo.value = true;
 }
 

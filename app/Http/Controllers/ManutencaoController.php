@@ -143,7 +143,7 @@ class ManutencaoController extends Controller
                 'status_tom' => $m->status_novo->tom(),
                 'observacao' => $m->observacao,
                 'registrado_por' => $m->registradoPor?->name,
-                'quando' => $m->created_at?->format('d/m/Y H:i'),
+                'quando' => $m->created_at?->setTimezone('America/Cuiaba')->format('d/m/Y H:i'),
             ]),
             'setores' => $this->setoresParaTela($request),
             'congregacoes' => $this->congregacoes(),

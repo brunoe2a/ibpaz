@@ -13,6 +13,7 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
@@ -172,14 +173,14 @@ const candidatoSelecionado = ref<Candidato | null>(null);
 
 const formBatismo = useForm({
     batismo_local: '',
-    batismo_data: new Date().toISOString().slice(0, 10),
+    batismo_data: hojeIso(),
 });
 
 function abrirBatismo(candidato: Candidato): void {
     candidatoSelecionado.value = candidato;
     formBatismo.clearErrors();
     formBatismo.batismo_local = '';
-    formBatismo.batismo_data = new Date().toISOString().slice(0, 10);
+    formBatismo.batismo_data = hojeIso();
     modalBatismo.value = true;
 }
 

@@ -2,6 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Plus, Users } from 'lucide-vue-next';
 import { ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
@@ -45,7 +46,7 @@ const form = useForm({
     pessoa_tipo: null as string | null,
     pessoa_id: null as number | null,
     nome_livre: '',
-    data_atendimento: new Date().toISOString().slice(0, 10),
+    data_atendimento: hojeIso(),
     tipo: 'gabinete' as string | null,
     resumo: '',
     encaminhamentos: '',

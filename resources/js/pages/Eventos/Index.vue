@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import {
     CalendarRange,
     Plus,
@@ -11,18 +11,13 @@ import {
 import { ref } from 'vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
-import CampoArea from '@/components/ficha/CampoArea.vue';
-import CampoSelect from '@/components/ficha/CampoSelect.vue';
-import CampoTexto from '@/components/ficha/CampoTexto.vue';
-import InputError from '@/components/InputError.vue';
-import Modal from '@/components/Modal.vue';
+import EventoFormModal from '@/components/eventos/EventoFormModal.vue';
 import PageHero from '@/components/PageHero.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusTag from '@/components/StatusTag.vue';
 import { SimpleSelect } from '@/components/ui/searchable-select';
 import { useFiltrosListagem } from '@/composables/useFiltrosListagem';
 import { usePermissoes } from '@/composables/usePermissoes';
-import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
 import * as eventosRoutes from '@/routes/eventos';
 
@@ -69,7 +64,6 @@ defineOptions({
 });
 
 const { pode } = usePermissoes();
-const { toastError } = useSwal();
 
 const { filtros, carregando, limpar } = useFiltrosListagem(
     eventosRoutes.index.url(),
@@ -91,36 +85,8 @@ function moeda(valor: number | string): string {
 // ------------------------------------------------------------ Novo evento
 const modalAberto = ref(false);
 
-const form = useForm({
-    congregacao_id: null as number | null,
-    nome: '',
-    data_inicio: '',
-    data_fim: '',
-    local: null as string | null,
-    departamento_id: null as string | null,
-    descricao: null as string | null,
-    status: 'planejamento',
-    valor_inscricao: 0 as number | string,
-    vagas: null as number | string | null,
-});
-
 function abrirNovo(): void {
-    form.reset();
-    form.clearErrors();
-    form.status = 'planejamento';
-    form.valor_inscricao = 0;
-    form.data_inicio = new Date().toISOString().slice(0, 10);
-    form.data_fim = new Date().toISOString().slice(0, 10);
     modalAberto.value = true;
-}
-
-function salvar(): void {
-    form.post(eventosRoutes.store.url(), {
-        onSuccess: () => {
-            modalAberto.value = false;
-        },
-        onError: () => toastError('Confira os campos destacados.'),
-    });
 }
 
 function abrirEvento(id: number): void {
@@ -319,132 +285,11 @@ function abrirEvento(id: number): void {
         </p>
     </div>
 
-    <Modal
+    <EventoFormModal
         :open="modalAberto"
-        title="Novo evento"
-        eyebrow="Agenda da igreja"
-        max-width="2xl"
+        :congregacoes="congregacoes"
+        :departamentos="departamentos"
+        :status="opcoes.status"
         @close="modalAberto = false"
-    >
-        <form class="flex flex-col gap-4" @submit.prevent="salvar">
-            <CampoTexto
-                v-model="form.nome"
-                label="Nome do evento"
-                placeholder="Congresso de Jovens 2026"
-                :error="form.errors.nome"
-            />
-
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div>
-                    <label class="field-label">Congregação</label>
-                    <CongregacaoSelect
-                        v-model="form.congregacao_id"
-                        :congregacoes="congregacoes"
-                        class="mt-1"
-                    />
-                    <InputError :message="form.errors.congregacao_id" />
-                </div>
-                <div>
-                    <label class="field-label" for="evento-inicio"
-                        >Início</label
-                    >
-                    <input
-                        id="evento-inicio"
-                        v-model="form.data_inicio"
-                        type="date"
-                        class="field-input mt-1"
-                    />
-                    <InputError :message="form.errors.data_inicio" />
-                </div>
-                <div>
-                    <label class="field-label" for="evento-fim">Término</label>
-                    <input
-                        id="evento-fim"
-                        v-model="form.data_fim"
-                        type="date"
-                        class="field-input mt-1"
-                    />
-                    <InputError :message="form.errors.data_fim" />
-                </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <CampoTexto
-                    v-model="form.local"
-                    label="Local"
-                    :error="form.errors.local"
-                />
-                <CampoSelect
-                    v-model="form.departamento_id"
-                    label="Departamento promotor"
-                    :opcoes="departamentos"
-                    rotulo-vazio="Nenhum"
-                    :error="form.errors.departamento_id"
-                />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-3">
-                <CampoSelect
-                    v-model="form.status"
-                    label="Situação"
-                    :opcoes="opcoes.status"
-                    :rotulo-vazio="null"
-                    :error="form.errors.status"
-                />
-                <div>
-                    <label class="field-label" for="evento-valor">
-                        Valor da inscrição
-                    </label>
-                    <input
-                        id="evento-valor"
-                        v-model="form.valor_inscricao"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        class="field-input mt-1"
-                    />
-                    <p class="mt-1 text-[11.5px] text-muted-foreground">
-                        0 = evento gratuito.
-                    </p>
-                    <InputError :message="form.errors.valor_inscricao" />
-                </div>
-                <div>
-                    <label class="field-label" for="evento-vagas">Vagas</label>
-                    <input
-                        id="evento-vagas"
-                        v-model="form.vagas"
-                        type="number"
-                        min="1"
-                        class="field-input mt-1"
-                        placeholder="Sem limite"
-                    />
-                    <InputError :message="form.errors.vagas" />
-                </div>
-            </div>
-
-            <CampoArea
-                v-model="form.descricao"
-                label="Descrição"
-                :error="form.errors.descricao"
-            />
-        </form>
-
-        <template #footer>
-            <button
-                type="button"
-                class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                @click="modalAberto = false"
-            >
-                Cancelar
-            </button>
-            <button
-                type="button"
-                :disabled="form.processing"
-                class="rounded-[10px] bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-                @click="salvar"
-            >
-                {{ form.processing ? 'Criando...' : 'Criar evento' }}
-            </button>
-        </template>
-    </Modal>
+    />
 </template>

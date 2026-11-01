@@ -11,12 +11,14 @@ import {
     Link2,
     Plus,
     Send,
+    Pencil,
     Trash2,
     UsersRound,
     Wallet,
     UserPlus,
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import Abas from '@/components/Abas.vue';
 import type { Aba } from '@/components/Abas.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
@@ -24,6 +26,8 @@ import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
+import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
+import EventoFormModal from '@/components/eventos/EventoFormModal.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
 import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
@@ -129,7 +133,9 @@ const props = defineProps<{
         nome: string;
         descricao: string | null;
         local: string | null;
+        congregacao_id: number | null;
         congregacao_nome: string | null;
+        departamento_id: number | null;
         departamento_nome: string | null;
         data_inicio: string;
         data_fim: string;
@@ -177,7 +183,10 @@ const props = defineProps<{
     cantina: { itens: ItemCantina[]; total: number };
     equipes: Equipe[];
     membros: { value: string; label: string }[];
+    congregacoes: OpcaoCongregacao[];
+    departamentos: { value: string; label: string }[];
     opcoes: {
+        status: { value: string; label: string }[];
         status_inscricao: { value: string; label: string }[];
         publicos: { value: string; label: string }[];
         tipos_movimento: { value: string; label: string }[];
@@ -205,6 +214,14 @@ defineOptions({
 const { confirmAction, confirmDelete, toastError, toastSuccess } = useSwal();
 
 const abaAtual = ref('inscricoes');
+const modalEdicao = ref(false);
+
+function removerEvento(): void {
+    void confirmDelete(
+        `O evento ${props.evento.nome} será removido.`,
+        eventosRoutes.destroy.url(props.evento.id),
+    );
+}
 
 const { pode } = usePermissoes();
 
@@ -246,7 +263,7 @@ function moeda(valor: number | string | null): string {
     });
 }
 
-const hoje = new Date().toISOString().slice(0, 10);
+const hoje = hojeIso();
 
 /** Opções de resposta padrão dos formulários das abas. */
 const opcoesDoPost = {
@@ -558,6 +575,24 @@ const opcoesDeDataDoEvento = computed(() =>
                     <FileSpreadsheet class="size-4" />
                     Inscritos (Excel)
                 </a>
+                <button
+                    v-if="pode('eventos.editar')"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    @click="modalEdicao = true"
+                >
+                    <Pencil class="size-4" />
+                    Editar evento
+                </button>
+                <button
+                    v-if="pode('eventos.deletar') && evento.inscritos === 0"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-destructive/30 px-4 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+                    @click="removerEvento"
+                >
+                    <Trash2 class="size-4" />
+                    Remover evento
+                </button>
             </template>
         </PageHero>
 
@@ -1808,4 +1843,13 @@ const opcoesDeDataDoEvento = computed(() =>
             </button>
         </template>
     </Modal>
+
+    <EventoFormModal
+        :open="modalEdicao"
+        :evento="evento"
+        :congregacoes="congregacoes"
+        :departamentos="departamentos"
+        :status="opcoes.status"
+        @close="modalEdicao = false"
+    />
 </template>

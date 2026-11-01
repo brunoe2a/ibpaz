@@ -12,6 +12,7 @@ import {
     Wrench,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
 import CampoArea from '@/components/ficha/CampoArea.vue';
@@ -153,7 +154,7 @@ const formChamado = useForm({
     descricao: null as string | null,
     prioridade: 'media',
     responsavel_id: null as string | null,
-    data_abertura: new Date().toISOString().slice(0, 10),
+    data_abertura: hojeIso(),
     data_prevista: null as string | null,
     fotos: [] as File[],
 });
@@ -162,7 +163,7 @@ function abrirNovoChamado(): void {
     formChamado.reset();
     formChamado.clearErrors();
     formChamado.prioridade = 'media';
-    formChamado.data_abertura = new Date().toISOString().slice(0, 10);
+    formChamado.data_abertura = hojeIso();
     modalChamado.value = true;
 }
 

@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { Pencil, Pin, Plus, Trash2 } from 'lucide-vue-next';
 import { ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CheckboxField from '@/components/CheckboxField.vue';
 import CongregacaoSelect from '@/components/CongregacaoSelect.vue';
 import type { OpcaoCongregacao } from '@/components/CongregacaoSelect.vue';
@@ -58,7 +59,7 @@ const barra = [
     ['clean'],
 ];
 
-const hoje = new Date().toISOString().slice(0, 10);
+const hoje = hojeIso();
 const modal = ref(false);
 const editando = ref<Recado | null>(null);
 // O editor le o conteudo so ao montar: cada abertura precisa de uma instancia nova.

@@ -437,8 +437,8 @@ class PreCadastroController extends Controller
             'tem_foto' => $proposta->foto !== null,
             'motivo_recusa' => $proposta->motivo_recusa,
             'revisado_por' => $proposta->revisadoPor?->name,
-            'revisado_em' => $proposta->revisado_em?->format('d/m/Y H:i'),
-            'criado_em' => $proposta->created_at?->format('d/m/Y H:i'),
+            'revisado_em' => $proposta->revisado_em?->setTimezone('America/Cuiaba')->format('d/m/Y H:i'),
+            'criado_em' => $proposta->created_at?->setTimezone('America/Cuiaba')->format('d/m/Y H:i'),
             'filhos' => $proposta->filhos->map(fn ($filho): array => [
                 'nome' => $filho->nome,
                 'data_nascimento' => $filho->data_nascimento?->format('Y-m-d'),

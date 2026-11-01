@@ -10,6 +10,7 @@ import {
     Trash2,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
@@ -105,7 +106,7 @@ const modalMover = ref(false);
 
 const formMover = useForm({
     status: '',
-    data_conclusao: new Date().toISOString().slice(0, 10),
+    data_conclusao: hojeIso(),
     observacao: '',
     custo: '' as string | number,
 });
@@ -120,7 +121,7 @@ const vaiCancelar = computed(() => formMover.status === 'cancelado');
 function abrirMover(): void {
     formMover.clearErrors();
     formMover.status = props.chamado.proximos_status[0]?.value ?? '';
-    formMover.data_conclusao = new Date().toISOString().slice(0, 10);
+    formMover.data_conclusao = hojeIso();
     formMover.observacao = '';
     formMover.custo = props.chamado.custo ?? '';
     modalMover.value = true;

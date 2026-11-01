@@ -10,6 +10,7 @@ import {
     UsersRound,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { hojeIso } from '@/lib/datas';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
@@ -73,14 +74,14 @@ const modalParticipante = ref(false);
 
 const formParticipante = useForm({
     membro_id: null as string | null,
-    data_entrada: new Date().toISOString().slice(0, 10),
+    data_entrada: hojeIso(),
     funcao: null as string | null,
 });
 
 function abrirParticipante(): void {
     formParticipante.reset();
     formParticipante.clearErrors();
-    formParticipante.data_entrada = new Date().toISOString().slice(0, 10);
+    formParticipante.data_entrada = hojeIso();
     modalParticipante.value = true;
 }
 
@@ -101,13 +102,13 @@ function salvarParticipante(): void {
 const participanteSaindo = ref<Participante | null>(null);
 
 const formSaida = useForm({
-    data_saida: new Date().toISOString().slice(0, 10),
+    data_saida: hojeIso(),
 });
 
 function abrirSaida(participante: Participante): void {
     participanteSaindo.value = participante;
     formSaida.clearErrors();
-    formSaida.data_saida = new Date().toISOString().slice(0, 10);
+    formSaida.data_saida = hojeIso();
 }
 
 function salvarSaida(): void {
