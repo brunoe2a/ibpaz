@@ -296,7 +296,8 @@ class PgController extends Controller
             'grupo' => $grupo->only(['id', 'nome']),
             'data' => $data,
             've_oracao' => $veOracao,
-            'participantes' => $this->relatorios->participantesDoFormulario($grupo, $data, $presentes),
+            // Quem ja saiu do PG so entra na lista por ter estado presente: sem acesso, nao aparece.
+            'participantes' => $this->relatorios->participantesDoFormulario($grupo, $data, $veOracao ? $presentes : []),
             'temas' => $this->relatorios->temasDoFormulario($grupo->congregacao_id, 100),
             'inicial' => $reuniao === null ? null : [
                 ...$reuniao->only(['realizada', 'motivo_nao_realizada', 'tema_id', 'tema_livre', 'crentes_maiores_12', 'crentes_menores_12', 'nao_crentes_maiores_12', 'nao_crentes_menores_12', 'obs_licao']),

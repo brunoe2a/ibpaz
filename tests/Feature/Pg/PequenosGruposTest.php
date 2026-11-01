@@ -482,6 +482,79 @@ class PequenosGruposTest extends TestCase
         $this->assertSame(1, $reuniao->presencas()->count());
     }
 
+    public function test_quem_nao_ve_o_sigilo_nao_sobrescreve_o_que_nao_viu(): void
+    {
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui')->id, 'entrada' => '2026-01-01']);
+        $outro = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Noa')->id, 'entrada' => '2026-01-01']);
+        $reuniao = $this->pgs->lancar($this->grupo, $this->dados(['pedidos_oracao' => 'Pedido sigiloso', 'obs_presenca' => 'Observação sigilosa']), [$presente->id], $this->membroUsuario());
+        $auxiliar = $this->lider(papel: 'auxiliar');
+
+        $this->actingAs($auxiliar)->post(route('portal.pg.lancar', $this->grupo), $this->dados([
+            'crentes_maiores_12' => 9,
+            'pedidos_oracao' => 'Texto novo',
+            'obs_presenca' => 'Texto novo',
+            'presentes' => [$outro->id],
+        ]))->assertSessionHasNoErrors();
+
+        $reuniao->refresh();
+        $this->assertSame(12, $reuniao->total);
+        $this->assertSame('Pedido sigiloso', $reuniao->pedidos_oracao);
+        $this->assertSame('Observação sigilosa', $reuniao->obs_presenca);
+        $this->assertSame([$presente->id], $reuniao->presencas()->pluck('participante_id')->all());
+    }
+
+    public function test_quem_nao_ve_o_sigilo_nao_desfaz_reuniao_ja_lancada(): void
+    {
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui')->id, 'entrada' => '2026-01-01']);
+        $reuniao = $this->pgs->lancar($this->grupo, $this->dados(['pedidos_oracao' => 'Pedido sigiloso']), [$presente->id], $this->membroUsuario());
+        $auxiliar = $this->lider(papel: 'auxiliar');
+
+        $this->actingAs($auxiliar)->post(route('portal.pg.lancar', $this->grupo), [
+            'data_reuniao' => '2026-11-11',
+            'realizada' => false,
+            'motivo_nao_realizada' => 'Chuva',
+        ])->assertSessionHasErrors('motivo_nao_realizada');
+
+        $reuniao->refresh();
+        $this->assertTrue($reuniao->realizada);
+        $this->assertSame('Pedido sigiloso', $reuniao->pedidos_oracao);
+        $this->assertSame(1, $reuniao->presencas()->count());
+    }
+
+    public function test_quem_nao_ve_o_sigilo_lanca_presenca_na_reuniao_que_nao_tinha_acontecido(): void
+    {
+        $presente = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Rui')->id, 'entrada' => '2026-01-01']);
+        $reuniao = $this->pgs->lancar($this->grupo, ['data_reuniao' => '2026-11-11', 'realizada' => false, 'motivo_nao_realizada' => 'Chuva'], [], $this->membroUsuario());
+        $auxiliar = $this->lider(papel: 'auxiliar');
+
+        $this->actingAs($auxiliar)->post(route('portal.pg.lancar', $this->grupo), $this->dados([
+            'pedidos_oracao' => 'Pedido novo',
+            'presentes' => [$presente->id],
+        ]))->assertSessionHasNoErrors();
+
+        $reuniao->refresh();
+        $this->assertTrue($reuniao->realizada);
+        $this->assertSame('Pedido novo', $reuniao->pedidos_oracao);
+        $this->assertSame(1, $reuniao->presencas()->count());
+    }
+
+    public function test_formulario_de_correcao_nao_revela_presenca_de_quem_ja_saiu(): void
+    {
+        $saiu = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Saiu Antes')->id, 'entrada' => '2026-01-01', 'saida' => '2026-11-05']);
+        $this->pgs->lancar($this->grupo, $this->dados(), [$saiu->id], $this->membroUsuario());
+        $usuario = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $usuario->givePermissionTo('pequenos-grupos.cadastrar');
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($usuario)->get(route('pg.reunioes.lancar', [$this->grupo, 'data' => '2026-11-11']))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->where('ve_oracao', false)->has('participantes', 0));
+
+        $this->actingAs($admin)->get(route('pg.reunioes.lancar', [$this->grupo, 'data' => '2026-11-11']))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->where('ve_oracao', true)->has('participantes', 1));
+    }
+
     public function test_formulario_de_correcao_nao_entrega_sigilo_a_quem_nao_ve(): void
     {
         $this->pgs->lancar($this->grupo, $this->dados(['pedidos_oracao' => 'Pedido sigiloso', 'obs_presenca' => 'Observação sigilosa']), [], $this->membroUsuario());

@@ -48,12 +48,18 @@ class PequenosGrupos
             $reuniao = PgReuniao::query()->where('pequeno_grupo_id', $grupo->id)->whereDate('data', $data)->first()
                 ?? new PgReuniao(['pequeno_grupo_id' => $grupo->id, 'data' => $data]);
 
-            // Quem nao le o que esta gravado corrige no escuro: o que veio em branco
-            // fica como estava, senao a correcao apagaria o texto de outra pessoa.
-            $manter = ! $veSigilo && $reuniao->exists;
+            // Quem nao le o que esta gravado corrige no escuro: pedidos, observacao de
+            // presenca e presentes ficam como estavam, venha o que vier. Reuniao que
+            // nao aconteceu nao tem sigilo a guardar.
+            $manter = ! $veSigilo && $reuniao->exists && $reuniao->realizada;
+
+            if ($manter && ! $realizada) {
+                throw ValidationException::withMessages(['motivo_nao_realizada' => 'Só o líder, a supervisão ou a gestão podem desfazer uma reunião já lançada.']);
+            }
+
             $sigilo = fn (string $campo): ?string => match (true) {
                 ! $realizada => null,
-                $manter && blank($dados[$campo] ?? null) => $reuniao->getAttribute($campo),
+                $manter => $reuniao->getAttribute($campo),
                 default => $dados[$campo] ?? null,
             };
 
@@ -70,7 +76,7 @@ class PequenosGrupos
                 'lancado_por' => $usuario->id,
             ])->save();
 
-            if ($manter && $realizada && $presentes === []) {
+            if ($manter) {
                 return $reuniao;
             }
 

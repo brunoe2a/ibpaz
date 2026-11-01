@@ -535,7 +535,7 @@ class MembroController extends Controller
         foreach ($filhos as $filho) {
             $fichaDoFilho = $filho['filho_membro_id'] ?? null;
 
-            if ($fichaDoFilho === null && isset($filho['cadastro'])) {
+            if ($fichaDoFilho === null && isset($filho['cadastro']) && $usuario->can('membros.cadastrar')) {
                 $fichaDoFilho = $this->familiares->filho($membro, [
                     'nome' => $filho['nome'],
                     'data_nascimento' => $filho['data_nascimento'] ?? null,
@@ -555,13 +555,15 @@ class MembroController extends Controller
      * Nome digitado sem escolher ninguem na lista vira ficha vinculada.
      *
      * So quando o nome mudou: salvar uma ficha antiga, ou desfazer um vinculo,
-     * nao pode criar membro a partir do texto que ja estava la.
+     * nao pode criar membro a partir do texto que ja estava la. Quem so edita
+     * nao cadastra ninguem: o nome fica como texto.
      */
     private function conjugeDigitado(Membro $membro, ?string $nomeAnterior, User $usuario): ?int
     {
         $nome = trim((string) $membro->conjuge_nome);
 
-        if ($membro->estado_civil !== EstadoCivil::Casado || $nome === '' || $nome === trim((string) $nomeAnterior)) {
+        if ($membro->estado_civil !== EstadoCivil::Casado || $nome === '' || $nome === trim((string) $nomeAnterior)
+            || $usuario->cannot('membros.cadastrar')) {
             return null;
         }
 

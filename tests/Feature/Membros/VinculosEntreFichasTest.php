@@ -154,6 +154,32 @@ class VinculosEntreFichasTest extends TestCase
         $this->assertSame($ficha->id, $ana->filhos()->first()?->filho_membro_id);
     }
 
+    public function test_quem_so_edita_nao_cria_ficha_de_familiar(): void
+    {
+        $editor = $this->usuarioComPapel(Permissoes::PAPEL_PORTARIA);
+        $editor->givePermissionTo('membros.editar');
+        $this->assertTrue($editor->cannot('membros.cadastrar'));
+
+        $sede = Congregacao::factory()->sede()->create();
+        $ana = Membro::factory()->create(['congregacao_id' => $sede->id, 'nome' => 'Ana Prado', 'sexo' => 'F']);
+
+        $this->actingAs($editor)->put(route('membros.update', $ana), $this->fichaDe($ana, [
+            'estado_civil' => 'casado',
+            'conjuge_nome' => 'João Prado',
+            'filhos' => [[
+                'nome' => 'Lucas Prado',
+                'data_nascimento' => '2005-03-10',
+                'cadastro' => ['sexo' => 'M', 'celular' => '(65) 99999-1234', 'email' => 'lucas@example.com'],
+            ]],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Membro::query()->count());
+        $this->assertSame('João Prado', $ana->fresh()?->conjuge_nome);
+        $this->assertNull($ana->fresh()?->conjuge_membro_id);
+        $this->assertSame('Lucas Prado', $ana->filhos()->first()?->nome);
+        $this->assertNull($ana->filhos()->first()?->filho_membro_id);
+    }
+
     public function test_filho_de_outra_congregacao_e_recusado(): void
     {
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => null]);
