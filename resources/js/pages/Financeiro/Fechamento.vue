@@ -16,6 +16,7 @@ type Mes = {
     rotulo: string;
     id: number | null;
     fechado: boolean;
+    linhas_pendentes: number;
     motivo_reabertura: string | null;
 };
 
@@ -117,6 +118,13 @@ function reabrir(): void {
                             >
                                 {{ mes.fechado ? 'Fechado' : 'Aberto' }}
                             </StatusTag>
+                            <span
+                                v-if="mes.linhas_pendentes > 0"
+                                class="ml-2 text-xs text-warning"
+                            >
+                                {{ mes.linhas_pendentes }} linha(s) do extrato
+                                sem conciliar
+                            </span>
                             <span
                                 v-if="mes.motivo_reabertura"
                                 class="ml-2 text-xs text-muted-foreground"

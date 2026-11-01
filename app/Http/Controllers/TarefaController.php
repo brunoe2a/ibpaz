@@ -17,13 +17,11 @@ use App\Rules\CongregacaoPermitida;
 use App\Rules\PertenceAMesmaCongregacao;
 use App\Services\ArquivoDoSistema;
 use App\Services\ConcluirTarefa;
-use App\Services\RecodificadorDeImagem;
+use App\Services\GuardarAnexo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,7 +35,7 @@ class TarefaController extends Controller
     public function __construct(
         private readonly ArquivoDoSistema $arquivos,
         private readonly ConcluirTarefa $conclusao,
-        private readonly RecodificadorDeImagem $recodificador,
+        private readonly GuardarAnexo $anexos,
     ) {}
 
     public function index(Request $request): Response
@@ -217,7 +215,7 @@ class TarefaController extends Controller
         $request->validate(['arquivo' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240']]);
 
         $arquivo = $request->file('arquivo');
-        $caminho = $this->guardarAnexo($arquivo);
+        $caminho = $this->anexos->guardar($arquivo, 'tarefas');
 
         if ($caminho === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'Não foi possível guardar o arquivo.']);
@@ -263,24 +261,6 @@ class TarefaController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Tarefa removida.']);
 
         return redirect()->route('tarefas.index');
-    }
-
-    /** Imagem e regravada antes de ir para o disco: so os pixels sobrevivem. */
-    private function guardarAnexo(UploadedFile $arquivo): ?string
-    {
-        if ($arquivo->getMimeType() === 'application/pdf') {
-            return $this->arquivos->guardar($arquivo, 'tarefas');
-        }
-
-        $imagem = $this->recodificador->recodificar($arquivo->getRealPath(), 1600, 82);
-
-        if ($imagem === null) {
-            return null;
-        }
-
-        $caminho = trim((string) config('ibpaz.storage.prefixo'), '/').'/tarefas/'.Str::uuid()->toString().'.jpg';
-
-        return Storage::put($caminho, $imagem['bytes']) ? $caminho : null;
     }
 
     /** @return array<string, mixed> */

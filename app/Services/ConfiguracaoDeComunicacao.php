@@ -17,6 +17,8 @@ class ConfiguracaoDeComunicacao
         'visitante' => ['rotulo' => 'Visitante aguardando contato', 'antecedencia' => 0],
         'culto' => ['rotulo' => 'Pessoa escalada em culto', 'antecedencia' => 3],
         'tarefa' => ['rotulo' => 'Tarefa perto do prazo', 'antecedencia' => 1],
+        'conta_vencendo' => ['rotulo' => 'Conta a pagar vencendo', 'antecedencia' => 3],
+        'conta_atrasada' => ['rotulo' => 'Conta a pagar atrasada', 'antecedencia' => 0],
         'tarefa_atrasada' => ['rotulo' => 'Tarefa atrasada (até 3 avisos)', 'antecedencia' => 0],
     ];
 

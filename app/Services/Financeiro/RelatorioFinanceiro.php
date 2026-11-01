@@ -120,6 +120,47 @@ class RelatorioFinanceiro
         return ['linhas' => $linhas, 'resultado' => $this->resultado($congregacaoId, $inicio, $fim)];
     }
 
+    /**
+     * Realizado por plano e departamento, em centavos, ja com o sinal do tipo do plano:
+     * despesa vem positiva. Transferencia nao tem plano e nem entra.
+     *
+     * @return list<array{plano_conta_id: int, departamento_id: int|null, centavos: int}>
+     */
+    public function realizadoAgrupado(?int $congregacaoId, string $inicio, string $fim): array
+    {
+        $tipos = PlanoConta::query()->pluck('tipo', 'id');
+
+        $linhas = $this->efetivos($congregacaoId, $inicio, $fim)
+            ->whereNotNull('plano_conta_id')
+            ->groupBy('plano_conta_id', 'departamento_id')
+            ->selectRaw("plano_conta_id, departamento_id, SUM(CASE WHEN tipo = 'entrada' THEN ROUND(valor * 100) ELSE -ROUND(valor * 100) END) AS centavos")
+            ->toBase()
+            ->get();
+
+        $agrupado = [];
+
+        foreach ($linhas as $linha) {
+            $agrupado[] = [
+                'plano_conta_id' => (int) $linha->plano_conta_id,
+                'departamento_id' => $linha->departamento_id === null ? null : (int) $linha->departamento_id,
+                'centavos' => (int) $linha->centavos * ($tipos[$linha->plano_conta_id] === 'despesa' ? -1 : 1),
+            ];
+        }
+
+        return $agrupado;
+    }
+
+    /** Saldo das contas no fim do dia anterior a `$inicio`, para abrir o fluxo de caixa. */
+    public function saldoAntesDe(?int $congregacaoId, string $inicio): float
+    {
+        $ate = CarbonImmutable::parse($inicio)->subDay()->toDateString();
+
+        return (float) ContaFinanceira::query()
+            ->when($congregacaoId !== null, fn (Builder $q) => $q->where('congregacao_id', $congregacaoId))
+            ->get()
+            ->sum(fn (ContaFinanceira $conta): float => (float) $this->livro->saldoDaConta($conta, $ate));
+    }
+
     private function totalDoTipo(string $tipo, ?int $congregacaoId, string $inicio, string $fim): int
     {
         return Lancamento::saldoEmCentavos(

@@ -207,6 +207,20 @@ O saldo nunca é guardado: sai do saldo inicial mais o que foi lançado. Toda es
 
 **Contribuição individual.** Nome e valor só com `contribuicoes.visualizar`. O pastor e o conselho fiscal veem totais por tipo. A descrição no livro nunca leva o nome, a grade da contagem vem somada para quem não vê pessoa e nada aparece na ficha do membro. Consulta por pessoa, recibo, informe e Excel entram no Activity Log, sem o valor. Na anonimização, a contribuição perde a pessoa e mantém o valor.
 
+## Contas a pagar, orçamento e conciliação
+
+**Contas a pagar.** Aberta, aprovada, paga. Até a alçada (padrão R$ 1.000,00, em **Contas**) a aprovação é automática. Acima dela, quem cadastrou não aprova e outra pessoa com `financeiro.aprovar` aprova. Em compra parcelada a alçada olha o total, e aprovar uma parcela aprova o grupo. A diferença de centavos vai na última parcela.
+
+Baixar gera o lançamento na mesma transação. Estornar o lançamento devolve a conta para aprovada. Cancelar pede motivo, e conta paga só se desfaz pelo estorno. Conta recorrente gera a próxima ao ser paga, uma vez só por vencimento. Chamado concluído com custo tem o botão "Gerar conta a pagar", sem nada automático.
+
+**Orçamento.** Grade anual por departamento ou da igreja toda. Copiar do ano anterior só funciona em ano vazio. Alterar orçamento aprovado fica no Activity Log. O previsto contra realizado soma os lançamentos efetivos: lançamento estornado e o contrário dele se anulam, então o efeito é contar só o que ficou realizado, e transferência fica de fora por não ter plano.
+
+**Conciliação.** `ImportarExtrato` lê OFX por expressão regular, porque OFX é SGML, e CSV. O arquivo não é guardado. Linha sem identificador do banco ganha uma chave pelo conteúdo, com a ordem entre as iguais: dois Pix iguais no mesmo dia são dois movimentos, e o mesmo arquivo de novo não duplica. A sugestão é mesmo valor em até 3 dias, e quem confirma é a pessoa. Lançamento conciliado não estorna antes de desfazer. O fechamento avisa as linhas pendentes e não impede.
+
+**Exportação contábil.** CSV com débito e crédito vindos de `codigo_contabil`. Faltou código, a tela lista o que falta e não gera. Contribuição avulsa sai somada por tipo, conta e dia. Célula que começa com `=`, `+`, `-` ou `@` leva apóstrofo, para a planilha não executar.
+
+**Relatórios.** Na central, grupo Financeiro, em PDF e Excel. O conselho fiscal abre a central só por este grupo.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

@@ -170,6 +170,8 @@ Tudo sob `/financeiro`. Telas com `financeiro.visualizar`; escrita com `financei
 
 Papéis novos: `tesoureiro` (`financeiro.*` e `contribuicoes.*`) e `conselho-fiscal` (só `financeiro.visualizar`). Fundos e a configuração do financeiro só mudam com `veTodasCongregacoes()`.
 
+Contas a pagar, conciliação, orçamento, fornecedores e exportação seguem a mesma regra sob `/financeiro`. Aprovar conta e orçamento pede `financeiro.aprovar`. `/financeiro/relatorios/{relatorio}` pede `financeiro.visualizar`, e a central `/relatorios` abre com `relatorios.visualizar` ou `financeiro.visualizar`.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

@@ -12,11 +12,16 @@ use App\Http\Controllers\CozinhaController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\Financeiro\CadastrosController;
+use App\Http\Controllers\Financeiro\ConciliacaoController;
 use App\Http\Controllers\Financeiro\ContagemController;
+use App\Http\Controllers\Financeiro\ContaPagarController;
 use App\Http\Controllers\Financeiro\ContribuicaoController;
+use App\Http\Controllers\Financeiro\ExportacaoController;
 use App\Http\Controllers\Financeiro\FechamentoController;
 use App\Http\Controllers\Financeiro\LancamentoController;
+use App\Http\Controllers\Financeiro\OrcamentoController;
 use App\Http\Controllers\Financeiro\PainelController;
+use App\Http\Controllers\Financeiro\RelatorioFinanceiroController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\PessoaController;
@@ -52,11 +57,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->group(function (): void {
     // -------------------------------------------------------------- Relatorios
+    // O conselho fiscal chega a central so pelos relatorios financeiros.
+    Route::get('relatorios', [RelatorioController::class, 'index'])
+        ->middleware('permission:relatorios.visualizar|financeiro.visualizar')
+        ->name('relatorios.index');
+
     Route::prefix('relatorios')->name('relatorios.')
         ->middleware(['permission:relatorios.visualizar', 'throttle:relatorios'])
         ->group(function (): void {
-            Route::get('/', [RelatorioController::class, 'index'])->name('index');
-
             Route::get('membros/excel', [RelatorioController::class, 'membrosExcel'])
                 ->name('membros.excel');
             Route::get('membros/aniversariantes', [RelatorioController::class, 'aniversariantes'])
@@ -629,6 +637,45 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
         Route::middleware('permission:financeiro.deletar')->group(function (): void {
             Route::delete('lancamentos/{lancamento}', [LancamentoController::class, 'destroy'])->name('lancamentos.destroy');
             Route::delete('plano/{plano}', [CadastrosController::class, 'removerPlano'])->name('plano.destroy');
+        });
+
+        // Contas a pagar
+        Route::middleware('permission:financeiro.visualizar')->group(function (): void {
+            Route::get('fornecedores', [ContaPagarController::class, 'fornecedores'])->name('fornecedores.index');
+            Route::get('contas-pagar', [ContaPagarController::class, 'index'])->name('contas-pagar.index');
+            Route::get('contas-pagar/{conta}/anexos/{anexo}', [ContaPagarController::class, 'baixarAnexo'])->name('contas-pagar.anexos.baixar');
+            Route::get('orcamento', [OrcamentoController::class, 'index'])->name('orcamento.index');
+            Route::get('conciliacao', [ConciliacaoController::class, 'index'])->name('conciliacao.index');
+            Route::get('exportacao', [ExportacaoController::class, 'index'])->name('exportacao.index');
+            Route::get('exportacao/csv', [ExportacaoController::class, 'csv'])->name('exportacao.csv');
+            Route::get('relatorios/{relatorio}', [RelatorioFinanceiroController::class, 'gerar'])
+                ->whereIn('relatorio', RelatorioFinanceiroController::RELATORIOS)
+                ->middleware('throttle:relatorios')->name('relatorios');
+        });
+
+        Route::middleware('permission:financeiro.cadastrar')->group(function (): void {
+            Route::post('fornecedores', [ContaPagarController::class, 'guardarFornecedor'])->name('fornecedores.store');
+            Route::post('contas-pagar', [ContaPagarController::class, 'store'])->name('contas-pagar.store');
+            Route::post('contas-pagar/do-chamado/{chamado}', [ContaPagarController::class, 'doChamado'])->name('contas-pagar.do-chamado');
+            Route::post('contas-pagar/{conta}/anexos', [ContaPagarController::class, 'anexar'])->name('contas-pagar.anexos.store');
+            Route::post('conciliacao/importar', [ConciliacaoController::class, 'importar'])->name('conciliacao.importar');
+        });
+
+        Route::middleware('permission:financeiro.editar')->group(function (): void {
+            Route::put('fornecedores/{fornecedor}', [ContaPagarController::class, 'atualizarFornecedor'])->name('fornecedores.update');
+            Route::post('contas-pagar/{conta}/baixar', [ContaPagarController::class, 'baixar'])->name('contas-pagar.baixar');
+            Route::post('contas-pagar/{conta}/cancelar', [ContaPagarController::class, 'cancelar'])->name('contas-pagar.cancelar');
+            Route::put('orcamento', [OrcamentoController::class, 'guardar'])->name('orcamento.guardar');
+            Route::post('orcamento/copiar', [OrcamentoController::class, 'copiar'])->name('orcamento.copiar');
+            Route::post('conciliacao/{linha}/conciliar', [ConciliacaoController::class, 'conciliar'])->name('conciliacao.conciliar');
+            Route::post('conciliacao/{linha}/desfazer', [ConciliacaoController::class, 'desfazer'])->name('conciliacao.desfazer');
+            Route::post('conciliacao/{linha}/ignorar', [ConciliacaoController::class, 'ignorar'])->name('conciliacao.ignorar');
+            Route::post('conciliacao/{linha}/lancar', [ConciliacaoController::class, 'lancar'])->name('conciliacao.lancar');
+        });
+
+        Route::middleware('permission:financeiro.aprovar')->group(function (): void {
+            Route::post('contas-pagar/{conta}/aprovar', [ContaPagarController::class, 'aprovar'])->name('contas-pagar.aprovar');
+            Route::post('orcamento/aprovar', [OrcamentoController::class, 'aprovar'])->name('orcamento.aprovar');
         });
 
         Route::middleware('permission:financeiro.fechar')->group(function (): void {

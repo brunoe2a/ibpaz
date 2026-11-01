@@ -21,12 +21,13 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $banco
  * @property string|null $agencia
  * @property string|null $numero
+ * @property string|null $codigo_contabil
  * @property string $saldo_inicial
  * @property CarbonInterface $data_saldo_inicial
  * @property bool $ativa
  */
 #[Fillable([
-    'congregacao_id', 'nome', 'tipo', 'banco', 'agencia', 'numero', 'saldo_inicial',
+    'congregacao_id', 'nome', 'tipo', 'banco', 'agencia', 'numero', 'codigo_contabil', 'saldo_inicial',
     'data_saldo_inicial', 'ativa',
 ])]
 class ContaFinanceira extends Model

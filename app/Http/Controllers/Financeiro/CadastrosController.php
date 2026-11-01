@@ -32,7 +32,7 @@ class CadastrosController extends Controller
         return inertia('Financeiro/Contas', [
             'contas' => ContaFinanceira::query()->visiveisPara($usuario)->with('congregacao:id,nome')->orderBy('nome')->get()
                 ->map(fn (ContaFinanceira $conta): array => [
-                    ...$conta->only(['id', 'congregacao_id', 'nome', 'tipo', 'banco', 'agencia', 'numero', 'saldo_inicial', 'ativa']),
+                    ...$conta->only(['id', 'congregacao_id', 'nome', 'tipo', 'banco', 'agencia', 'numero', 'codigo_contabil', 'saldo_inicial', 'ativa']),
                     'data_saldo_inicial' => $conta->data_saldo_inicial->toDateString(),
                     'congregacao_nome' => $conta->congregacao?->nome,
                     'saldo' => $this->livro->saldoDaConta($conta),
@@ -43,6 +43,7 @@ class CadastrosController extends Controller
             'congregacao_padrao' => $usuario->congregacao_id ?? Congregacao::sede()?->id,
             'configuracao' => [
                 'data_inicio' => $configuracao?->data_inicio->toDateString(),
+                'alcada_aprovacao' => $configuracao->alcada_aprovacao ?? '1000.00',
                 'contas_padrao' => $configuracao->contas_padrao ?? [],
             ],
             'pode_configurar' => $usuario->veTodasCongregacoes(),
@@ -82,6 +83,7 @@ class CadastrosController extends Controller
 
         $dados = $request->validate([
             'data_inicio' => ['required', 'date'],
+            'alcada_aprovacao' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
             'contas_padrao' => ['nullable', 'array'],
             'contas_padrao.*' => ['array'],
             'contas_padrao.*.*' => ['nullable', 'integer', 'exists:contas_financeiras,id'],
@@ -198,6 +200,7 @@ class CadastrosController extends Controller
             'banco' => ['nullable', 'string', 'max:255'],
             'agencia' => ['nullable', 'string', 'max:20'],
             'numero' => ['nullable', 'string', 'max:30'],
+            'codigo_contabil' => ['nullable', 'string', 'max:30'],
             'saldo_inicial' => ['required', 'numeric', 'between:-9999999999.99,9999999999.99'],
             'data_saldo_inicial' => ['required', 'date'],
             'ativa' => ['required', 'boolean'],

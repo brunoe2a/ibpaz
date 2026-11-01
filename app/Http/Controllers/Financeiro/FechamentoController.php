@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Financeiro;
 
 use App\Http\Controllers\Controller;
 use App\Models\Congregacao;
+use App\Models\ContaFinanceira;
+use App\Models\ExtratoLinha;
 use App\Models\Fechamento;
 use App\Models\FinanceiroConfiguracao;
 use App\Rules\CongregacaoPermitida;
@@ -28,6 +30,11 @@ class FechamentoController extends Controller
         $inicio = FinanceiroConfiguracao::atual()?->data_inicio;
         $linhas = Fechamento::query()->where('congregacao_id', $congregacao)->get()
             ->keyBy(fn (Fechamento $fechamento): string => $fechamento->competencia->format('Y-m'));
+        $pendentes = ExtratoLinha::query()
+            ->where('status', ExtratoLinha::PENDENTE)
+            ->whereIn('conta_id', ContaFinanceira::query()->where('congregacao_id', $congregacao)->select('id'))
+            ->get(['data'])
+            ->countBy(fn (ExtratoLinha $linha): string => $linha->data->format('Y-m'));
         $meses = [];
 
         if ($inicio !== null) {
@@ -41,6 +48,7 @@ class FechamentoController extends Controller
                     'rotulo' => $mes->format('m/Y'),
                     'id' => $linha?->id,
                     'fechado' => $linha?->fechado_em !== null,
+                    'linhas_pendentes' => $pendentes[$mes->format('Y-m')] ?? 0,
                     'fechado_em' => $linha?->fechado_em?->toIso8601String(),
                     'motivo_reabertura' => $linha?->motivo_reabertura,
                 ]);

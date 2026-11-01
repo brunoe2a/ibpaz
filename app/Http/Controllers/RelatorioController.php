@@ -37,7 +37,8 @@ class RelatorioController extends Controller
 {
     public function index(Request $request): Response
     {
-        abort_unless($request->user()->can('relatorios.visualizar'), 403);
+        // O conselho fiscal chega aqui so pelos relatorios financeiros.
+        abort_unless($request->user()->canAny(['relatorios.visualizar', 'financeiro.visualizar']), 403);
 
         return inertia('Relatorios/Index', [
             'congregacoes' => Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']),

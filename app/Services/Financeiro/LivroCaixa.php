@@ -3,7 +3,9 @@
 namespace App\Services\Financeiro;
 
 use App\Models\ContaFinanceira;
+use App\Models\ContaPagar;
 use App\Models\Contribuicao;
+use App\Models\ExtratoLinha;
 use App\Models\Fechamento;
 use App\Models\FinanceiroConfiguracao;
 use App\Models\Fundo;
@@ -62,6 +64,15 @@ class LivroCaixa
      */
     public function estornar(Lancamento $lancamento, ?User $autor): void
     {
+        $conciliado = ExtratoLinha::query()
+            ->where('status', ExtratoLinha::CONCILIADO)
+            ->where('lancamento_id', $lancamento->id)
+            ->exists();
+
+        if ($conciliado) {
+            throw ValidationException::withMessages(['status' => 'Desfaça a conciliação antes de estornar.']);
+        }
+
         DB::transaction(function () use ($lancamento, $autor): void {
             $pontas = $lancamento->transferencia_id === null
                 ? collect([$lancamento])
@@ -80,6 +91,14 @@ class LivroCaixa
             }
 
             Contribuicao::query()->where('lancamento_id', $lancamento->id)->update(['estornada_em' => now()]);
+
+            ContaPagar::query()->where('lancamento_id', $lancamento->id)->get()
+                ->each(fn (ContaPagar $conta) => $conta->update([
+                    'status' => ContaPagar::APROVADA,
+                    'pago_em' => null,
+                    'conta_id' => null,
+                    'lancamento_id' => null,
+                ]));
         });
     }
 

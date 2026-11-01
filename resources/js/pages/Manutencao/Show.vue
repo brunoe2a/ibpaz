@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Camera,
     History,
     ListChecks,
+    Receipt,
     Repeat,
     Trash2,
 } from 'lucide-vue-next';
@@ -21,6 +22,7 @@ import StatusTag from '@/components/StatusTag.vue';
 import { usePermissoes } from '@/composables/usePermissoes';
 import { useSwal } from '@/composables/useSwal';
 import { formatarData } from '@/lib/mascaras';
+import * as contasPagarRoutes from '@/routes/financeiro/contas-pagar';
 import * as manutencaoRoutes from '@/routes/manutencao';
 import * as anexosRoutes from '@/routes/manutencao/anexos';
 import * as tarefasRoutes from '@/routes/tarefas';
@@ -60,6 +62,7 @@ const props = defineProps<{
         data_prevista: string | null;
         data_conclusao: string | null;
         custo: string | null;
+        pode_gerar_conta: boolean;
         observacoes_conclusao: string | null;
         proximos_status: { value: string; label: string }[];
     };
@@ -106,6 +109,10 @@ const formMover = useForm({
     observacao: '',
     custo: '' as string | number,
 });
+
+function gerarConta(): void {
+    router.post(contasPagarRoutes.doChamado.url(props.chamado.id));
+}
 
 const vaiConcluir = computed(() => formMover.status === 'concluido');
 const vaiCancelar = computed(() => formMover.status === 'cancelado');
@@ -191,6 +198,17 @@ function excluirChamado(): void {
                     <ArrowLeft class="size-4" />
                     Voltar
                 </Link>
+                <button
+                    v-if="
+                        chamado.pode_gerar_conta && pode('financeiro.cadastrar')
+                    "
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium hover:bg-secondary"
+                    @click="gerarConta"
+                >
+                    <Receipt class="size-4" />
+                    Gerar conta a pagar
+                </button>
                 <Link
                     v-if="pode('tarefas.cadastrar')"
                     :href="

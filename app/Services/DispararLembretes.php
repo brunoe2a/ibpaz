@@ -7,6 +7,8 @@ use App\Mail\LembreteEmail;
 use App\Models\User;
 use App\Models\WhatsAppConexao;
 use App\Notifications\AvisoDoSistema;
+use App\Services\Lembretes\ContaAPagarAtrasada;
+use App\Services\Lembretes\ContaAPagarVencendo;
 use App\Services\Lembretes\CultoEscalado;
 use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
@@ -32,6 +34,8 @@ class DispararLembretes
         CultoEscalado::class,
         TarefaVencendo::class,
         TarefaAtrasada::class,
+        ContaAPagarVencendo::class,
+        ContaAPagarAtrasada::class,
     ];
 
     public function __construct(

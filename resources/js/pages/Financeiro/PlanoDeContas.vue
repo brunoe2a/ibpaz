@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Plus, Power } from 'lucide-vue-next';
+import { Pencil, Plus, Power } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import Modal from '@/components/Modal.vue';
@@ -63,6 +63,34 @@ function salvar(): void {
             pai.value = null;
         },
     });
+}
+
+const emEdicao = ref<Plano | null>(null);
+const formEdicao = useForm({
+    nome: '',
+    codigo_contabil: null as string | null,
+    ativa: true,
+    imobilizado: false,
+});
+
+function editar(plano: Plano): void {
+    emEdicao.value = plano;
+    formEdicao.nome = plano.nome;
+    formEdicao.codigo_contabil = plano.codigo_contabil;
+    formEdicao.ativa = plano.ativa;
+    formEdicao.imobilizado = plano.imobilizado;
+}
+
+function salvarEdicao(): void {
+    if (emEdicao.value) {
+        formEdicao.put(planoRoutes.update.url(emEdicao.value.id), {
+            preserveScroll: true,
+            onError: () => toastError('Confira os campos destacados.'),
+            onSuccess: () => {
+                emEdicao.value = null;
+            },
+        });
+    }
 }
 
 function alternar(plano: Plano): void {
@@ -128,6 +156,14 @@ function alternar(plano: Plano): void {
                         <button
                             v-if="pode('financeiro.editar')"
                             type="button"
+                            aria-label="Editar"
+                            @click="editar(plano)"
+                        >
+                            <Pencil class="size-4" />
+                        </button>
+                        <button
+                            v-if="pode('financeiro.editar')"
+                            type="button"
                             :aria-label="plano.ativa ? 'Inativar' : 'Ativar'"
                             @click="alternar(plano)"
                         >
@@ -138,6 +174,32 @@ function alternar(plano: Plano): void {
             </ul>
         </section>
     </div>
+
+    <Modal
+        :open="emEdicao !== null"
+        title="Editar conta do plano"
+        @close="emEdicao = null"
+    >
+        <form class="flex flex-col gap-4" @submit.prevent="salvarEdicao">
+            <CampoTexto
+                v-model="formEdicao.nome"
+                label="Nome"
+                :error="formEdicao.errors.nome"
+            />
+            <CampoTexto
+                v-model="formEdicao.codigo_contabil"
+                label="Código contábil"
+                :error="formEdicao.errors.codigo_contabil"
+            />
+            <button
+                type="submit"
+                class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                :disabled="formEdicao.processing"
+            >
+                Salvar
+            </button>
+        </form>
+    </Modal>
 
     <Modal
         :open="pai !== null"

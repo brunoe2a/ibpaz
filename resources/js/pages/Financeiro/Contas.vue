@@ -26,6 +26,7 @@ type Conta = {
     banco: string | null;
     agencia: string | null;
     numero: string | null;
+    codigo_contabil: string | null;
     saldo_inicial: string;
     data_saldo_inicial: string;
     ativa: boolean;
@@ -42,6 +43,7 @@ const props = defineProps<{
     congregacao_padrao: number | null;
     configuracao: {
         data_inicio: string | null;
+        alcada_aprovacao: string;
         contas_padrao: Record<string, Record<string, number | null>>;
     };
     pode_configurar: boolean;
@@ -69,6 +71,7 @@ const form = useForm({
     banco: null as string | null,
     agencia: null as string | null,
     numero: null as string | null,
+    codigo_contabil: null as string | null,
     saldo_inicial: 0 as number | string,
     data_saldo_inicial: new Date().toLocaleDateString('en-CA') as string | null,
     ativa: true,
@@ -86,6 +89,7 @@ function abrir(conta: Conta | null): void {
         form.banco = conta.banco;
         form.agencia = conta.agencia;
         form.numero = conta.numero;
+        form.codigo_contabil = conta.codigo_contabil;
         form.saldo_inicial = conta.saldo_inicial;
         form.data_saldo_inicial = conta.data_saldo_inicial;
         form.ativa = conta.ativa;
@@ -112,6 +116,7 @@ function salvar(): void {
 
 const config = useForm({
     data_inicio: props.configuracao.data_inicio,
+    alcada_aprovacao: props.configuracao.alcada_aprovacao as string | number,
     contas_padrao: props.configuracao.contas_padrao,
 });
 
@@ -236,6 +241,14 @@ function salvarConfig(): void {
                     :error="config.errors.data_inicio"
                 />
             </div>
+            <div class="max-w-xs">
+                <label class="field-label">Alçada de aprovação</label>
+                <MoneyInput v-model="config.alcada_aprovacao" />
+                <p class="mt-1 text-[12px] text-muted-foreground">
+                    Acima disso, a conta a pagar precisa da aprovação de outra
+                    pessoa.
+                </p>
+            </div>
             <div v-for="congregacao in congregacoes" :key="congregacao.id">
                 <template v-if="contasDe(congregacao.id).length > 0">
                     <p class="adm-eyebrow mb-2">
@@ -300,6 +313,10 @@ function salvarConfig(): void {
             <div class="grid gap-4 sm:grid-cols-2">
                 <CampoTexto v-model="form.agencia" label="Agência" />
                 <CampoTexto v-model="form.numero" label="Número" />
+                <CampoTexto
+                    v-model="form.codigo_contabil"
+                    label="Código contábil"
+                />
                 <div>
                     <label class="field-label">Saldo inicial</label>
                     <MoneyInput v-model="form.saldo_inicial" allow-negative />

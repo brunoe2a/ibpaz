@@ -222,6 +222,14 @@ só a frequência.
 
 **`fechamentos`:** único por congregação e mês. Reaberto continua na linha, com `fechado_em` vazio. **`financeiro_configuracoes`:** linha única com `data_inicio`, conta padrão por congregação e forma, e sobreposição opcional do plano por categoria de evento.
 
+## Contas a pagar, orçamento e conciliação
+
+**`fornecedores`:** da igreja toda. **`contas_pagar`:** `grupo_id` liga parcelas, `serie_id` liga recorrentes, `origem` aponta o chamado. **`conta_pagar_anexos`:** nota e comprovante.
+
+**`orcamentos`** é único por congregação e ano. **`orcamento_itens`:** plano, departamento, mês e valor. Como departamento nulo não entra na unique do MySQL, salvar troca a grade inteira daquele departamento.
+
+**`extratos_importados`** e **`extrato_linhas`:** `valor` assinado, negativo é débito. Unique em conta e documento. `contas_financeiras` ganhou `codigo_contabil`, e `financeiro_configuracoes` ganhou `alcada_aprovacao`.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

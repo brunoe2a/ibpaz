@@ -523,6 +523,18 @@ Antes de começar, abra **Financeiro > Contas**, cadastre o caixa e os bancos co
 
 Quem contribuiu com quanto é sigiloso. Pastor e conselho fiscal veem totais por tipo, e cada consulta por pessoa fica registrada.
 
+### Contas, orçamento e banco
+
+**Conta a pagar.** Em **Contas a pagar**, clique em **Nova conta**. Informe o total e o número de parcelas, ou marque **Repete todo mês** para luz, água e internet. Acima da alçada, outra pessoa precisa aprovar. Depois de aprovada, use **Dar baixa** para registrar o pagamento. Pagou errado? Estorne o lançamento: a conta volta a esperar pagamento.
+
+**Extrato do banco.** Em **Conciliação**, escolha a conta e importe o OFX ou o CSV. Pode importar o mesmo período de novo, sem medo de duplicar. Para cada linha, clique na sugestão, crie um lançamento (tarifa, por exemplo) ou ignore com motivo.
+
+**Orçamento.** Preencha a grade, salve e peça a aprovação. Na virada do ano, **Copiar do ano anterior** aceita um percentual de reajuste. Abaixo da grade fica o previsto contra o realizado.
+
+**Contador.** Em **Exportação contábil**, escolha o período. Se faltar código, a tela mostra quais. Preencha em **Contas** e em **Plano de contas**.
+
+**Assembleia.** Em **Relatórios**, a prestação de contas sai em linguagem simples e sem nomes.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

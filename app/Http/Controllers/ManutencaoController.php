@@ -114,6 +114,7 @@ class ManutencaoController extends Controller
                 'data_conclusao' => $chamado->data_conclusao?->format('Y-m-d'),
                 'custo' => $chamado->custo,
                 'observacoes_conclusao' => $chamado->observacoes_conclusao,
+                'pode_gerar_conta' => $chamado->status === StatusChamado::Concluido && (float) $chamado->custo > 0,
                 // O enum decide o fluxo; a tela só oferece o que é possível.
                 'proximos_status' => array_map(
                     fn (StatusChamado $s): array => [

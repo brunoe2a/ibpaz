@@ -8,6 +8,7 @@ import {
     FileSpreadsheet,
     FileText,
     HeartHandshake,
+    Landmark,
     UsersRound,
     Wrench,
 } from 'lucide-vue-next';
@@ -18,6 +19,7 @@ import PageHero from '@/components/PageHero.vue';
 import { SimpleSelect } from '@/components/ui/searchable-select';
 import { usePermissoes } from '@/composables/usePermissoes';
 import * as calendarioRoutes from '@/routes/calendario';
+import financeiro from '@/routes/financeiro';
 import * as cozinhaRoutes from '@/routes/cozinha';
 import * as membrosRel from '@/routes/relatorios/membros';
 import * as batismoRel from '@/routes/relatorios/batismo';
@@ -88,7 +90,78 @@ type Grupo = {
     relatorios: Relatorio[];
 };
 
+const financeiros: [string, string, string, (keyof typeof filtros)[]][] = [
+    [
+        'Fluxo de caixa',
+        'Dia a dia, com saldo acumulado.',
+        'fluxo-de-caixa',
+        ['congregacao_id', 'de', 'ate'],
+    ],
+    [
+        'Receitas e despesas',
+        'Demonstrativo por conta do plano.',
+        'demonstrativo',
+        ['congregacao_id', 'de', 'ate'],
+    ],
+    [
+        'Balancete mensal',
+        'Para o conselho fiscal. Usa o mês e o ano.',
+        'balancete',
+        ['congregacao_id', 'mes', 'ano'],
+    ],
+    [
+        'Prestação de contas',
+        'Para a assembleia, em linguagem simples e sem nomes.',
+        'prestacao-de-contas',
+        ['congregacao_id', 'de', 'ate'],
+    ],
+    [
+        'Contas a pagar por vencimento',
+        'O que está em aberto no período.',
+        'contas-por-vencimento',
+        ['congregacao_id', 'de', 'ate'],
+    ],
+    [
+        'Contas a pagar por fornecedor',
+        'Total em aberto por fornecedor.',
+        'contas-por-fornecedor',
+        ['congregacao_id', 'de', 'ate'],
+    ],
+    [
+        'Despesas por departamento',
+        'Quanto cada departamento gastou.',
+        'despesas-por-departamento',
+        ['congregacao_id', 'de', 'ate'],
+    ],
+];
+
+function relatorioFinanceiro(
+    [titulo, descricao, chave, campos]: (typeof financeiros)[number],
+    formato: 'PDF' | 'Excel',
+): Relatorio {
+    const url = comFiltros(financeiro.relatorios.url(chave), campos);
+
+    return {
+        titulo,
+        descricao,
+        formato,
+        url:
+            formato === 'PDF'
+                ? url
+                : `${url}${url.includes('?') ? '&' : '?'}formato=excel`,
+    };
+}
+
 const grupos = computed<Grupo[]>(() => [
+    {
+        titulo: 'Financeiro',
+        icone: Landmark,
+        permissao: 'financeiro.visualizar',
+        relatorios: financeiros.flatMap((item) => [
+            relatorioFinanceiro(item, 'PDF'),
+            relatorioFinanceiro(item, 'Excel'),
+        ]),
+    },
     {
         titulo: 'Membros',
         icone: UsersRound,

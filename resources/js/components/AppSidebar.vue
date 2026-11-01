@@ -167,6 +167,36 @@ const itensDeGestao: NavItem[] = [
                 permission: 'contribuicoes.visualizar',
             },
             {
+                title: 'Contas a pagar',
+                href: financeiro.contasPagar.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Conciliação',
+                href: financeiro.conciliacao.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Orçamento',
+                href: financeiro.orcamento.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Fornecedores',
+                href: financeiro.fornecedores.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Exportação contábil',
+                href: financeiro.exportacao.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
+                title: 'Relatórios',
+                href: relatorios.index(),
+                permission: 'financeiro.visualizar',
+            },
+            {
                 title: 'Contas',
                 href: financeiro.contas.index(),
                 permission: 'financeiro.visualizar',
