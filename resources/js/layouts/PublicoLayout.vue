@@ -38,13 +38,13 @@ const finalidade = computed(() => {
     <div class="flex min-h-svh flex-col bg-background">
         <header class="border-b border-border">
             <div
-                class="mx-auto flex items-center justify-between px-4 py-4 sm:px-6"
+                class="mx-auto flex items-center justify-between gap-3 px-4 py-4 sm:px-6"
                 :class="ehGaleria ? 'max-w-6xl' : 'max-w-3xl'"
             >
-                <div class="flex items-center gap-2.5">
+                <div class="flex min-w-0 items-center gap-2.5">
                     <AppLogo />
                 </div>
-                <AppearanceTabs />
+                <AppearanceTabs compacto class="shrink-0" />
             </div>
         </header>
 

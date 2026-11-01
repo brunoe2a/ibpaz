@@ -2,6 +2,11 @@
 import { Monitor, Moon, Sun } from 'lucide-vue-next';
 import { useAppearance } from '@/composables/useAppearance';
 
+defineProps<{
+    /** No celular mostra só o ícone, para caber ao lado do logo. */
+    compacto?: boolean;
+}>();
+
 const { appearance, updateAppearance } = useAppearance();
 
 const tabs = [
@@ -22,6 +27,7 @@ const tabs = [
             :key="value"
             type="button"
             :aria-pressed="appearance === value"
+            :aria-label="label"
             :class="[
                 'flex items-center gap-2 rounded-[9px] px-3.5 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30',
                 appearance === value
@@ -31,7 +37,7 @@ const tabs = [
             @click="updateAppearance(value)"
         >
             <component :is="Icon" class="size-4" />
-            {{ label }}
+            <span :class="{ 'max-sm:sr-only': compacto }">{{ label }}</span>
         </button>
     </div>
 </template>

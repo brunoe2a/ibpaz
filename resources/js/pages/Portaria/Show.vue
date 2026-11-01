@@ -281,18 +281,21 @@ onBeforeUnmount(() => {
         <div class="grid grid-cols-3 gap-3">
             <StatCard
                 label="Confirmados"
+                compacto
                 :value="String(contagem.confirmados)"
                 :icon="UsersRound"
                 tone="primary"
             />
             <StatCard
                 label="Entraram hoje"
+                compacto
                 :value="String(contagem.entraram)"
                 :icon="CheckCircle2"
                 tone="success"
             />
             <StatCard
                 label="Faltam"
+                compacto
                 :value="String(contagem.faltam)"
                 :icon="CircleAlert"
                 tone="warning"

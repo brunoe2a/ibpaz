@@ -13,6 +13,8 @@ const props = withDefaults(
         delta?: string;
         deltaDirection?: 'up' | 'down' | 'steady';
         footer?: string;
+        /** Para grade estreita no celular: rótulo inteiro, abaixo do ícone. */
+        compacto?: boolean;
     }>(),
     {
         tone: 'primary',
@@ -64,6 +66,7 @@ const DeltaIcon = computed(() =>
     <article
         :class="[
             'group relative flex flex-col gap-3.5 overflow-hidden rounded-[14px] border border-border bg-card p-[22px] pb-5 shadow-sm shadow-black/[0.03] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg',
+            compacto && 'max-sm:gap-2 max-sm:p-3',
             glowClass[tone],
         ]"
     >
@@ -74,7 +77,13 @@ const DeltaIcon = computed(() =>
         />
 
         <div class="relative flex items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
+            <div
+                :class="[
+                    'flex min-w-0 items-center gap-3',
+                    compacto &&
+                        'max-sm:flex-col max-sm:items-start max-sm:gap-2',
+                ]"
+            >
                 <div
                     :class="[
                         'grid size-8 shrink-0 place-items-center rounded-[9px]',
@@ -84,7 +93,10 @@ const DeltaIcon = computed(() =>
                     <component :is="icon" class="size-[18px] stroke-[1.85]" />
                 </div>
                 <span
-                    class="truncate text-[13px] font-medium text-muted-foreground"
+                    :class="[
+                        'truncate text-[13px] font-medium text-muted-foreground',
+                        compacto && 'max-sm:whitespace-normal',
+                    ]"
                 >
                     {{ label }}
                 </span>
