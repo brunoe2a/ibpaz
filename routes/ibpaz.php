@@ -31,10 +31,12 @@ use App\Http\Controllers\Infantil\SessaoController;
 use App\Http\Controllers\ManutencaoController;
 use App\Http\Controllers\MembroController;
 use App\Http\Controllers\PessoaController;
+use App\Http\Controllers\Pg\PgController;
 use App\Http\Controllers\PortalContribuicaoController;
 use App\Http\Controllers\PortalEbdController;
 use App\Http\Controllers\PortalFilhosController;
 use App\Http\Controllers\PortalMembroController;
+use App\Http\Controllers\PortalPgController;
 use App\Http\Controllers\PortariaController;
 use App\Http\Controllers\PreCadastroController;
 use App\Http\Controllers\RecadoController;
@@ -720,6 +722,40 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
             ->middleware('permission:contribuicoes.editar')->name('contribuicoes.estornar');
     });
 
+    // ---------------------------------------------------- Pequenos grupos
+    Route::prefix('pgs')->name('pg.')->group(function (): void {
+        Route::middleware('permission:pequenos-grupos.visualizar')->group(function (): void {
+            Route::get('/', [PgController::class, 'index'])->name('index');
+            Route::get('organizacao', [PgController::class, 'organizacao'])->name('organizacao');
+            Route::get('temas', [PgController::class, 'temas'])->name('temas.index');
+            Route::get('arvore', [PgController::class, 'arvore'])->name('arvore');
+            Route::get('mapa', [PgController::class, 'mapa'])->name('mapa');
+            Route::get('declarados', [PgController::class, 'declarados'])->name('declarados');
+            Route::get('consolidado', [PgController::class, 'consolidadoPdf'])->name('consolidado');
+            Route::get('excel', [PgController::class, 'excel'])->name('excel');
+            Route::get('{grupo}', [PgController::class, 'show'])->whereNumber('grupo')->name('show');
+            Route::get('{grupo}/reunioes/{reuniao}/pdf', [PgController::class, 'relatorioPdf'])->whereNumber('grupo')->name('reunioes.pdf');
+        });
+
+        Route::middleware('permission:pequenos-grupos.cadastrar')->group(function (): void {
+            Route::post('/', [PgController::class, 'store'])->name('store');
+            Route::post('redes', [PgController::class, 'guardarRede'])->name('redes.store');
+            Route::post('redes/{rede}/regioes', [PgController::class, 'guardarRegiao'])->name('regioes.store');
+            Route::post('temas', [PgController::class, 'guardarTema'])->name('temas.store');
+            Route::post('{grupo}/lideres', [PgController::class, 'guardarLider'])->whereNumber('grupo')->name('lideres.store');
+            Route::post('{grupo}/participantes', [PgController::class, 'guardarParticipante'])->whereNumber('grupo')->name('participantes.store');
+            Route::post('{grupo}/reunioes', [PgController::class, 'lancar'])->whereNumber('grupo')->name('reunioes.store');
+        });
+
+        Route::middleware('permission:pequenos-grupos.editar')->group(function (): void {
+            Route::put('{grupo}', [PgController::class, 'update'])->whereNumber('grupo')->name('update');
+            Route::post('{grupo}/lideres/{lider}/encerrar', [PgController::class, 'encerrarLider'])->whereNumber('grupo')->name('lideres.encerrar');
+            Route::post('{grupo}/participantes/{participante}/saida', [PgController::class, 'registrarSaida'])->whereNumber('grupo')->name('participantes.saida');
+            Route::post('{grupo}/multiplicar', [PgController::class, 'multiplicar'])->whereNumber('grupo')->name('multiplicar');
+            Route::post('{grupo}/encerrar', [PgController::class, 'encerrar'])->whereNumber('grupo')->name('encerrar');
+        });
+    });
+
     // ---------------------------------------------------- Escola Dominical
     Route::prefix('ebd')->name('ebd.')->group(function (): void {
         Route::middleware('permission:ebd.visualizar')->group(function (): void {
@@ -898,6 +934,12 @@ Route::middleware(['auth', 'verified', 'usuario.ativo', 'throttle:escrita'])->gr
 
     Route::prefix('portal')->name('portal.')->middleware('membro.vinculado')->group(function (): void {
         // Sem ID na URL: vale sempre a ficha de quem esta logado.
+        Route::get('pg/regioes/{regiao}', [PortalPgController::class, 'supervisao'])->name('pg.supervisao');
+        Route::get('pg/{grupo}', [PortalPgController::class, 'grupo'])->name('pg.grupo');
+        Route::post('pg/{grupo}/reunioes', [PortalPgController::class, 'lancar'])->name('pg.lancar');
+        Route::post('pg/{grupo}/visitantes', [PortalPgController::class, 'guardarVisitante'])->name('pg.visitantes');
+        Route::post('pg/{grupo}/participantes/{participante}/saida', [PortalPgController::class, 'registrarSaida'])->name('pg.saida');
+        Route::get('pg/{grupo}/reunioes/{reuniao}/pdf', [PortalPgController::class, 'relatorioPdf'])->name('pg.pdf');
         Route::get('ebd/{classe}', [PortalEbdController::class, 'classe'])->name('ebd.classe');
         Route::post('ebd/{classe}/chamada', [PortalEbdController::class, 'chamada'])->name('ebd.chamada');
         Route::post('ebd/{classe}/matriculas', [PortalEbdController::class, 'matricular'])->name('ebd.matricular');

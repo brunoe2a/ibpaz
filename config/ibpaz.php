@@ -33,6 +33,11 @@ return [
         'prefixo' => 'ibpaz',
     ],
 
+    'pg' => [
+        // Depois disso, so quem administra o modulo lanca o relatorio.
+        'dias_para_lancar' => (int) env('IBPAZ_PG_DIAS_PARA_LANCAR', 15),
+    ],
+
     'infantil' => [
         // Nesta idade o cadastro infantil e anonimizado.
         'idade_limite' => (int) env('IBPAZ_INFANTIL_IDADE_LIMITE', 18),

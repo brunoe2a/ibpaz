@@ -503,3 +503,9 @@ Dado de criança tem proteção reforçada, e parte dele é dado de saúde (LGPD
 O código de retirada tem 4 caracteres, cerca de 900 mil combinações, e guarda só o HMAC. A defesa contra adivinhação é o teto de 5 erros por check-in e de 20 tentativas por minuto por operador, somado à exigência de pessoa com `pode_retirar`.
 
 A retirada excepcional pede a senha do segundo operador na tela do primeiro. É a forma simples de exigir duas pessoas com um tablet só. Falha não revela se o e-mail existe.
+
+## Pequenos grupos
+
+Pedido de oração cita terceiros e assunto íntimo. `AcessoAoPg` concentra quem vê, e o model esconde o campo por padrão. Endereço é a casa de alguém: fora de link público, e o ponto no mapa segue a mesma regra. Os blocos do mapa vêm de `tile.openstreetmap.org`, então o OpenStreetMap recebe o IP de quem abre a tela, que é autenticada.
+
+O repositório legado tem dados reais. Nada dele entra aqui nem no Obsidian.

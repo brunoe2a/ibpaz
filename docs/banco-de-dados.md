@@ -246,6 +246,10 @@ só a frequência.
 
 `ebd_periodos`, `ebd_classes`, `ebd_classe_professores`, `ebd_matriculas` (membro, visitante ou criança, com `chave_ativa` única), `ebd_aulas` (única por classe e data, `contagem_id` marca a oferta enviada) e `ebd_presencas` (única por aula e matrícula). `ebd_matriculas` entra em `VinculosDePessoa`.
 
+## Pequenos grupos
+
+`pg_redes`, `pg_regioes`, `pequenos_grupos` (com `origem_pg_id`), `pg_lideres`, `pg_participantes` (entra em `VinculosDePessoa`), `pg_temas`, `pg_reunioes` (única por PG e data, `importado_do_legado`) e `pg_presencas`.
+
 ## WhatsApp
 
 **`whatsapp_conexoes`:** URL, `api_key` criptografada, instância, sha256 do token do webhook, estado,

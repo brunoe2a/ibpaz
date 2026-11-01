@@ -11,6 +11,7 @@ import {
 import { computed, ref } from 'vue';
 import MeusFilhos from '@/components/portal/MeusFilhos.vue';
 import * as portalEbd from '@/routes/portal/ebd';
+import * as portalPg from '@/routes/portal/pg';
 import type { DadosDosFilhos } from '@/components/portal/MeusFilhos.vue';
 import SecaoContribuir from '@/components/portal/SecaoContribuir.vue';
 import type { DadosDeContribuir } from '@/components/portal/SecaoContribuir.vue';
@@ -52,6 +53,20 @@ const props = defineProps<{
     comunicacoes: { email: boolean; whatsapp: boolean };
     contribuir: DadosDeContribuir;
     filhos: DadosDosFilhos;
+    pg: {
+        meus: {
+            id: number;
+            nome: string | null;
+            dia_semana: number | null;
+            horario: string | null;
+            endereco: string | null;
+            cidade: string | null;
+            lider: string | null;
+            tema: string | null;
+        }[];
+        lidero: { id: number; nome: string | null; papel: string }[];
+        supervisiono: { id: number; nome: string }[];
+    };
     ebd: {
         minhas_classes: { id: number; nome: string | null; papel: string }[];
         minha_turma: {
@@ -168,6 +183,24 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
             { preserveScroll: true },
         );
     }
+}
+
+const DIAS: Record<number, string> = {
+    0: 'Domingo',
+    1: 'Segunda',
+    2: 'Terça',
+    3: 'Quarta',
+    4: 'Quinta',
+    5: 'Sexta',
+    6: 'Sábado',
+};
+
+function comoChegar(endereco: string, cidade: string | null): string {
+    const destino = encodeURIComponent(
+        [endereco, cidade].filter(Boolean).join(', '),
+    );
+
+    return `https://www.google.com/maps/search/?api=1&query=${destino}`;
 }
 </script>
 
@@ -380,6 +413,58 @@ async function alterarAutorizacao(autorizado: boolean): Promise<void> {
                     </span>
                 </li>
             </ul>
+        </section>
+
+        <section
+            v-if="pg.meus.length > 0"
+            class="adm-card flex flex-col gap-2 p-5 text-sm"
+        >
+            <h2 class="adm-title text-sm">Meu PG</h2>
+            <article v-for="grupo in pg.meus" :key="grupo.id">
+                <p class="font-medium">{{ grupo.nome }}</p>
+                <p class="text-muted-foreground">
+                    {{ DIAS[grupo.dia_semana ?? -1] }}
+                    {{ grupo.horario?.slice(0, 5) }}
+                    <template v-if="grupo.lider">
+                        · Líder: {{ grupo.lider }}
+                    </template>
+                </p>
+                <p v-if="grupo.endereco">
+                    {{ grupo.endereco }}
+                    <a
+                        :href="comoChegar(grupo.endereco, grupo.cidade)"
+                        target="_blank"
+                        rel="noopener"
+                        class="text-primary"
+                    >
+                        Como chegar
+                    </a>
+                </p>
+                <p v-if="grupo.tema">Tema da semana: {{ grupo.tema }}</p>
+            </article>
+        </section>
+
+        <section
+            v-if="pg.lidero.length > 0 || pg.supervisiono.length > 0"
+            class="adm-card flex flex-col gap-3 p-5"
+        >
+            <h2 class="adm-title text-sm">Liderança de PG</h2>
+            <Link
+                v-for="grupo in pg.lidero"
+                :key="grupo.id"
+                :href="portalPg.grupo.url(grupo.id)"
+                class="rounded-[10px] border border-border p-3 text-sm font-medium hover:bg-secondary"
+            >
+                {{ grupo.nome }} · {{ grupo.papel }}
+            </Link>
+            <Link
+                v-for="regiao in pg.supervisiono"
+                :key="`r${regiao.id}`"
+                :href="portalPg.supervisao.url(regiao.id)"
+                class="rounded-[10px] border border-border p-3 text-sm font-medium hover:bg-secondary"
+            >
+                Região {{ regiao.nome }}
+            </Link>
         </section>
 
         <section

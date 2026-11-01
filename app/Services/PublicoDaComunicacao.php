@@ -10,6 +10,10 @@ use App\Models\DepartamentoParticipante;
 use App\Models\EbdClasseProfessor;
 use App\Models\EbdMatricula;
 use App\Models\Membro;
+use App\Models\PequenoGrupo;
+use App\Models\PgLider;
+use App\Models\PgParticipante;
+use App\Models\PgRegiao;
 use App\Models\User;
 use App\Models\Visitante;
 use App\Support\Permissoes;
@@ -116,6 +120,24 @@ class PublicoDaComunicacao
             ->visiveisPara($usuario, $congregacaoId ?: null)
             ->where('status', StatusMembro::Ativo)
             ->when($filtros['sexo'] ?? null, fn ($consulta, $sexo) => $consulta->where('sexo', $sexo))
+            ->when(($filtros['pg_id'] ?? null) !== null, fn ($consulta) => $consulta->whereIn(
+                'id',
+                PgParticipante::query()->where('pequeno_grupo_id', (int) $filtros['pg_id'])->whereNull('saida')->whereNotNull('membro_id')->select('membro_id'),
+            ))
+            ->when(($filtros['pg_regiao_id'] ?? null) !== null, fn ($consulta) => $consulta->whereIn(
+                'id',
+                PgParticipante::query()->whereNull('saida')->whereNotNull('membro_id')
+                    ->whereIn('pequeno_grupo_id', PequenoGrupo::query()->where('regiao_id', (int) $filtros['pg_regiao_id'])->select('id'))
+                    ->select('membro_id'),
+            ))
+            ->when((bool) ($filtros['pg_lideres'] ?? false), fn ($consulta) => $consulta->whereIn(
+                'id',
+                PgLider::query()->whereNull('fim')->select('membro_id'),
+            ))
+            ->when((bool) ($filtros['pg_supervisores'] ?? false), fn ($consulta) => $consulta->whereIn(
+                'id',
+                PgRegiao::query()->whereNotNull('supervisor_membro_id')->select('supervisor_membro_id'),
+            ))
             ->when(($filtros['ebd_classe_id'] ?? null) !== null, fn ($consulta) => $consulta->whereIn(
                 'id',
                 EbdMatricula::query()->where('classe_id', (int) $filtros['ebd_classe_id'])->where('status', 'ativa')->whereNotNull('membro_id')->select('membro_id'),

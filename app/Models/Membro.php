@@ -178,6 +178,12 @@ class Membro extends Model
         return $this->belongsTo(self::class, 'conjuge_membro_id');
     }
 
+    /** @return HasMany<PgParticipante, $this> */
+    public function participacoesEmPg(): HasMany
+    {
+        return $this->hasMany(PgParticipante::class);
+    }
+
     /**
      * Candidaturas ao batismo desta pessoa.
      *

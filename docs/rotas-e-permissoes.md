@@ -182,6 +182,10 @@ Módulo restrito a administrador e pastor, com as ações extras `infantil.excep
 
 Módulo `ebd`, CRUD para a secretaria. `lider-departamento` tem visualizar, cadastrar e editar, mas o controller só deixa entrar quem lidera o departamento chamado EBD. Professor age só por `/portal/ebd/{classe}`.
 
+### Pequenos grupos
+
+Módulo `pequenos-grupos`, sob `/pgs`. Secretaria lê. `lider-departamento` tem CRUD, mas só passa quem lidera o departamento PG's (`RecorteDeLider`, que a EBD também usa). Líder, supervisor e coordenador agem por `/portal/pg/*`, pelo vínculo da ficha (`AcessoAoPg`). PG alheio dá 404.
+
 ## Reenvio de credencial
 
 `eventos.inscricoes.reenviar-credencial` (POST), com `eventos.editar` e checagem de congregação. Só para

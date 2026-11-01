@@ -10,6 +10,10 @@ use App\Models\ContribuicaoConfiguracao;
 use App\Models\EbdClasseProfessor;
 use App\Models\EbdMatricula;
 use App\Models\Membro;
+use App\Models\PgLider;
+use App\Models\PgParticipante;
+use App\Models\PgRegiao;
+use App\Models\PgTema;
 use App\Models\Tarefa;
 use App\Services\ArquivoDoSistema;
 use App\Services\FotosDoAlbum;
@@ -61,6 +65,7 @@ class PortalMembroController extends Controller
             'contribuir' => $this->contribuir($membro),
             'filhos' => $this->filhos->resumo($membro),
             'ebd' => $this->ebd($membro),
+            'pg' => $this->pg($membro),
             'departamentos' => $this->vida->departamentos($membro),
             'compromissos' => $this->vida->compromissos($membro),
             'eventos' => $this->vida->eventos($membro),
@@ -89,6 +94,37 @@ class PortalMembroController extends Controller
                 'prazo' => $tarefa->prazo?->format('Y-m-d'),
             ])
             ->all());
+    }
+
+    /** @return array<string, mixed> */
+    private function pg(Membro $membro): array
+    {
+        $hoje = now('America/Cuiaba')->toDateString();
+
+        return [
+            'meus' => array_values(PgParticipante::query()->where('membro_id', $membro->id)->whereNull('saida')
+                ->whereHas('grupo', fn ($q) => $q->where('status', '!=', 'encerrado'))
+                ->with('grupo.lideres.membro:id,nome')
+                ->get()
+                ->map(fn (PgParticipante $p): array => [
+                    'id' => $p->pequeno_grupo_id,
+                    'nome' => $p->grupo?->nome,
+                    'dia_semana' => $p->grupo?->dia_semana,
+                    'horario' => $p->grupo?->horario,
+                    'endereco' => $p->grupo?->endereco,
+                    'cidade' => $p->grupo?->cidade,
+                    'lider' => $p->grupo?->liderTitular()?->membro?->nome,
+                    'tema' => $p->grupo === null ? null : PgTema::query()->where('congregacao_id', $p->grupo->congregacao_id)->whereDate('data', '<=', $hoje)->latest('data')->value('titulo'),
+                ])->all()),
+            'lidero' => array_values(PgLider::query()->where('membro_id', $membro->id)->whereNull('fim')->with('grupo:id,nome')->get()
+                ->map(fn (PgLider $l): array => ['id' => $l->pequeno_grupo_id, 'nome' => $l->grupo?->nome, 'papel' => PgLider::PAPEIS[$l->papel]])->all()),
+            'supervisiono' => array_values(PgRegiao::query()
+                ->where('supervisor_membro_id', $membro->id)
+                ->orWhereHas('rede', fn ($q) => $q->where('coordenador_membro_id', $membro->id))
+                ->get(['id', 'nome'])
+                ->map(fn (PgRegiao $r): array => $r->only(['id', 'nome']))
+                ->all()),
+        ];
     }
 
     /** @return array<string, mixed> */

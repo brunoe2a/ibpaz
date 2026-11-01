@@ -1,0 +1,425 @@
+<?php
+
+namespace Tests\Feature\Pg;
+
+use App\Enums\FormaEntrada;
+use App\Enums\StatusMembro;
+use App\Enums\TipoCongregacao;
+use App\Exports\TabelaExport;
+use App\Models\Congregacao;
+use App\Models\Departamento;
+use App\Models\Membro;
+use App\Models\PequenoGrupo;
+use App\Models\PgLider;
+use App\Models\PgParticipante;
+use App\Models\PgRede;
+use App\Models\PgRegiao;
+use App\Models\PgReuniao;
+use App\Models\User;
+use App\Models\Visitante;
+use App\Services\DispararLembretes;
+use App\Services\Pg\PequenosGrupos;
+use App\Services\Pg\RelatoriosDePg;
+use App\Services\PublicoDaComunicacao;
+use App\Support\Permissoes;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
+use Tests\Concerns\CriaUsuariosComPapel;
+use Tests\TestCase;
+
+class PequenosGruposTest extends TestCase
+{
+    use CriaUsuariosComPapel, RefreshDatabase;
+
+    private Congregacao $sede;
+
+    private Congregacao $filial;
+
+    private PgRegiao $regiao;
+
+    private PequenoGrupo $grupo;
+
+    private PequenosGrupos $pgs;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo('2026-11-15 15:00:00');
+        $this->semearPermissoes();
+        $this->sede = Congregacao::create(['nome' => 'Sede', 'tipo' => TipoCongregacao::Sede, 'ativa' => true]);
+        $this->filial = Congregacao::create(['nome' => 'Filial', 'tipo' => TipoCongregacao::Filial, 'ativa' => true]);
+        $rede = PgRede::create(['congregacao_id' => $this->sede->id, 'nome' => 'Rede']);
+        $this->regiao = $rede->regioes()->create(['nome' => 'Norte']);
+        $this->grupo = $this->novoGrupo();
+        $this->pgs = app(PequenosGrupos::class);
+    }
+
+    private function novoGrupo(string $nome = 'Esperança', ?PgRegiao $regiao = null): PequenoGrupo
+    {
+        return PequenoGrupo::create([
+            'congregacao_id' => $this->sede->id, 'regiao_id' => ($regiao ?? $this->regiao)->id, 'nome' => $nome,
+            'inicio_em' => '2026-01-01', 'dia_semana' => 3, 'endereco' => 'Rua das Flores, 10',
+        ]);
+    }
+
+    private function membro(string $nome = 'Ana', array $extra = []): Membro
+    {
+        return Membro::create([
+            'congregacao_id' => $this->sede->id, 'nome' => $nome, 'status' => StatusMembro::Ativo,
+            'forma_entrada' => FormaEntrada::CadastroInicial, ...$extra,
+        ]);
+    }
+
+    private function portal(Membro $membro): User
+    {
+        return $this->usuarioComPapel(Permissoes::PAPEL_MEMBRO, ['membro_id' => $membro->id]);
+    }
+
+    private function lider(?PequenoGrupo $grupo = null, string $papel = 'lider'): User
+    {
+        $membro = $this->membro('Líder '.$papel);
+        $this->pgs->definirLider($grupo ?? $this->grupo, $membro->id, $papel);
+
+        return $this->portal($membro);
+    }
+
+    private function dados(array $extra = []): array
+    {
+        return ['data_reuniao' => '2026-11-11', 'crentes_maiores_12' => 3, 'crentes_menores_12' => 1, 'nao_crentes_maiores_12' => 2, ...$extra];
+    }
+
+    public function test_total_e_do_servidor_e_ignora_o_cliente(): void
+    {
+        $this->actingAs($this->lider())->post(route('portal.pg.lancar', $this->grupo), $this->dados(['total' => 999]))->assertSessionHasNoErrors();
+
+        $this->assertSame(6, PgReuniao::query()->sole()->total);
+    }
+
+    public function test_campo_vazio_nao_quebra_a_soma(): void
+    {
+        $this->pgs->lancar($this->grupo, ['data_reuniao' => '2026-11-11', 'crentes_maiores_12' => null], [], $this->membroUsuario());
+
+        $this->assertSame(0, PgReuniao::query()->sole()->total);
+    }
+
+    private function membroUsuario(): User
+    {
+        return User::factory()->create();
+    }
+
+    public function test_reuniao_nao_realizada_exige_motivo_e_zera(): void
+    {
+        $lider = $this->lider();
+
+        $this->actingAs($lider)->post(route('portal.pg.lancar', $this->grupo), $this->dados(['realizada' => false]))->assertSessionHasErrors('motivo_nao_realizada');
+        $this->actingAs($lider)->post(route('portal.pg.lancar', $this->grupo), $this->dados(['realizada' => false, 'motivo_nao_realizada' => 'Chuva forte']))->assertSessionHasNoErrors();
+
+        $reuniao = PgReuniao::query()->sole();
+        $this->assertFalse($reuniao->realizada);
+        $this->assertSame(0, $reuniao->total);
+    }
+
+    public function test_relancar_a_mesma_data_atualiza(): void
+    {
+        $lider = $this->lider();
+
+        $this->actingAs($lider)->post(route('portal.pg.lancar', $this->grupo), $this->dados());
+        $this->actingAs($lider)->post(route('portal.pg.lancar', $this->grupo), $this->dados(['crentes_maiores_12' => 10]));
+
+        $this->assertSame(13, PgReuniao::query()->sole()->total);
+    }
+
+    public function test_prazo_de_lancamento_e_excecao_de_quem_administra(): void
+    {
+        $velha = ['data_reuniao' => '2026-10-01'];
+
+        $this->actingAs($this->lider())->post(route('portal.pg.lancar', $this->grupo), $velha)->assertSessionHasErrors('data_reuniao');
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR))->post(route('pg.reunioes.store', $this->grupo), $velha)->assertSessionHasNoErrors();
+
+        $this->assertSame(1, PgReuniao::count());
+    }
+
+    public function test_data_futura_e_recusada(): void
+    {
+        $this->actingAs($this->lider())->post(route('portal.pg.lancar', $this->grupo), ['data_reuniao' => '2026-12-01'])->assertSessionHasErrors('data_reuniao');
+    }
+
+    public function test_presenca_de_outro_pg_nao_entra(): void
+    {
+        $outro = $this->novoGrupo('Outro');
+        $alheio = PgParticipante::create(['pequeno_grupo_id' => $outro->id, 'membro_id' => $this->membro('B')->id, 'entrada' => '2026-01-01']);
+
+        $this->actingAs($this->lider())->post(route('portal.pg.lancar', $this->grupo), $this->dados(['presentes' => [$alheio->id]]));
+
+        $this->assertSame(0, PgReuniao::query()->sole()->presencas()->count());
+    }
+
+    public function test_participante_em_outro_pg_pede_confirmacao_e_quem_lidera_passa(): void
+    {
+        $membro = $this->membro('Rui');
+        $outro = $this->novoGrupo('Outro');
+        $this->pgs->adicionarParticipante($outro, 'membro', $membro->id, false);
+
+        try {
+            $this->pgs->adicionarParticipante($this->grupo, 'membro', $membro->id, false);
+            $this->fail('Aceitou sem confirmar');
+        } catch (ValidationException) {
+        }
+
+        $this->pgs->adicionarParticipante($this->grupo, 'membro', $membro->id, true);
+        $this->assertSame(2, PgParticipante::count());
+
+        $lider = $this->membro('Lia');
+        $this->pgs->adicionarParticipante($outro, 'membro', $lider->id, false);
+        $this->pgs->definirLider($outro, $lider->id, 'lider');
+        $this->pgs->adicionarParticipante($this->grupo, 'membro', $lider->id, false);
+        $this->assertSame(4, PgParticipante::count());
+    }
+
+    public function test_um_titular_por_vez_com_historico(): void
+    {
+        $a = $this->membro('A');
+        $b = $this->membro('B');
+        $c = $this->membro('C');
+        $this->pgs->definirLider($this->grupo, $a->id, 'lider');
+        $this->pgs->definirLider($this->grupo, $c->id, 'auxiliar');
+        $this->pgs->definirLider($this->grupo, $b->id, 'lider');
+
+        $this->assertSame(1, PgLider::query()->where('papel', 'lider')->whereNull('fim')->count());
+        $this->assertSame(3, PgLider::count());
+        $this->assertSame(1, PgLider::query()->where('papel', 'auxiliar')->whereNull('fim')->count());
+    }
+
+    public function test_multiplicacao_preserva_historico(): void
+    {
+        $ficam = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Fica')->id, 'entrada' => '2026-01-01']);
+        $vai = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('Vai')->id, 'entrada' => '2026-01-01']);
+        $lider = $this->membro('Nova');
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->post(route('pg.multiplicar', $this->grupo), [
+            'nome' => 'Esperança 2', 'lider_membro_id' => $lider->id, 'participantes' => [$vai->id],
+        ])->assertRedirect();
+
+        $novo = PequenoGrupo::query()->where('nome', 'Esperança 2')->sole();
+        $this->assertSame($this->grupo->id, $novo->origem_pg_id);
+        $this->assertNotNull($vai->fresh()->saida);
+        $this->assertNull($ficam->fresh()->saida);
+        $this->assertSame('ativo', $this->grupo->fresh()->status);
+        $this->assertNotNull($this->grupo->fresh()->multiplicado_em);
+        $this->assertSame(1, $novo->participantes()->count());
+        $this->assertSame(3, PgParticipante::count());
+    }
+
+    public function test_encerrar_exige_destino_de_todos(): void
+    {
+        $p = PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $this->membro('X')->id, 'entrada' => '2026-01-01']);
+        $outro = $this->novoGrupo('Outro');
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        $this->actingAs($admin)->post(route('pg.encerrar', $this->grupo), ['destinos' => []])->assertSessionHasErrors('destinos');
+        $this->assertSame('ativo', $this->grupo->fresh()->status);
+
+        $this->actingAs($admin)->post(route('pg.encerrar', $this->grupo), ['destinos' => [$p->id => $outro->id]])->assertSessionHasNoErrors();
+
+        $this->assertSame('encerrado', $this->grupo->fresh()->status);
+        $this->assertSame(1, $outro->participantes()->whereNull('saida')->count());
+    }
+
+    public function test_lider_nao_acessa_outro_pg_por_id_forjado(): void
+    {
+        $lider = $this->lider();
+        $outro = $this->novoGrupo('Outro');
+
+        $this->actingAs($lider)->get(route('portal.pg.grupo', $this->grupo))->assertOk();
+        $this->actingAs($lider)->get(route('portal.pg.grupo', $outro))->assertNotFound();
+        $this->actingAs($lider)->post(route('portal.pg.lancar', $outro), $this->dados())->assertNotFound();
+    }
+
+    public function test_supervisor_fica_na_propria_regiao_e_so_le(): void
+    {
+        $membro = $this->membro('Sup');
+        $this->regiao->update(['supervisor_membro_id' => $membro->id]);
+        $sup = $this->portal($membro);
+        $outraRegiao = $this->regiao->rede->regioes()->create(['nome' => 'Sul']);
+
+        $this->actingAs($sup)->get(route('portal.pg.supervisao', $this->regiao))->assertOk();
+        $this->actingAs($sup)->get(route('portal.pg.supervisao', $outraRegiao))->assertNotFound();
+        $this->actingAs($sup)->post(route('portal.pg.lancar', $this->grupo), $this->dados())->assertNotFound();
+    }
+
+    private function reuniaoComOracao(): PgReuniao
+    {
+        return PgReuniao::create([
+            'pequeno_grupo_id' => $this->grupo->id, 'data' => '2026-11-11', 'realizada' => true, 'total' => 5,
+            'pedidos_oracao' => 'Pedido sigiloso', 'obs_presenca' => 'Observação sigilosa',
+        ]);
+    }
+
+    public function test_pedidos_de_oracao_so_para_lider_e_supervisor_e_gestao(): void
+    {
+        $this->reuniaoComOracao();
+        $auxiliar = $this->lider(papel: 'auxiliar');
+        $titular = $this->lider();
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+
+        $this->actingAs($titular)->get(route('portal.pg.grupo', $this->grupo))
+            ->assertInertia(fn ($p) => $p->where('reunioes.0.pedidos_oracao', 'Pedido sigiloso'));
+        $this->actingAs($auxiliar)->get(route('portal.pg.grupo', $this->grupo))
+            ->assertInertia(fn ($p) => $p->where('reunioes.0.pedidos_oracao', null));
+        $this->actingAs($secretaria)->get(route('pg.show', $this->grupo))
+            ->assertInertia(fn ($p) => $p->where('reunioes.0.pedidos_oracao', null));
+    }
+
+    public function test_lider_de_outro_departamento_nao_ve_nada(): void
+    {
+        $this->reuniaoComOracao();
+        $lider = $this->usuarioComPapel(Permissoes::PAPEL_LIDER_DEPARTAMENTO, ['membro_id' => $this->membro('Outro')->id]);
+
+        $this->actingAs($lider)->get(route('pg.show', $this->grupo))->assertForbidden();
+    }
+
+    public function test_lider_do_departamento_de_pgs_gerencia(): void
+    {
+        $membro = $this->membro('Micheline');
+        $lider = $this->usuarioComPapel(Permissoes::PAPEL_LIDER_DEPARTAMENTO, ['membro_id' => $membro->id]);
+        Departamento::create(['congregacao_id' => $this->sede->id, 'nome' => "PG's"])->lideres()->create(['membro_id' => $membro->id]);
+
+        $this->actingAs($lider)->get(route('pg.show', $this->grupo))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->where('ve_endereco', true));
+    }
+
+    public function test_excel_nao_leva_oracao_nem_observacao(): void
+    {
+        Excel::fake();
+        $this->reuniaoComOracao();
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))
+            ->get(route('pg.excel', ['de' => '2026-11-01', 'ate' => '2026-11-30']))->assertOk();
+
+        Excel::assertDownloaded('reunioes-pg.xlsx', function (TabelaExport $export): bool {
+            $conteudo = json_encode($export->array());
+
+            return ! str_contains($conteudo, 'sigilos') && str_contains($conteudo, 'Esperan');
+        });
+    }
+
+    public function test_endereco_fora_do_alcance_de_quem_nao_participa(): void
+    {
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $participante = $this->membro('Part');
+        PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $participante->id, 'entrada' => '2026-01-01']);
+
+        $this->actingAs($secretaria)->get(route('pg.show', $this->grupo))
+            ->assertInertia(fn ($p) => $p->where('grupo.endereco', null)->where('ve_endereco', false));
+        $this->actingAs($secretaria)->get(route('pg.mapa'))
+            ->assertInertia(fn ($p) => $p->has('pontos', 0)->has('sem_ponto', 0));
+        $this->actingAs($this->portal($participante))->get(route('portal.index'))
+            ->assertInertia(fn ($p) => $p->where('pg.meus.0.endereco', 'Rua das Flores, 10'));
+    }
+
+    public function test_consolidado_soma_por_data_e_regiao(): void
+    {
+        $outro = $this->novoGrupo('Outro');
+        $usuario = User::factory()->create();
+        $this->pgs->lancar($this->grupo, $this->dados(), [], $usuario);
+        $this->pgs->lancar($outro, $this->dados(['crentes_maiores_12' => 10]), [], $usuario);
+        $this->pgs->lancar($outro, ['data_reuniao' => '2026-11-04', 'realizada' => false, 'motivo_nao_realizada' => 'Chuva'], [], $usuario);
+
+        $linhas = app(RelatoriosDePg::class)->consolidado($this->sede->id, '2026-11-01', '2026-11-30');
+
+        $this->assertCount(2, $linhas);
+        $this->assertSame(1, $linhas[0]['nao_realizadas']);
+        $this->assertSame(19, $linhas[1]['total']);
+        $this->assertSame(2, $linhas[1]['realizadas']);
+    }
+
+    public function test_declarados_sugere_e_nao_vincula(): void
+    {
+        $membro = $this->membro('Bia');
+        $membro->update(['pertence_pg' => true, 'pg_qual' => 'Esperança']);
+        $outro = $this->membro('Cai');
+        $outro->update(['pertence_pg' => true]);
+        PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $outro->id, 'entrada' => '2026-01-01']);
+
+        $this->actingAs($this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA))->get(route('pg.declarados'))
+            ->assertInertia(fn ($p) => $p->has('pessoas', 1)->where('pessoas.0.sugestoes.0.nome', 'Esperança'));
+
+        $this->assertSame(1, PgParticipante::count());
+    }
+
+    public function test_visitante_vindo_do_pg_nasce_com_a_origem(): void
+    {
+        $this->actingAs($this->lider())->post(route('portal.pg.visitantes', $this->grupo), ['nome' => 'Rita'])->assertRedirect();
+
+        $this->assertSame('pg', Visitante::query()->sole()->origem->value);
+        $this->assertSame(1, $this->grupo->participantes()->count());
+    }
+
+    public function test_lembrete_de_relatorio_vai_ao_lider_uma_vez(): void
+    {
+        $lider = $this->lider();
+
+        // Dia do PG e quarta (11/11). Sexta ja passou dois dias.
+        $this->travelTo('2026-11-13 15:00:00');
+        $motor = app(DispararLembretes::class);
+        $motor->executar();
+        $motor->executar();
+
+        $this->assertSame(1, $lider->notifications()->count());
+    }
+
+    public function test_retencao_limpa_texto_e_mantem_numero(): void
+    {
+        $reuniao = $this->reuniaoComOracao();
+        $this->travelTo('2032-01-01 12:00:00');
+
+        $this->artisan('ibpaz:limpar-observacoes-de-pg')->assertSuccessful();
+
+        $this->assertNull($reuniao->fresh()->pedidos_oracao);
+        $this->assertNull($reuniao->fresh()->obs_presenca);
+        $this->assertSame(5, $reuniao->fresh()->total);
+    }
+
+    public function test_publico_filtra_por_pg_lideres_e_supervisores(): void
+    {
+        $usuario = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA);
+        $part = $this->membro('Part');
+        PgParticipante::create(['pequeno_grupo_id' => $this->grupo->id, 'membro_id' => $part->id, 'entrada' => '2026-01-01']);
+        $lider = $this->membro('Lider');
+        $this->pgs->definirLider($this->grupo, $lider->id, 'lider');
+        $sup = $this->membro('Sup');
+        $this->regiao->update(['supervisor_membro_id' => $sup->id]);
+        $publico = app(PublicoDaComunicacao::class);
+
+        $this->assertSame([$part->id], $publico->resolver(['pg_id' => $this->grupo->id], $usuario)->pluck('id')->all());
+        $this->assertSame([$part->id], $publico->resolver(['pg_regiao_id' => $this->regiao->id], $usuario)->pluck('id')->all());
+        $this->assertSame([$lider->id], $publico->resolver(['pg_lideres' => true], $usuario)->pluck('id')->all());
+        $this->assertSame([$sup->id], $publico->resolver(['pg_supervisores' => true], $usuario)->pluck('id')->all());
+    }
+
+    public function test_isolamento_entre_congregacoes(): void
+    {
+        $alheia = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->filial->id]);
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR, ['congregacao_id' => null]);
+
+        $this->actingAs($alheia)->get(route('pg.show', $this->grupo))->assertForbidden();
+        $this->actingAs($admin)->post(route('pg.participantes.store', $this->grupo), [
+            'tipo' => 'visitante', 'pessoa_id' => Visitante::create(['congregacao_id' => $this->filial->id, 'nome' => 'X'])->id,
+        ])->assertSessionHasErrors('pessoa_id');
+    }
+
+    public function test_paginas_e_pdfs_abrem(): void
+    {
+        $reuniao = $this->reuniaoComOracao();
+        $admin = $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR);
+
+        foreach ([route('pg.index'), route('pg.organizacao'), route('pg.temas.index'), route('pg.arvore'), route('pg.mapa'), route('pg.declarados'),
+            route('pg.consolidado'), route('pg.reunioes.pdf', [$this->grupo, $reuniao])] as $url) {
+            $this->actingAs($admin)->get($url)->assertOk();
+        }
+    }
+}

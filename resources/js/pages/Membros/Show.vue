@@ -98,6 +98,12 @@ const props = defineProps<{
     membro: Ficha;
     historico: LinhaHistorico[];
     departamentos: ParticipacaoEmDepartamento[];
+    pgs: {
+        id: number;
+        nome: string | null;
+        entrada: string;
+        saida: string | null;
+    }[];
     ebd: {
         id: number;
         classe: string | null;
@@ -784,13 +790,35 @@ function excluir(): void {
                     v-if="
                         batismos.length > 0 ||
                         transferencias.length > 0 ||
-                        ebd.length > 0
+                        ebd.length > 0 ||
+                        pgs.length > 0
                     "
                     class="adm-card p-5 sm:p-6"
                 >
                     <div class="mb-4 flex items-center gap-2">
                         <Link2 class="size-4 text-primary" />
                         <h3 class="adm-title text-sm">Vida na igreja</h3>
+                    </div>
+
+                    <div v-if="pgs.length > 0" class="mb-4">
+                        <p class="field-label mb-2">Pequenos grupos</p>
+                        <ul class="flex flex-col gap-1 text-[13px]">
+                            <li
+                                v-for="item in pgs"
+                                :key="item.id"
+                                class="flex justify-between gap-3"
+                            >
+                                <span>{{ item.nome }}</span>
+                                <span class="text-muted-foreground">
+                                    {{ formatarData(item.entrada) }}
+                                    {{
+                                        item.saida
+                                            ? `a ${formatarData(item.saida)}`
+                                            : 'até hoje'
+                                    }}
+                                </span>
+                            </li>
+                        </ul>
                     </div>
 
                     <div v-if="ebd.length > 0" class="mb-4">

@@ -16,8 +16,10 @@ use App\Services\Lembretes\EscalaDaCozinha;
 use App\Services\Lembretes\EventoProximo;
 use App\Services\Lembretes\Lembrete;
 use App\Services\Lembretes\LembreteDeContribuicao;
+use App\Services\Lembretes\RelatorioPgPendente;
 use App\Services\Lembretes\TarefaAtrasada;
 use App\Services\Lembretes\TarefaVencendo;
+use App\Services\Lembretes\TemaDoPgDisponivel;
 use App\Services\Lembretes\VisitanteSemContato;
 use App\Services\WhatsApp\EnfileirarWhatsApp;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,8 @@ class DispararLembretes
         LembreteDeContribuicao::class,
         AulaSemChamada::class,
         AlunoFaltoso::class,
+        RelatorioPgPendente::class,
+        TemaDoPgDisponivel::class,
     ];
 
     public function __construct(

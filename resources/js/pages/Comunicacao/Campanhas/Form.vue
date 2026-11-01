@@ -19,6 +19,10 @@ type Opcao = { value: string; label: string };
 type Publico = {
     congregacao_id: number | null;
     departamento_ids: number[];
+    pg_id: string | null;
+    pg_regiao_id: string | null;
+    pg_lideres: boolean;
+    pg_supervisores: boolean;
     ebd_classe_id: string | null;
     ebd_professores: boolean;
     sexo: string | null;
@@ -43,6 +47,8 @@ const props = defineProps<{
     departamentos: Opcao[];
     sexos: Opcao[];
     classes_ebd: Opcao[];
+    pgs: Opcao[];
+    regioes_pg: Opcao[];
     conexoes: Opcao[];
     somente_departamento: boolean;
 }>();
@@ -80,6 +86,10 @@ const form = useForm({
     publico: {
         congregacao_id: null,
         departamento_ids: [],
+        pg_id: null,
+        pg_regiao_id: null,
+        pg_lideres: false,
+        pg_supervisores: false,
         ebd_classe_id: null,
         ebd_professores: false,
         sexo: null,
@@ -264,6 +274,28 @@ function salvar(): void {
                     </div>
                 </div>
 
+                <template v-if="!somente_departamento && pgs.length > 0">
+                    <CampoSelect
+                        v-model="form.publico.pg_id"
+                        label="PG"
+                        :opcoes="pgs"
+                        rotulo-vazio="Todos"
+                    />
+                    <CampoSelect
+                        v-model="form.publico.pg_regiao_id"
+                        label="Região de PG"
+                        :opcoes="regioes_pg"
+                        rotulo-vazio="Todas"
+                    />
+                    <CheckboxField
+                        v-model="form.publico.pg_lideres"
+                        label="Só líderes de PG"
+                    />
+                    <CheckboxField
+                        v-model="form.publico.pg_supervisores"
+                        label="Só supervisores de PG"
+                    />
+                </template>
                 <CampoSelect
                     v-if="!somente_departamento && classes_ebd.length > 0"
                     v-model="form.publico.ebd_classe_id"

@@ -6,7 +6,6 @@ use App\Exports\TabelaExport;
 use App\Http\Controllers\Controller;
 use App\Models\Congregacao;
 use App\Models\Crianca;
-use App\Models\Departamento;
 use App\Models\EbdAula;
 use App\Models\EbdClasse;
 use App\Models\EbdClasseProfessor;
@@ -20,8 +19,7 @@ use App\Rules\CongregacaoPermitida;
 use App\Rules\PertenceAMesmaCongregacao;
 use App\Services\Ebd\EscolaDominical;
 use App\Services\Ebd\EstatisticasDaEbd;
-use App\Services\PublicoDaComunicacao;
-use App\Support\Permissoes;
+use App\Services\RecorteDeLider;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +35,7 @@ class EbdController extends Controller
     public function __construct(
         private readonly EscolaDominical $ebd,
         private readonly EstatisticasDaEbd $estatisticas,
-        private readonly PublicoDaComunicacao $publico,
+        private readonly RecorteDeLider $recorte,
     ) {}
 
     public function index(Request $request): Response
@@ -538,16 +536,9 @@ class EbdController extends Controller
             : $usuario->congregacao_id;
     }
 
-    /** Lider so entra se for do departamento EBD: a permissao vem do papel, o recorte daqui. */
     private function garantirLider(Request $request): void
     {
-        $usuario = $request->user();
-
-        if ($usuario->hasRole(Permissoes::PAPEL_LIDER_DEPARTAMENTO) && ! $usuario->hasAnyRole([Permissoes::PAPEL_ADMINISTRADOR, Permissoes::PAPEL_PASTOR, Permissoes::PAPEL_SECRETARIA])) {
-            $dele = Departamento::query()->whereIn('id', $this->publico->departamentosDoLider($usuario))->where('nome', 'EBD')->exists();
-
-            abort_unless($dele, 403);
-        }
+        abort_unless($this->recorte->permite($request->user(), 'EBD'), 403);
     }
 
     private function garantirClasse(Request $request, EbdClasse $classe): void

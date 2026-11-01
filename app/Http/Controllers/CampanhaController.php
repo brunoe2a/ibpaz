@@ -12,6 +12,8 @@ use App\Models\CampanhaDestinatario;
 use App\Models\Congregacao;
 use App\Models\Departamento;
 use App\Models\EbdClasse;
+use App\Models\PequenoGrupo;
+use App\Models\PgRegiao;
 use App\Models\WhatsAppConexao;
 use App\Services\PublicoDaComunicacao;
 use App\Services\WhatsApp\AgendaDeEnvio;
@@ -252,6 +254,12 @@ class CampanhaController extends Controller
                 ->get(['id', 'nome'])
                 ->map(fn (Departamento $d): array => ['value' => (string) $d->id, 'label' => $d->nome])
                 ->all(),
+            'pgs' => PequenoGrupo::query()->visiveisPara($usuario)->emAtividade()->orderBy('nome')->get(['id', 'nome'])
+                ->map(fn (PequenoGrupo $p): array => ['value' => (string) $p->id, 'label' => $p->nome])->all(),
+            'regioes_pg' => PgRegiao::query()
+                ->whereHas('rede', fn ($q) => $q->when(! $usuario->veTodasCongregacoes(), fn ($r) => $r->where('congregacao_id', $usuario->congregacao_id)))
+                ->orderBy('nome')->get(['id', 'nome'])
+                ->map(fn (PgRegiao $r): array => ['value' => (string) $r->id, 'label' => $r->nome])->all(),
             'classes_ebd' => EbdClasse::query()->visiveisPara($usuario)->where('ativa', true)->orderBy('ordem')->get(['id', 'nome'])
                 ->map(fn (EbdClasse $c): array => ['value' => (string) $c->id, 'label' => $c->nome])->all(),
             'sexos' => Sexo::paraSelect(),

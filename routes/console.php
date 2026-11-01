@@ -14,6 +14,7 @@ Schedule::command('ibpaz:verificar-whatsapp')->everyFiveMinutes()->withoutOverla
 Schedule::command('ibpaz:disparar-lembretes')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('ibpaz:parabenizar-aniversariantes')->dailyAt('08:00')->timezone('America/Cuiaba')->withoutOverlapping();
 Schedule::command('ibpaz:anonimizar-criancas')->dailyAt('04:15')->timezone('America/Cuiaba')->withoutOverlapping();
+Schedule::command('ibpaz:limpar-observacoes-de-pg')->monthlyOn(2, '04:30')->timezone('America/Cuiaba')->withoutOverlapping();
 Schedule::command('ibpaz:anonimizar-visitantes')->dailyAt('04:00')->timezone('America/Cuiaba')->withoutOverlapping();
 
 // O servidor roda em UTC. Sem o fuso, o dump das 3h sairia a meia-noite em Cuiaba.

@@ -41,6 +41,8 @@ final class VinculosDePessoa
             'crianca_responsaveis' => ['nome' => null, 'telefone' => null],
             'contagem_itens' => ['membro_id' => null, 'visitante_id' => null],
             // O historico fica para os numeros da classe; some quem era.
+            // Observacao e pedido de oracao citam gente: saem por `ibpaz:limpar-observacoes-de-pg`.
+            'pg_participantes' => ['membro_id' => null, 'visitante_id' => null, 'observacoes' => null],
             'ebd_matriculas' => ['membro_id' => null, 'visitante_id' => null, 'chave_ativa' => null, 'status' => 'desistente'],
             'contribuicao_pagamentos' => [
                 'membro_id' => null, 'visitante_id' => null, 'nome_informado' => null,

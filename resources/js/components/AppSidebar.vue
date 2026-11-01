@@ -10,6 +10,7 @@ import {
     Images,
     Landmark,
     LayoutGrid,
+    Network,
     NotebookPen,
     UserRound,
     UsersRound,
@@ -51,6 +52,7 @@ import * as relatorios from '@/routes/relatorios';
 import ebd from '@/routes/ebd';
 import financeiro from '@/routes/financeiro';
 import infantil from '@/routes/infantil';
+import pg from '@/routes/pg';
 import * as tarefas from '@/routes/tarefas';
 import * as transferencias from '@/routes/transferencias';
 import * as usuarios from '@/routes/usuarios';
@@ -143,6 +145,42 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'PGs',
+        icon: Network,
+        items: [
+            {
+                title: 'Painel',
+                href: pg.index(),
+                permission: 'pequenos-grupos.visualizar',
+            },
+            {
+                title: 'Organização',
+                href: pg.organizacao(),
+                permission: 'pequenos-grupos.visualizar',
+            },
+            {
+                title: 'Temas',
+                href: pg.temas.index(),
+                permission: 'pequenos-grupos.visualizar',
+            },
+            {
+                title: 'Árvore',
+                href: pg.arvore(),
+                permission: 'pequenos-grupos.visualizar',
+            },
+            {
+                title: 'Mapa',
+                href: pg.mapa(),
+                permission: 'pequenos-grupos.visualizar',
+            },
+            {
+                title: 'Declarados sem vínculo',
+                href: pg.declarados(),
+                permission: 'pequenos-grupos.visualizar',
             },
         ],
     },

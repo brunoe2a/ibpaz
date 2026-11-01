@@ -39,6 +39,7 @@ final class Permissoes
         'contribuicoes',
         'infantil',
         'ebd',
+        'pequenos-grupos',
         'relatorios',
     ];
 
@@ -184,6 +185,7 @@ final class Permissoes
             'comunicacao.enviar',
             // O recorte fica no controller: so quem lidera o departamento EBD.
             ...(in_array('ebd', $modulos, true) ? ['ebd.visualizar', 'ebd.cadastrar', 'ebd.editar'] : []),
+            ...(in_array('pequenos-grupos', $modulos, true) ? self::doModulo('pequenos-grupos') : []),
         ];
 
         $papeis = [

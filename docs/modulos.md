@@ -267,6 +267,26 @@ Períodos, classes, professores, matrículas de membro, visitante ou criança, a
 
 **Professor.** Age pelo portal, pelo vínculo da ficha com a classe, sem papel novo. Classe alheia dá 404. Vê nome, foto e frequência. Em criança com dado de saúde vê só "ver orientação com o departamento infantil".
 
+## Pequenos grupos
+
+Na interface é PG. Rede, região, PG, líderes e participantes, tudo com histórico: sair ou trocar de líder fecha o vínculo com data, e nada se apaga.
+
+**Relatório.** O líder lança pelo portal: data, tema, os quatro contadores, observações, pedidos de oração e presença. O total é sempre a soma feita no servidor. Marcar presença sugere os contadores pela idade e pelo batismo na ficha, e o líder ajusta para somar quem veio sem cadastro. Reunião não realizada também é relatório: exige motivo e zera os números. O portal aceita até 15 dias depois (`IBPAZ_PG_DIAS_PARA_LANCAR`). Mais antigo só pela tela interna, com a permissão do módulo.
+
+**Vínculos.** Um titular por vez. Pessoa em outro PG ativo pede confirmação, e quem lidera outro passa direto.
+
+**Multiplicação.** O assistente escolhe líder, anfitrião e quem vai. Cria o PG com `origem_pg_id`, muda os vínculos com data e marca `multiplicado_em`. O PG de origem continua ativo.
+
+**Encerrar** exige destino ou saída para cada participante.
+
+**Declarados sem vínculo.** Lista quem disse no pré-cadastro que está em PG e não tem vínculo, com sugestões por nome. Nada é automático.
+
+**Dados sensíveis.** Pedidos de oração só para o líder titular, o supervisor e quem administra o módulo: auxiliar, em formação e secretaria não veem. Ficam fora de Excel, campanha e painel. Endereço só para quem participa, lidera, supervisiona, coordena ou administra. O mapa segue a mesma regra, porque o ponto é a casa de alguém. Observações de presença e pedidos de oração são apagados depois de 5 anos por `ibpaz:limpar-observacoes-de-pg`, e os números ficam.
+
+**Mapa.** Leaflet (BSD-2) com blocos do OpenStreetMap, sem chave. A CSP já permitia imagens `https:`, então não precisou mudar.
+
+**Legado.** A importação não foi feita: depende do aval do Bruno. Nada do legado entrou no repositório.
+
 ## WhatsApp
 
 Integração com a Evolution API, porte do `alugia`. A igreja cadastra quantas conexões quiser em

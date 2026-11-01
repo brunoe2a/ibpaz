@@ -54,6 +54,7 @@ class MatrizDePermissoesTest extends TestCase
                 'agenda' => self::TUDO,
                 'tarefas' => self::TUDO,
                 'ebd' => self::TUDO,
+                'pequenos-grupos' => self::LER,
                 'eventos' => self::TUDO,
                 'portaria' => self::TUDO,
                 'galeria' => self::TUDO,
@@ -66,6 +67,7 @@ class MatrizDePermissoesTest extends TestCase
                 'departamentos' => ['visualizar', 'editar'],
                 'comunicacao' => ['visualizar', 'cadastrar', 'editar', 'enviar'],
                 'ebd' => $tudoMenosApagar,
+                'pequenos-grupos' => self::TUDO,
                 'relatorios' => self::LER,
             ] + array_fill_keys(Permissoes::MODULOS, self::NADA),
             Permissoes::PAPEL_PORTARIA => ['portaria' => ['visualizar', 'cadastrar']]

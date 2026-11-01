@@ -575,6 +575,22 @@ Se aparecer "ver orientação com o departamento infantil", fale com o Kid's ant
 
 Para a secretaria: ao abrir um período novo, use **Promoção** em Períodos. Confira a lista e grave.
 
+## Líderes de PG
+
+Abra o portal. Em **Liderança de PG**, toque no seu PG.
+
+**Relatório.** Confira a data, escolha o tema e marque quem veio. Os números se preenchem sozinhos, e você soma quem veio sem cadastro. Se a reunião não aconteceu, desmarque **A reunião aconteceu** e diga o motivo. Isso também é relatório. Você tem até 15 dias para lançar. Depois, peça à coordenação.
+
+**Gente nova.** Use **Cadastrar visitante**. Quem deixou de vir, marque **Saiu**.
+
+**Material.** Ao escolher o tema, aparece o botão para baixar.
+
+**Pedidos de oração** são vistos só por você, pelo supervisor e pela coordenação dos PGs.
+
+Supervisor: em **Liderança de PG**, abra a região para ver os PGs, os relatórios pendentes e o consolidado.
+
+Coordenação: em **PGs**, abra o PG e use **Multiplicar** para escolher o novo líder e quem vai. O PG de origem continua. **Declarados sem vínculo** mostra quem disse que está em PG e ainda não foi incluído.
+
 ## WhatsApp
 
 Em **Comunicação > WhatsApp**, o administrador cadastra a conexão com a URL, a chave e o nome da instância

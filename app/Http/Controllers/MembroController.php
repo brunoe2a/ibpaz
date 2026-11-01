@@ -15,6 +15,7 @@ use App\Http\Requests\MembroRequest;
 use App\Models\CandidatoBatismo;
 use App\Models\Congregacao;
 use App\Models\Membro;
+use App\Models\PgParticipante;
 use App\Models\TransferenciaSaida;
 use App\Models\Visitante;
 use App\Services\AcessoAoPortal;
@@ -152,6 +153,13 @@ class MembroController extends Controller
             // A vida da pessoa na igreja, reunida: candidatura ao batismo e
             // transferências saem das próprias tabelas, sem cópia de dado.
             'ebd' => app(EstatisticasDaEbd::class)->historicoDoMembro($membro),
+            'pgs' => $membro->participacoesEmPg()->with('grupo:id,nome')->latest('entrada')->get()
+                ->map(fn (PgParticipante $p): array => [
+                    'id' => $p->id,
+                    'nome' => $p->grupo?->nome,
+                    'entrada' => $p->entrada->toDateString(),
+                    'saida' => $p->saida?->toDateString(),
+                ])->all(),
             'batismos' => $membro->candidaturasAoBatismo->map(fn (CandidatoBatismo $candidato): array => [
                 'id' => $candidato->id,
                 'turma_nome' => $candidato->turma?->nome,

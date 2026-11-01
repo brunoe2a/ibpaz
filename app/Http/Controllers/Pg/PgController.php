@@ -1,0 +1,542 @@
+<?php
+
+namespace App\Http\Controllers\Pg;
+
+use App\Enums\StatusMembro;
+use App\Exports\TabelaExport;
+use App\Http\Controllers\Controller;
+use App\Models\Congregacao;
+use App\Models\Membro;
+use App\Models\PequenoGrupo;
+use App\Models\PgLider;
+use App\Models\PgParticipante;
+use App\Models\PgRede;
+use App\Models\PgRegiao;
+use App\Models\PgReuniao;
+use App\Models\PgTema;
+use App\Models\User;
+use App\Rules\CongregacaoPermitida;
+use App\Rules\PertenceAMesmaCongregacao;
+use App\Services\ArquivoDoSistema;
+use App\Services\Pg\AcessoAoPg;
+use App\Services\Pg\PequenosGrupos;
+use App\Services\Pg\RelatoriosDePg;
+use App\Services\RecorteDeLider;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+class PgController extends Controller
+{
+    public function __construct(
+        private readonly PequenosGrupos $pgs,
+        private readonly RelatoriosDePg $relatorios,
+        private readonly AcessoAoPg $acesso,
+        private readonly RecorteDeLider $recorte,
+        private readonly ArquivoDoSistema $arquivos,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        $this->garantirRecorte($request);
+        $usuario = $request->user();
+        $congregacao = $this->congregacaoDaTela($request);
+
+        return inertia('Pg/Index', [
+            'congregacao_id' => $congregacao,
+            'congregacoes' => $usuario->veTodasCongregacoes() ? Congregacao::query()->orderBy('nome')->get(['id', 'nome', 'tipo', 'ativa']) : [],
+            'painel' => $this->relatorios->painel($congregacao),
+            'pendentes' => $this->relatorios->pendentes($congregacao),
+            'grupos' => array_values(PequenoGrupo::query()->visiveisPara($usuario)
+                ->when($congregacao !== null, fn (Builder $q) => $q->where('congregacao_id', $congregacao))
+                ->with(['regiao:id,nome', 'lideres.membro:id,nome'])
+                ->orderBy('nome')
+                ->get()
+                ->map(fn (PequenoGrupo $g): array => [
+                    'id' => $g->id,
+                    'nome' => $g->nome,
+                    'regiao' => $g->regiao?->nome,
+                    'lider' => $g->liderTitular()?->membro?->nome,
+                    'status' => PequenoGrupo::STATUS[$g->status],
+                    'dia_semana' => $g->dia_semana,
+                    'horario' => $g->horario,
+                ])
+                ->all()),
+            'regioes' => $this->opcoesDeRegiao($usuario),
+            'publicos' => collect(PequenoGrupo::PUBLICOS)->map(fn (string $l, string $v): array => ['value' => $v, 'label' => $l])->values()->all(),
+            'membros' => $this->membros($congregacao),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->garantirRecorte($request);
+        $dados = $this->validarGrupo($request);
+
+        $grupo = PequenoGrupo::create([...$dados, 'inicio_em' => $dados['inicio_em'] ?? now('America/Cuiaba')->toDateString()]);
+
+        return redirect()->route('pg.show', $grupo);
+    }
+
+    public function update(Request $request, PequenoGrupo $grupo): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+        $grupo->update($this->validarGrupo($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'PG atualizado.']);
+
+        return back();
+    }
+
+    public function show(Request $request, PequenoGrupo $grupo): Response
+    {
+        $this->garantirGrupo($request, $grupo);
+        $usuario = $request->user();
+        $grupo->load(['regiao.rede', 'lideres.membro:id,nome', 'anfitriao:id,nome']);
+        $veEndereco = $this->acesso->veEndereco($usuario, $grupo);
+        $veOracao = $this->acesso->vePedidosDeOracao($usuario, $grupo);
+
+        $reunioes = $grupo->reunioes()->with('tema:id,titulo')->orderByDesc('data')->limit(52)->get();
+
+        return inertia('Pg/Grupo', [
+            'grupo' => [
+                ...$grupo->only(['id', 'nome', 'status', 'regiao_id', 'dia_semana', 'horario', 'publico', 'congregacao_id', 'anfitriao_membro_id']),
+                'status_rotulo' => PequenoGrupo::STATUS[$grupo->status],
+                'regiao' => $grupo->regiao?->nome,
+                'anfitriao' => $grupo->anfitriao?->nome,
+                'inicio_em' => $grupo->inicio_em->toDateString(),
+                'multiplicado_em' => $grupo->multiplicado_em?->toDateString(),
+                ...($veEndereco ? $grupo->only(['endereco', 'bairro', 'cidade', 'lat', 'lng']) : ['endereco' => null, 'bairro' => null, 'cidade' => null, 'lat' => null, 'lng' => null]),
+            ],
+            've_endereco' => $veEndereco,
+            'lideres' => $grupo->lideres->sortByDesc('inicio')->values()->map(fn (PgLider $l): array => [
+                'id' => $l->id,
+                'nome' => $l->membro?->nome,
+                'papel' => PgLider::PAPEIS[$l->papel],
+                'inicio' => $l->inicio->toDateString(),
+                'fim' => $l->fim?->toDateString(),
+            ])->all(),
+            'participantes' => $grupo->participantes()->with(['membro:id,nome', 'visitante:id,nome'])->orderByRaw('CASE WHEN saida IS NULL THEN 0 ELSE 1 END')->orderBy('entrada')->get()
+                ->map(fn (PgParticipante $p): array => [
+                    'id' => $p->id,
+                    'nome' => $p->pessoaNome(),
+                    'entrada' => $p->entrada->toDateString(),
+                    'saida' => $p->saida?->toDateString(),
+                ])->all(),
+            'reunioes' => $reunioes->map(fn (PgReuniao $r): array => [
+                'id' => $r->id,
+                'data' => $r->data->toDateString(),
+                'realizada' => $r->realizada,
+                'motivo' => $r->motivo_nao_realizada,
+                'tema' => $r->tema->titulo ?? $r->tema_livre,
+                'total' => $r->total,
+                'pedidos_oracao' => $veOracao ? $r->pedidos_oracao : null,
+            ])->all(),
+            'evolucao' => [
+                'rotulos' => array_values($reunioes->reverse()->map(fn (PgReuniao $r): string => $r->data->format('d/m'))->all()),
+                'valores' => array_values($reunioes->reverse()->map(fn (PgReuniao $r): int => $r->total)->all()),
+            ],
+            'membros' => $this->membros($grupo->congregacao_id),
+            'outros_grupos' => PequenoGrupo::query()->emAtividade()->where('congregacao_id', $grupo->congregacao_id)->whereKeyNot($grupo->id)->orderBy('nome')->get(['id', 'nome'])
+                ->map(fn (PequenoGrupo $g): array => ['value' => (string) $g->id, 'label' => $g->nome])->all(),
+        ]);
+    }
+
+    public function guardarLider(Request $request, PequenoGrupo $grupo): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+
+        $dados = $request->validate([
+            'membro_id' => ['required', 'integer', new PertenceAMesmaCongregacao('membros', $grupo->congregacao_id)],
+            'papel' => ['required', Rule::in(array_keys(PgLider::PAPEIS))],
+        ]);
+
+        $this->pgs->definirLider($grupo, (int) $dados['membro_id'], $dados['papel']);
+
+        return back();
+    }
+
+    public function encerrarLider(Request $request, PequenoGrupo $grupo, PgLider $lider): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+        abort_if($lider->pequeno_grupo_id !== $grupo->id, 404);
+
+        $lider->update(['fim' => now('America/Cuiaba')->toDateString()]);
+
+        return back();
+    }
+
+    public function guardarParticipante(Request $request, PequenoGrupo $grupo): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+
+        $dados = $request->validate([
+            'tipo' => ['required', Rule::in(['membro', 'visitante'])],
+            'pessoa_id' => ['required', 'integer', new PertenceAMesmaCongregacao($request->input('tipo') === 'membro' ? 'membros' : 'visitantes', $grupo->congregacao_id)],
+        ]);
+
+        $this->pgs->adicionarParticipante($grupo, $dados['tipo'], (int) $dados['pessoa_id'], $request->boolean('confirmar'));
+
+        return back();
+    }
+
+    public function registrarSaida(Request $request, PequenoGrupo $grupo, PgParticipante $participante): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+        abort_if($participante->pequeno_grupo_id !== $grupo->id, 404);
+
+        $participante->update(['saida' => now('America/Cuiaba')->toDateString()]);
+
+        return back();
+    }
+
+    public function multiplicar(Request $request, PequenoGrupo $grupo): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+
+        $dados = $request->validate([
+            'nome' => ['required', 'string', 'max:255'],
+            'lider_membro_id' => ['required', 'integer', new PertenceAMesmaCongregacao('membros', $grupo->congregacao_id)],
+            'anfitriao_membro_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('membros', $grupo->congregacao_id)],
+            'endereco' => ['nullable', 'string', 'max:255'],
+            'bairro' => ['nullable', 'string', 'max:255'],
+            'cidade' => ['nullable', 'string', 'max:255'],
+            'participantes' => ['present', 'array'],
+            'participantes.*' => ['integer'],
+        ]);
+
+        $novo = $this->pgs->multiplicar($grupo, $dados, array_map('intval', $dados['participantes']));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'PG multiplicado.']);
+
+        return redirect()->route('pg.show', $novo);
+    }
+
+    public function encerrar(Request $request, PequenoGrupo $grupo): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+
+        $dados = $request->validate(['destinos' => ['present', 'array'], 'destinos.*' => ['nullable', 'integer']]);
+        $this->pgs->encerrar($grupo, $dados['destinos']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'PG encerrado.']);
+
+        return back();
+    }
+
+    /** Mais antigo que o prazo so aqui, com quem administra o modulo. */
+    public function lancar(Request $request, PequenoGrupo $grupo): RedirectResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+
+        $this->pgs->lancar($grupo, self::validarReuniao($request), array_map('intval', (array) $request->input('presentes', [])), $request->user(), semPrazo: true);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Relatório lançado.']);
+
+        return back();
+    }
+
+    public function organizacao(Request $request): Response
+    {
+        $this->garantirRecorte($request);
+        $congregacao = $this->congregacaoDaTela($request);
+
+        return inertia('Pg/Organizacao', [
+            'congregacao_id' => $congregacao,
+            'redes' => PgRede::query()->where('congregacao_id', $congregacao)->with(['coordenador:id,nome', 'regioes.supervisor:id,nome'])->orderBy('nome')->get()
+                ->map(fn (PgRede $r): array => [
+                    'id' => $r->id,
+                    'nome' => $r->nome,
+                    'coordenador' => $r->coordenador?->nome,
+                    'regioes' => $r->regioes->map(fn (PgRegiao $g): array => ['id' => $g->id, 'nome' => $g->nome, 'supervisor' => $g->supervisor?->nome])->all(),
+                ])->all(),
+            'membros' => $this->membros($congregacao),
+        ]);
+    }
+
+    public function guardarRede(Request $request): RedirectResponse
+    {
+        $this->garantirRecorte($request);
+        $congregacao = $request->integer('congregacao_id');
+
+        PgRede::create($request->validate([
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($request->user())],
+            'nome' => ['required', 'string', 'max:255'],
+            'coordenador_membro_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('membros', $congregacao)],
+        ]));
+
+        return back();
+    }
+
+    public function guardarRegiao(Request $request, PgRede $rede): RedirectResponse
+    {
+        $this->garantirRecorte($request);
+        $usuario = $request->user();
+        abort_if(! $usuario->veTodasCongregacoes() && $rede->congregacao_id !== $usuario->congregacao_id, 403);
+
+        $rede->regioes()->create($request->validate([
+            'nome' => ['required', 'string', 'max:255'],
+            'supervisor_membro_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('membros', $rede->congregacao_id)],
+        ]));
+
+        return back();
+    }
+
+    public function temas(Request $request): Response
+    {
+        $this->garantirRecorte($request);
+        $congregacao = $this->congregacaoDaTela($request);
+
+        return inertia('Pg/Temas', [
+            'congregacao_id' => $congregacao,
+            'temas' => PgTema::query()->where('congregacao_id', $congregacao)->latest('data')->limit(100)->get()
+                ->map(fn (PgTema $t): array => [
+                    'id' => $t->id,
+                    'data' => $t->data->toDateString(),
+                    'titulo' => $t->titulo,
+                    'material_url' => $this->arquivos->url($t->material_pdf),
+                ])->all(),
+        ]);
+    }
+
+    public function guardarTema(Request $request): RedirectResponse
+    {
+        $this->garantirRecorte($request);
+
+        $dados = $request->validate([
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($request->user())],
+            'data_tema' => ['required', 'date'],
+            'titulo' => ['required', 'string', 'max:255'],
+            'material' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+        ]);
+
+        PgTema::create([
+            'congregacao_id' => $dados['congregacao_id'],
+            'data' => $dados['data_tema'],
+            'titulo' => $dados['titulo'],
+            'material_pdf' => $request->hasFile('material') ? $this->arquivos->guardar($request->file('material'), 'pg-temas') : null,
+        ]);
+
+        return back();
+    }
+
+    public function arvore(Request $request): Response
+    {
+        $this->garantirRecorte($request);
+        $congregacao = $this->congregacaoDaTela($request);
+
+        return inertia('Pg/Arvore', [
+            'redes' => PgRede::query()->where('congregacao_id', $congregacao)->with(['regioes.grupos.lideres.membro:id,nome'])->orderBy('nome')->get()
+                ->map(fn (PgRede $r): array => [
+                    'id' => $r->id,
+                    'nome' => $r->nome,
+                    'regioes' => $r->regioes->map(fn (PgRegiao $g): array => [
+                        'id' => $g->id,
+                        'nome' => $g->nome,
+                        'grupos' => $g->grupos->map(fn (PequenoGrupo $p): array => ['id' => $p->id, 'nome' => $p->nome, 'lider' => $p->liderTitular()?->membro?->nome])->all(),
+                    ])->all(),
+                ])->all(),
+            'grupos' => PequenoGrupo::query()->where('congregacao_id', $congregacao)->orderBy('inicio_em')->get(['id', 'nome', 'origem_pg_id', 'status']),
+        ]);
+    }
+
+    /** O pino e a casa de alguem: so entra no mapa quem pode ver o endereco. */
+    public function mapa(Request $request): Response
+    {
+        $this->garantirRecorte($request);
+        $usuario = $request->user();
+
+        $grupos = PequenoGrupo::query()->visiveisPara($usuario)->emAtividade()->with('regiao.rede')->orderBy('nome')->get()
+            ->filter(fn (PequenoGrupo $g): bool => $this->acesso->veEndereco($usuario, $g));
+
+        return inertia('Pg/Mapa', [
+            'pontos' => array_values($grupos->filter(fn (PequenoGrupo $g): bool => $g->lat !== null && $g->lng !== null)
+                ->map(fn (PequenoGrupo $g): array => ['id' => $g->id, 'nome' => $g->nome, 'lat' => (float) $g->lat, 'lng' => (float) $g->lng])->all()),
+            'sem_ponto' => array_values($grupos->filter(fn (PequenoGrupo $g): bool => $g->lat === null || $g->lng === null)
+                ->map(fn (PequenoGrupo $g): array => ['id' => $g->id, 'nome' => $g->nome, 'endereco' => $g->endereco, 'cidade' => $g->cidade])->all()),
+        ]);
+    }
+
+    /** Declaracao do pre-cadastro sem vinculo. A sugestao e so sugestao: nada automatico. */
+    public function declarados(Request $request): Response
+    {
+        $this->garantirRecorte($request);
+        $usuario = $request->user();
+
+        $grupos = PequenoGrupo::query()->visiveisPara($usuario)->emAtividade()->get(['id', 'nome']);
+
+        $membros = Membro::query()->visiveisPara($usuario)
+            ->where('pertence_pg', true)
+            ->whereDoesntHave('participacoesEmPg', fn ($q) => $q->whereNull('saida'))
+            ->orderBy('nome')
+            ->get(['id', 'nome', 'pg_qual']);
+
+        return inertia('Pg/Declarados', [
+            'pessoas' => array_values($membros->map(function (Membro $m) use ($grupos): array {
+                $qual = mb_strtolower(trim((string) $m->pg_qual));
+
+                return [
+                    'id' => $m->id,
+                    'nome' => $m->nome,
+                    'pg_qual' => $m->pg_qual,
+                    'sugestoes' => $qual === '' ? [] : array_values($grupos
+                        ->filter(fn (PequenoGrupo $g): bool => str_contains(mb_strtolower($g->nome), $qual) || str_contains($qual, mb_strtolower($g->nome)))
+                        ->map(fn (PequenoGrupo $g): array => ['id' => $g->id, 'nome' => $g->nome])
+                        ->all()),
+                ];
+            })->all()),
+        ]);
+    }
+
+    public function relatorioPdf(Request $request, PequenoGrupo $grupo, PgReuniao $reuniao): HttpResponse
+    {
+        $this->garantirGrupo($request, $grupo);
+        abort_if($reuniao->pequeno_grupo_id !== $grupo->id, 404);
+
+        return self::pdfDaReuniao($reuniao, $grupo, $this->acesso->vePedidosDeOracao($request->user(), $grupo));
+    }
+
+    public static function pdfDaReuniao(PgReuniao $reuniao, PequenoGrupo $grupo, bool $veOracao): HttpResponse
+    {
+        return Pdf::loadView('pdf.relatorio-pg', [
+            'reuniao' => $reuniao->load(['tema:id,titulo']),
+            'grupo' => $grupo,
+            'veOracao' => $veOracao,
+        ])->setPaper('a4')->download("relatorio-pg-{$reuniao->id}.pdf");
+    }
+
+    public function consolidadoPdf(Request $request): HttpResponse
+    {
+        $this->garantirRecorte($request);
+        [$inicio, $fim] = $this->periodo($request);
+
+        $linhas = collect($this->relatorios->consolidado($this->congregacaoDaTela($request), $inicio, $fim))
+            ->map(fn (array $l): array => [
+                date('d/m/Y', (int) strtotime($l['data'])), (string) $l['regiao'], (string) $l['realizadas'], (string) $l['nao_realizadas'],
+                (string) $l['crentes_maiores_12'], (string) $l['crentes_menores_12'], (string) $l['nao_crentes_maiores_12'], (string) $l['nao_crentes_menores_12'], (string) $l['total'],
+            ])->all();
+
+        return Pdf::loadView('pdf.relatorio', [
+            'titulo' => 'Consolidado dos PGs', 'subtitulo' => "{$inicio} a {$fim}", 'linhas' => $linhas, 'totais' => null,
+            'colunas' => ['Data', 'Região', 'Reuniões', 'Não realizadas', 'Crentes +12', 'Crentes -12', 'Não crentes +12', 'Não crentes -12', 'Total'],
+            'congregacaoNome' => 'IBPaz', 'avisoLgpd' => false,
+        ])->setPaper('a4', 'landscape')->download('consolidado-pgs.pdf');
+    }
+
+    /** Numeros. Pedido de oracao e observacao nao saem em planilha. */
+    public function excel(Request $request): BinaryFileResponse
+    {
+        $this->garantirRecorte($request);
+        [$inicio, $fim] = $this->periodo($request);
+        $congregacao = $this->congregacaoDaTela($request);
+
+        $linhas = array_values(PgReuniao::query()->whereBetween('data', [$inicio, $fim])
+            ->whereHas('grupo', fn (Builder $q) => $q->when($congregacao !== null, fn (Builder $g) => $g->where('congregacao_id', $congregacao)))
+            ->with('grupo:id,nome')
+            ->orderBy('data')
+            ->get()
+            ->map(fn (PgReuniao $r): array => [
+                $r->data->format('d/m/Y'), (string) $r->grupo?->nome, $r->realizada ? 'Sim' : 'Não',
+                (string) $r->crentes_maiores_12, (string) $r->crentes_menores_12, (string) $r->nao_crentes_maiores_12, (string) $r->nao_crentes_menores_12, (string) $r->total,
+            ])->all());
+
+        return Excel::download(new TabelaExport(['Data', 'PG', 'Realizada', 'Crentes +12', 'Crentes -12', 'Não crentes +12', 'Não crentes -12', 'Total'], $linhas), 'reunioes-pg.xlsx');
+    }
+
+    /** @return array<string, mixed> */
+    public static function validarReuniao(Request $request): array
+    {
+        return $request->validate([
+            'data_reuniao' => ['required', 'date'],
+            'realizada' => ['boolean'],
+            'motivo_nao_realizada' => ['nullable', 'string', 'max:255'],
+            'tema_id' => ['nullable', 'integer', 'exists:pg_temas,id'],
+            'tema_livre' => ['nullable', 'string', 'max:255'],
+            'crentes_maiores_12' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'crentes_menores_12' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'nao_crentes_maiores_12' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'nao_crentes_menores_12' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'obs_presenca' => ['nullable', 'string', 'max:5000'],
+            'obs_licao' => ['nullable', 'string', 'max:5000'],
+            'pedidos_oracao' => ['nullable', 'string', 'max:5000'],
+        ]);
+    }
+
+    /** @return array{0: string, 1: string} */
+    private function periodo(Request $request): array
+    {
+        $hoje = now('America/Cuiaba');
+
+        return [
+            (string) $request->query('de', $hoje->copy()->startOfMonth()->toDateString()),
+            (string) $request->query('ate', $hoje->toDateString()),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function validarGrupo(Request $request): array
+    {
+        $congregacao = $request->integer('congregacao_id');
+
+        return $request->validate([
+            'congregacao_id' => ['required', 'integer', new CongregacaoPermitida($request->user())],
+            'regiao_id' => ['nullable', 'integer', 'exists:pg_regioes,id'],
+            'nome' => ['required', 'string', 'max:255'],
+            'anfitriao_membro_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('membros', $congregacao)],
+            'endereco' => ['nullable', 'string', 'max:255'],
+            'bairro' => ['nullable', 'string', 'max:255'],
+            'cidade' => ['nullable', 'string', 'max:255'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'dia_semana' => ['nullable', 'integer', 'between:0,6'],
+            'horario' => ['nullable', 'date_format:H:i,H:i:s'],
+            'publico' => ['required', Rule::in(array_keys(PequenoGrupo::PUBLICOS))],
+            'inicio_em' => ['nullable', 'date'],
+        ]);
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    private function opcoesDeRegiao(User $usuario): array
+    {
+        return array_values(PgRegiao::query()
+            ->whereHas('rede', fn (Builder $q) => $q->when(! $usuario->veTodasCongregacoes(), fn (Builder $r) => $r->where('congregacao_id', $usuario->congregacao_id)))
+            ->orderBy('nome')
+            ->get()
+            ->map(fn (PgRegiao $r): array => ['value' => (string) $r->id, 'label' => $r->nome])
+            ->all());
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    private function membros(?int $congregacao): array
+    {
+        return array_values(Membro::query()->where('congregacao_id', $congregacao)->where('status', StatusMembro::Ativo)->orderBy('nome')->get(['id', 'nome'])
+            ->map(fn (Membro $m): array => ['value' => (string) $m->id, 'label' => $m->nome])->all());
+    }
+
+    private function congregacaoDaTela(Request $request): ?int
+    {
+        $usuario = $request->user();
+
+        return $usuario->veTodasCongregacoes()
+            ? ($request->integer('congregacao_id') ?: Congregacao::sede()?->id)
+            : $usuario->congregacao_id;
+    }
+
+    private function garantirRecorte(Request $request): void
+    {
+        abort_unless($this->recorte->permite($request->user(), AcessoAoPg::DEPARTAMENTO), 403);
+    }
+
+    private function garantirGrupo(Request $request, PequenoGrupo $grupo): void
+    {
+        $this->garantirRecorte($request);
+        abort_unless(PequenoGrupo::query()->visiveisPara($request->user())->whereKey($grupo->id)->exists(), 403);
+    }
+}
