@@ -20,7 +20,6 @@ export type OpcoesDaTarefa = {
 };
 
 defineProps<{
-
     form: any;
     opcoes: OpcoesDaTarefa;
     comRecorrencia?: boolean;
