@@ -31,7 +31,10 @@ const props = withDefaults(
 );
 
 const { currentUrl, isCurrentUrl } = useCurrentUrl();
-const { pode } = usePermissoes();
+const { podeAlguma } = usePermissoes();
+
+const temAcesso = (permissao?: string | string[]): boolean =>
+    !permissao || podeAlguma([permissao].flat());
 
 /**
  * Um grupo sem nenhum filho visivel some junto com os filhos — deixar o pai
@@ -41,16 +44,14 @@ const itensVisiveis = computed<NavItem[]>(() =>
     props.items
         .map((item) => ({
             ...item,
-            items: item.items?.filter(
-                (sub) => !sub.permission || pode(sub.permission),
-            ),
+            items: item.items?.filter((sub) => temAcesso(sub.permission)),
         }))
         .filter((item) => {
             if (item.items) {
                 return item.items.length > 0;
             }
 
-            return !item.permission || pode(item.permission);
+            return temAcesso(item.permission);
         }),
 );
 

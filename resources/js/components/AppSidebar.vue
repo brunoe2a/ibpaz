@@ -312,11 +312,6 @@ const itensDeGestao: NavItem[] = [
                 permission: 'financeiro.visualizar',
             },
             {
-                title: 'Relatórios',
-                href: relatorios.index(),
-                permission: 'financeiro.visualizar',
-            },
-            {
                 title: 'Contas',
                 href: financeiro.contas.index(),
                 permission: 'financeiro.visualizar',
@@ -416,7 +411,8 @@ const itensDeGestao: NavItem[] = [
         title: 'Relatórios',
         href: relatorios.index(),
         icon: FileBarChart,
-        permission: 'relatorios.visualizar',
+        // O conselho fiscal so tem o financeiro e chega aqui pelos relatorios dele.
+        permission: ['relatorios.visualizar', 'financeiro.visualizar'],
     },
 ];
 

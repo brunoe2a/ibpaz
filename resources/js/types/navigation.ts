@@ -19,5 +19,5 @@ export type NavItem = {
      * Sem ela, o item e sempre visivel. Esconder o menu e cosmetico: quem
      * protege a rota e o middleware `permission:` do lado do servidor.
      */
-    permission?: string;
+    permission?: string | string[];
 };

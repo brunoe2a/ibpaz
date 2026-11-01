@@ -18,10 +18,12 @@ const props = defineProps<{
 }>();
 
 const { isCurrentUrl } = useCurrentUrl();
-const { pode } = usePermissoes();
+const { podeAlguma } = usePermissoes();
 
 const itensVisiveis = computed<NavItem[]>(() =>
-    props.items.filter((item) => !item.permission || pode(item.permission)),
+    props.items.filter(
+        (item) => !item.permission || podeAlguma([item.permission].flat()),
+    ),
 );
 </script>
 
