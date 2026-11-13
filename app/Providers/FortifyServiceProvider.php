@@ -114,6 +114,12 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
         });
 
+        // API de leitura do site: o servidor do site faz as chamadas, entao o teto
+        // por IP e generoso; serve contra varredura, nao contra o uso normal.
+        RateLimiter::for('site-api', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
+        });
+
         /* @chisel-passkeys */
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(

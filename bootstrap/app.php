@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AutenticarTokenDoSite;
 use App\Http\Middleware\CabecalhosDeSeguranca;
 use App\Http\Middleware\EsconderCabecalhosDeLimite;
 use App\Http\Middleware\GarantirUsuarioAtivo;
@@ -7,6 +8,8 @@ use App\Http\Middleware\GarantirVinculoDeMembro;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoIndex;
+use App\Http\Middleware\ResolverCongregacaoDoSite;
+use App\Http\Middleware\RespostaDoSite;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +23,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -50,6 +54,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'sem-cabecalhos-limite' => EsconderCabecalhosDeLimite::class,
             'noindex' => NoIndex::class,
             'membro.vinculado' => GarantirVinculoDeMembro::class,
+            'site.token' => AutenticarTokenDoSite::class,
+            'site.congregacao' => ResolverCongregacaoDoSite::class,
+            'site.resposta' => RespostaDoSite::class,
         ]);
 
         // O Kernel tem uma lista de prioridade fixa (nao a lista vazia que
