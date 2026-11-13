@@ -74,17 +74,4 @@ class InstitucionalResource extends JsonResource
             ],
         ];
     }
-
-    private function enderecoCompleto(): ?string
-    {
-        $cidade = trim(implode(' - ', array_filter([$this->cidade, $this->estado])));
-        $partes = array_filter([$this->endereco, $this->bairro, $cidade]);
-
-        if ($this->cep !== null && $this->cep !== '') {
-            $digitos = preg_replace('/\D/', '', $this->cep) ?? '';
-            $partes[] = 'CEP '.(strlen($digitos) === 8 ? substr($digitos, 0, 5).'-'.substr($digitos, 5) : $this->cep);
-        }
-
-        return $partes === [] ? null : implode(', ', $partes);
-    }
 }

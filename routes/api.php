@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Site\Api\AgendaController;
 use App\Http\Controllers\Site\Api\BannersController;
 use App\Http\Controllers\Site\Api\CongregacoesController;
 use App\Http\Controllers\Site\Api\ImagemController;
@@ -33,6 +34,8 @@ Route::prefix('site/v1')
             Route::get('lideranca', LiderancaController::class)->name('lideranca');
             Route::get('ministerios', MinisteriosController::class)->name('ministerios');
             Route::get('pequenos-grupos', PequenosGruposController::class)->name('pequenos-grupos');
+            Route::get('agenda', [AgendaController::class, 'index'])->name('agenda');
+            Route::get('agenda/{programacao}', [AgendaController::class, 'show'])->whereNumber('programacao')->name('agenda.show');
         });
 
         // Fora do token e do envelope JSON: `<img src>` nao manda header. O
