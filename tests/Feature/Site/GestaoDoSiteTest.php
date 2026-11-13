@@ -41,6 +41,12 @@ class GestaoDoSiteTest extends TestCase
         ]);
     }
 
+    /** Perfil que ve todas as congregacoes: o unico que cuida dos tokens. */
+    private function administrador(): User
+    {
+        return $this->usuarioComPapel(Permissoes::PAPEL_ADMINISTRADOR, ['congregacao_id' => $this->sede->id]);
+    }
+
     /** @param array<string, mixed> $atributos */
     private function bannerDe(Congregacao $congregacao, array $atributos = []): SiteBanner
     {
@@ -325,7 +331,7 @@ class GestaoDoSiteTest extends TestCase
 
     public function test_gera_token_pela_tela_e_mostra_o_texto_so_uma_vez(): void
     {
-        $usuario = $this->secretaria();
+        $usuario = $this->administrador();
 
         $resposta = $this->actingAs($usuario)
             ->post(route('site.tokens.store'), ['nome' => 'Site institucional'])
@@ -353,7 +359,7 @@ class GestaoDoSiteTest extends TestCase
 
     public function test_texto_do_token_nao_vai_para_o_log_de_atividades(): void
     {
-        $resposta = $this->actingAs($this->secretaria())
+        $resposta = $this->actingAs($this->administrador())
             ->post(route('site.tokens.store'), ['nome' => 'Site institucional']);
 
         $texto = (string) session('inertia.flash_data.token_gerado.texto');
@@ -364,11 +370,37 @@ class GestaoDoSiteTest extends TestCase
         }
     }
 
+    public function test_secretaria_de_filial_nao_gera_nem_revoga_token_e_nao_ve_a_lista(): void
+    {
+        $filial = Congregacao::factory()->create();
+        ['token' => $token] = SiteToken::gerar('Site da sede');
+        $secretaria = $this->secretaria($filial);
+
+        $this->actingAs($secretaria)->post(route('site.tokens.store'), ['nome' => 'Novo'])->assertForbidden();
+        $this->actingAs($secretaria)->post(route('site.tokens.revogar', $token))->assertForbidden();
+
+        $this->assertSame(1, SiteToken::query()->count());
+        $this->assertNull($token->fresh()->revogado_em);
+
+        $this->actingAs($secretaria)->get(route('site.configuracao.edit'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('tokens', null)->where('podeGerenciarTokens', false));
+    }
+
+    public function test_perfil_que_ve_todas_as_congregacoes_ve_a_lista_e_gerencia_tokens(): void
+    {
+        SiteToken::gerar('Site da sede');
+
+        $this->actingAs($this->administrador())->get(route('site.configuracao.edit'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('podeGerenciarTokens', true)->has('tokens', 1));
+    }
+
     public function test_tela_nunca_envia_o_hash_do_token(): void
     {
         SiteToken::gerar('Site institucional');
 
-        $this->actingAs($this->secretaria())->get(route('site.configuracao.edit'))
+        $this->actingAs($this->administrador())->get(route('site.configuracao.edit'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->has('tokens', 1, fn ($token) => $token
@@ -382,7 +414,7 @@ class GestaoDoSiteTest extends TestCase
 
         $this->withToken($texto)->getJson('/api/site/v1/congregacoes')->assertOk();
 
-        $this->actingAs($this->secretaria())
+        $this->actingAs($this->administrador())
             ->post(route('site.tokens.revogar', $token))
             ->assertRedirect();
 

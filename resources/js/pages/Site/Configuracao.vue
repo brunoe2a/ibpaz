@@ -30,13 +30,14 @@ defineProps<{
         pg_coordenacao_whatsapp: string | null;
         pg_texto: string | null;
     };
+    podeGerenciarTokens: boolean;
     tokens: {
         id: number;
         nome: string;
         created_at: string | null;
         ultimo_uso_em: string | null;
         revogado_em: string | null;
-    }[];
+    }[] | null;
 }>();
 </script>
 

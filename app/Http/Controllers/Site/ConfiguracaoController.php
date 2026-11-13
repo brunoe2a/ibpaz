@@ -24,6 +24,7 @@ class ConfiguracaoController extends Controller
     public function edit(Request $request, ImagemDoSite $imagens): Response
     {
         $congregacao = $this->congregacaoDaGestao($request);
+        $podeGerenciarTokens = (bool) $request->user()?->veTodasCongregacoes();
         $configuracao = SiteConfiguracao::query()->where('congregacao_id', $congregacao->id)->first();
 
         return Inertia::render('Site/Configuracao', [
@@ -52,8 +53,10 @@ class ConfiguracaoController extends Controller
                 'pg_coordenacao_whatsapp' => $configuracao?->pg_coordenacao_whatsapp,
                 'pg_texto' => $configuracao?->pg_texto,
             ],
+            'podeGerenciarTokens' => $podeGerenciarTokens,
+            // Tokens valem para todas as congregacoes: so quem ve todas os lista.
             // Nunca `token_hash`: so o que a tela precisa para listar e revogar.
-            'tokens' => SiteToken::query()
+            'tokens' => ! $podeGerenciarTokens ? null : SiteToken::query()
                 ->orderByDesc('id')
                 ->get(['id', 'nome', 'created_at', 'ultimo_uso_em', 'revogado_em'])
                 ->map(fn (SiteToken $token): array => [

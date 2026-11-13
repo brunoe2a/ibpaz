@@ -16,6 +16,8 @@ class TokenController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
+        $this->garantirPerfilGlobal($request);
+
         $dados = $request->validate([
             'nome' => ['required', 'string', 'max:80'],
         ], [], ['nome' => 'nome do token']);
@@ -27,8 +29,10 @@ class TokenController extends Controller
         return back();
     }
 
-    public function revogar(SiteToken $token): RedirectResponse
+    public function revogar(Request $request, SiteToken $token): RedirectResponse
     {
+        $this->garantirPerfilGlobal($request);
+
         if ($token->revogado_em === null) {
             $token->revogar();
         }
@@ -36,5 +40,14 @@ class TokenController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Token revogado. O site que o usava perdeu o acesso.']);
 
         return back();
+    }
+
+    /**
+     * O token vale para todas as congregacoes: quem esta preso a uma filial nao
+     * pode gerar um nem derrubar o que o site da sede usa.
+     */
+    private function garantirPerfilGlobal(Request $request): void
+    {
+        abort_unless($request->user()?->veTodasCongregacoes(), 403);
     }
 }
