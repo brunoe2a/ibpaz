@@ -18,6 +18,7 @@ tecnologia para acompanhar.
 - [Para a secretaria](#para-a-secretaria)
 - [Para o pastor](#para-o-pastor)
 - [Para o líder de departamento](#para-o-líder-de-departamento)
+- [Site da igreja](#site-da-igreja)
 - [Perguntas frequentes](#perguntas-frequentes)
 
 ---
@@ -427,6 +428,75 @@ de quem serviu.
 Clique em **Exportar** para baixar a lista de participantes em Excel.
 
 ---
+
+## Site da igreja
+
+O site da igreja lê os textos, os banners, a liderança, os ministérios e a agenda direto do sistema. Mudou aqui, o site mostra em poucos minutos. Não precisa chamar ninguém para mexer no código.
+
+Os itens ficam no menu **Site**, com **Configuração**, **Banners** e **Liderança**. Quem tem acesso a mais de uma congregação escolhe, no alto da tela, de qual está cuidando. Cada congregação tem o próprio conteúdo, e o site de cada uma mostra só o que é dela.
+
+### Editar os textos, os contatos e a doação
+
+1. Abra **Site > Configuração**.
+2. Em **Quem somos**, escreva a apresentação da igreja, a missão, a visão e os valores. Para cada valor, clique em **Adicionar valor** e preencha o título e o texto.
+3. Em **Notas da programação**, coloque os avisos fixos que aparecem junto dos horários, como estacionamento ou culto infantil.
+4. Em **Contatos e redes**, preencha o WhatsApp e os links do Instagram, do Facebook, do YouTube, do grupo de WhatsApp e do mapa. Endereço, telefone e e-mail não ficam aqui: vêm do cadastro da congregação, em **Congregações**.
+5. Em **Doação**, escolha o tipo da chave PIX, digite a chave, o nome de quem recebe e o CNPJ, e envie a imagem do QR code.
+6. Em **Coordenação dos PGs**, informe o nome e o WhatsApp de quem recebe os interessados em pequeno grupo e o texto de convite. O site não mostra o telefone dos líderes de PG. As pessoas falam com essa coordenação.
+7. Clique em **Salvar configuração** no fim da tela.
+
+### Banners
+
+Banner é cada slide grande do início do site.
+
+1. Abra **Site > Banners** e clique em **Novo banner**.
+2. Preencha o título e envie a imagem. Rótulo, texto e botão são opcionais. Se quiser botão, preencha o texto e o link.
+3. Em **Ordem**, o número menor aparece primeiro.
+4. Para o banner valer só num período, preencha **Mostrar a partir de** e **Mostrar até**. Fora dessas datas ele some sozinho.
+5. Clique em **Cadastrar banner**.
+
+Para tirar um banner do ar sem perdê-lo, abra o banner e desmarque **No ar**. Para apagar de vez, use a opção de excluir na lista.
+
+### Liderança
+
+1. Abra **Site > Liderança** e clique em **Novo líder**.
+2. Preencha nome e cargo. Foto, descrição e Instagram são opcionais.
+3. Se a pessoa for membro, escolha a ficha em **Membro da igreja**. Isso só liga as duas coisas aqui dentro. O site não recebe nenhum dado da ficha.
+4. Ajuste a **Ordem** e salve.
+
+Quem sai da liderança pode ser escondido com **No ar** desmarcado, e o cadastro fica guardado.
+
+### Pôr um ministério no site
+
+1. Abra **Departamentos** e entre no departamento.
+2. No card **Vitrine no site**, marque **Mostrar no site**. O departamento precisa estar ativo.
+3. Preencha o rótulo (a palavra curta acima do nome), o público, o horário, o lema e a descrição para o site. A descrição interna do departamento nunca vai para o site. Só vale o que você escrever aqui.
+4. Envie a imagem do ministério, se houver.
+5. Em **Cargo de cada líder no site**, escreva como cada líder aparece: Líder, Diretor, Ministro. Membro que saiu da igreja deixa de aparecer sozinho.
+6. Clique em **Salvar vitrine**.
+
+Quem só lidera o departamento e não tem acesso ao menu Site vê o card, mas não consegue editá-lo. Peça à secretaria.
+
+### Agenda e programação: o que vai para o site
+
+Na programação do calendário e nas séries (cultos que se repetem toda semana), o campo **Quem vê** decide o que o site mostra.
+
+- **Pública (igreja e site):** aparece na agenda e na programação semanal do site.
+- **Só a liderança:** fica dentro do sistema.
+- **Interna (aparece como Reservado):** fica dentro do sistema, e o site nem sabe que existe.
+
+Ao criar uma programação nova, confira o campo antes de salvar. Numa série, a escolha vale para as próximas datas dela. Se for mudar uma data só, edite apenas aquela.
+
+### Gerar e revogar o token do site
+
+O token é a senha que o site usa para ler o sistema. Só administrador e pastor gerenciam isso. Quem cuida de uma filial não vê esse card.
+
+1. Abra **Site > Configuração** e role até **Acesso da API**.
+2. Clique em **Gerar token**, dê um nome que lembre qual site o usa e confirme.
+3. Copie o token na janela que abre, com o botão de copiar. **Ele aparece uma única vez.** Se fechar sem copiar, gere outro.
+4. Entregue o token a quem cuida da hospedagem do site. Ele não deve ser colado em página nem em arquivo que o público consiga abrir.
+
+Para trocar o token, gere o novo, coloque-o no site e só então clique em **Revogar** no antigo. O site perde o acesso assim que o token é revogado. A tabela mostra a data do último uso de cada um, o que ajuda a saber se algum token ainda está em uso.
 
 ## Perguntas frequentes
 

@@ -586,6 +586,28 @@ Roda no navegador de quem opera, com `@vladmandic/face-api` (MIT, última versã
 
 Trocar a foto da ficha descarta o descritor. Marcação manual continua disponível para quem não autorizou.
 
+## Site da igreja
+
+O sistema é a fonte do conteúdo do site institucional, que o lê pela [API do site](api-site.md). O módulo `site` tem três telas, todas por congregação (seletor no topo quando o usuário vê mais de uma): **Configuração**, **Banners** e **Liderança**. Os campos de vitrine dos ministérios ficam na tela do departamento.
+
+**Configuração.** Um registro por congregação em `site_configuracoes`: apresentação (texto formatado, limpo no servidor), missão, visão, valores e notas da programação (listas de título e texto), WhatsApp, links de Instagram, Facebook, YouTube, grupo de WhatsApp e mapa, latitude e longitude, dados do PIX (tipo da chave, chave, recebedor, CNPJ e imagem do QR code) e a coordenação dos PGs (nome, WhatsApp e texto de convite). Endereço, telefone e e-mail não se repetem aqui: vêm do cadastro da congregação.
+
+**Banners.** Título, rótulo, texto, botão (texto e link), imagem, ordem, "No ar" e janela de datas. O site só recebe o banner ativo e dentro da janela. Apagar o banner apaga a imagem.
+
+**Liderança.** Nome, cargo, descrição, foto, Instagram e ordem. O vínculo com um membro é opcional e serve só de referência interna: a API nunca devolve o `membro_id`.
+
+**Ministérios.** No card **Vitrine no site** do departamento, o campo **Mostrar no site** liga a vitrine, e o departamento só aparece se também estiver ativo. Rótulo, público, lema, horário, descrição para o site, imagem e ordem são próprios da vitrine. A descrição interna do departamento nunca é publicada. Cada líder ganha um **cargo** exclusivo do site. Líder cadastrado como membro só aparece enquanto a ficha tiver status de membro atual (desligado, anonimizado, falecido ou transferido some do site); nome livre sai como foi digitado. Editar a vitrine exige `site.editar` e alcance sobre a congregação do departamento, não `departamentos.editar`.
+
+**Programação.** A agenda do site mostra só as ocorrências com **Quem vê** igual a "Pública (igreja e site)". "Só a liderança" e "Interna" nunca saem. A série recorrente também tem esse campo, e o gerador de datas o copia para cada ocorrência nova, de modo que uma série interna não volta a ficar pública quando o horizonte de 12 meses avança. "Esta e as próximas" propaga a visibilidade.
+
+**Tokens.** Gerados e revogados em Configuração, no card **Acesso da API**, só por quem vê todas as congregações. Guardam hash SHA-256, nome, último uso (atualizado no máximo uma vez por minuto), criador e data de revogação. O texto aparece uma única vez e não vai para log nem para o histórico de atividades.
+
+**Imagens.** Banner, líder, ministério e QR code passam pelo recodificador: viram JPEG de até 1920 px, com nome UUID em `ibpaz/site/`, entregues pelo sistema em `/api/site/v1/imagens/{uuid}`. O bucket continua privado. Trocar ou apagar uma imagem remove o arquivo antigo.
+
+**Anonimização e LGPD.** `ibpaz:anonimizar-membro` também limpa `site_lideres` do membro e o histórico de atividades desse líder. PG sai com `bairro` e `cidade` apenas, e líder com primeiro e último nome.
+
+**Congregação.** Conteúdo do site conta como vínculo: congregação com banner, líder ou configuração não pode ser apagada.
+
 ## Portal do membro
 
 Em `/portal`, a pessoa vê os departamentos em que lidera ou participa, os próximos compromissos ligados a eles ou aos seus eventos, as inscrições e equipes de eventos, as escalas da cozinha e as fotos em que foi confirmada. A secretaria libera na ficha, que precisa ter e-mail, e recebe uma senha temporária para entregar. Quem já tem conta com o mesmo e-mail só ganha o vínculo.

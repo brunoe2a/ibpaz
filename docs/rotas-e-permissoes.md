@@ -313,6 +313,37 @@ Em `routes/publico.php`, com `noindex`. Pública por link, fora do sitemap.
 
 O `X-Frame-Options: DENY` continua valendo: o site da igreja usa link, não `iframe`.
 
+## Site
+
+Módulo `site`, com as quatro ações, que alimenta a API do site da igreja. Administrador e pastor têm tudo. A secretaria tem o CRUD completo, porque banner, liderança e textos são trabalho dela. Líder de departamento e portaria não têm nada no módulo, e por isso o líder de departamento não consegue mais publicar o próprio ministério no site: pede à secretaria.
+
+A congregação aberta vem de `?congregacao=` e o controller confere o alcance do usuário. Banner ou líder de outra congregação dá 404.
+
+| Rota | Método | Permissão |
+|---|---|---|
+| `site.configuracao.edit` (`/site/configuracao`), `site.banners.index`, `site.lideranca.index` | GET | `site.visualizar` |
+| `site.banners.store`, `site.lideranca.store` | POST | `site.cadastrar` |
+| `site.configuracao.update` | PUT | `site.editar` |
+| `site.banners.update`, `site.lideranca.update` | PUT | `site.editar` |
+| `site.banners.destroy`, `site.lideranca.destroy` | DELETE | `site.deletar` |
+| `departamentos.site` (`/departamentos/{departamento}/site`) | PUT | `site.editar` e alcance da congregação do departamento |
+| `site.tokens.store`, `site.tokens.revogar` | POST | `site.editar` e `User::veTodasCongregacoes()` |
+
+O token da API vale para todas as congregações, então gerar e revogar exige, além da permissão, perfil que vê todas elas (administrador, pastor ou usuário sem congregação). Quem fica preso a uma filial recebe 403. A lista de tokens só vai para a tela de quem pode gerá-los, e o texto do token existe uma vez, no retorno de `site.tokens.store`.
+
+## API do site
+
+Em `routes/api.php`, sob `/api/site/v1`, fora do grupo `web`: sem sessão, sem CSRF e sem Inertia. Todas são `GET`. Cada uma tem o nome `api.site.*`. Contrato completo, parâmetros e exemplos em [API do site](api-site.md).
+
+| Rota | Nome | Middlewares específicos |
+|---|---|---|
+| `/congregacoes` | `api.site.congregacoes` | `site.token` |
+| `/institucional`, `/banners`, `/lideranca`, `/ministerios`, `/pequenos-grupos`, `/programacao-semanal` | `api.site.{nome}` | `site.token`, `site.congregacao` |
+| `/agenda`, `/agenda/{programacao}` (só dígitos) | `api.site.agenda`, `api.site.agenda.show` | `site.token`, `site.congregacao` |
+| `/imagens/{uuid}` | `api.site.imagem` | só `throttle:site-imagens`, sem token |
+
+O grupo passa por `site.resposta` (cache privado de 5 minutos e `noindex`), `throttle:site-api` e `site.token` (header Bearer, hash conferido em `site_tokens`). Os limitadores `site-api` (600 por minuto por token ativo, 60 por IP sem token válido) e `site-imagens` (1200 por minuto por IP) estão em `FortifyServiceProvider`. Erros 401, 404, 405, 422 e 429 saem em JSON em português, tratados em `bootstrap/app.php`. O CORS fica em `config/cors.php`, lendo `SITE_ORIGENS`.
+
 ## No frontend
 
 As rotas chegam tipadas pelo Wayfinder:

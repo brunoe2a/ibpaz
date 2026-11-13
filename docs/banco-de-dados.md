@@ -115,8 +115,8 @@ próprio índice que `PreCadastroPublicoController::enviar()` captura para decid
 
 | Tabela | O que guarda |
 |---|---|
-| `departamentos` | nome, congregação, `ativo` |
-| `departamento_lideres` | líder — `membro_id` do cadastro **ou** nome livre |
+| `departamentos` | nome, congregação, `ativo`, mais a vitrine do site: `exibir_no_site`, `site_rotulo`, `site_publico`, `site_lema`, `site_horario`, `site_descricao`, `site_imagem` (UUID), `site_ordem` |
+| `departamento_lideres` | líder, por `membro_id` do cadastro **ou** nome livre; `cargo` é o título que o site mostra |
 | `departamento_participantes` | membro, função, `data_entrada`, `data_saida` |
 
 Participação encerrada não é apagada: ganha `data_saida`.
@@ -204,7 +204,7 @@ campanha e pessoa impedem linha duplicada.
 ## Agenda e tarefas
 
 **`programacao_series`:** regra de recorrência, com frequência, dia da semana, semana do mês, início, fim
-e `ativa`. `programacoes` ganhou `serie_id`, `editada_manualmente`, `setor_id` e `visibilidade`.
+`ativa` e `visibilidade` (`publica`, `lideranca` ou `interna`, padrão `publica`; a migration `2026_11_13_000300` preencheu as séries antigas com a visibilidade da ocorrência mais recente). `programacoes` ganhou `serie_id`, `editada_manualmente`, `setor_id` e `visibilidade`.
 
 **`programacao_responsaveis`:** função e membro, departamento ou `nome_livre`.
 
@@ -290,3 +290,26 @@ Migration `2026_10_31_000400_create_galeria_tables`.
 | `membro_rostos` | `membro_id` (único), `descritor` | Dado biométrico, cifrado pelo cast `encrypted:array` |
 
 `membros` ganhou `consentimento_facial_em` e `consentimento_facial_por`. `users` ganhou `membro_id` (único, null on delete), que é o que abre o portal.
+
+---
+
+## Site
+
+Migrations `2026_11_13_000050` a `2026_11_13_000300`. Imagens guardam só o UUID; o arquivo fica em `ibpaz/site/{uuid}.jpg` e a URL é montada na resposta da API.
+
+| Tabela | Campos | Observação |
+|---|---|---|
+| `site_tokens` | `nome`, `token_hash` (char 64, único), `ultimo_uso_em`, `revogado_em`, `criado_por` (null on delete) | Só o hash SHA-256 do token. O texto não é guardado |
+| `site_configuracoes` | `congregacao_id` (único, cascade), `apresentacao`, `missao`, `visao`, `valores` (json), `notas` (json), `whatsapp`, `instagram_url`, `facebook_url`, `youtube_url`, `grupo_whatsapp_url`, `mapa_url`, `latitude`, `longitude`, `pix_tipo`, `pix_chave`, `pix_recebedor`, `cnpj`, `pix_qr_imagem` (UUID), `pg_coordenacao_nome`, `pg_coordenacao_whatsapp`, `pg_texto` | Um registro por congregação. Endereço, telefone e e-mail vêm de `congregacoes` |
+| `site_banners` | `congregacao_id` (cascade), `rotulo`, `titulo`, `texto`, `botao_texto`, `botao_url`, `imagem` (UUID), `ordem`, `ativo`, `inicio_em`, `fim_em` | Índice em `congregacao_id`, `ativo`, `ordem` |
+| `site_lideres` | `congregacao_id` (cascade), `membro_id` (null on delete), `nome`, `cargo`, `descricao`, `foto` (UUID), `instagram`, `ordem`, `ativo` | `membro_id` é só referência interna e não sai na API |
+
+Colunas acrescentadas a tabelas que já existiam:
+
+| Tabela | Colunas |
+|---|---|
+| `departamentos` | `exibir_no_site` (padrão `false`), `site_rotulo`, `site_publico`, `site_lema`, `site_horario`, `site_descricao`, `site_imagem`, `site_ordem` |
+| `departamento_lideres` | `cargo` (60) |
+| `programacao_series` | `visibilidade` (12, padrão `publica`) |
+
+As colunas `site_*` de `departamentos` não são `fillable`: só a tela da vitrine grava. As mudanças de vitrine, de cargo e de `site_lideres` entram no Activity Log.

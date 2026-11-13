@@ -17,6 +17,7 @@ Tudo em **português (pt-BR)** — código, telas, mensagens e esta documentaç�
 | [Módulos](modulos.md) | o que cada módulo faz e as regras de negócio de cada um |
 | [Banco de dados](banco-de-dados.md) | tabelas, relacionamentos e enums |
 | [Rotas e permissões](rotas-e-permissoes.md) | as rotas, os 6 papéis e o catálogo de permissões |
+| [API do site](api-site.md) | contrato da API de leitura que alimenta o site institucional |
 | [Frontend](frontend.md) | design system, componentes obrigatórios e padrões de página |
 | [Decisões e armadilhas](decisoes-e-armadilhas.md) | o porquê das escolhas e o que já deu problema |
 | [Deploy](deploy.md) | Docker, EasyPanel, variáveis de ambiente e checklist de produção |
