@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Site;
 
+use App\Enums\StatusMembro;
 use App\Models\Congregacao;
 use App\Models\Departamento;
 use App\Models\DepartamentoLider;
@@ -87,6 +88,23 @@ class MinisteriosTest extends TestCase
 
         $resposta->assertJsonPath('data.0.lideres', [['nome' => 'Marcelo Silva', 'cargo' => 'Líder']]);
         $this->assertStringNotContainsString('65999990000', (string) $resposta->getContent());
+    }
+
+    public function test_lider_com_membro_desligado_nao_aparece_e_excluido_nao_derruba(): void
+    {
+        $departamento = $this->departamento();
+        $desligado = Membro::factory()->create(['congregacao_id' => $this->sede->id, 'nome' => 'Des Ligado', 'status' => StatusMembro::Desligado]);
+        $excluido = Membro::factory()->create(['congregacao_id' => $this->sede->id, 'nome' => 'Ex Cluido', 'status' => StatusMembro::Ativo]);
+        $ativo = Membro::factory()->create(['congregacao_id' => $this->sede->id, 'nome' => 'At Ivo', 'status' => StatusMembro::Ativo]);
+        foreach ([$desligado, $excluido, $ativo] as $m) {
+            DepartamentoLider::create(['departamento_id' => $departamento->id, 'membro_id' => $m->id]);
+        }
+        DepartamentoLider::create(['departamento_id' => $departamento->id, 'lider_nome_livre' => 'Dubone']);
+        $excluido->delete();
+
+        $r = $this->withToken($this->token)->getJson(self::BASE.'/ministerios')->assertOk();
+
+        $this->assertEqualsCanonicalizing(['At Ivo', 'Dubone'], collect($r->json('data.0.lideres'))->pluck('nome')->all());
     }
 
     public function test_lider_com_nome_livre_sai_como_digitado(): void

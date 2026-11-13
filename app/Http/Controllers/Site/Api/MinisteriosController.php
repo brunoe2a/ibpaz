@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Site\Api;
 
+use App\Enums\StatusMembro;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolverCongregacaoDoSite;
 use App\Http\Resources\Site\MinisterioResource;
@@ -17,7 +18,11 @@ class MinisteriosController extends Controller
             ->where('congregacao_id', ResolverCongregacaoDoSite::da($request)->id)
             ->where('ativo', true)
             ->where('exibir_no_site', true)
-            ->with('lideres.membro:id,nome')
+            ->with(['lideres' => fn ($q) => $q
+                // Lider cadastrado so se ainda e membro; nome livre (sem membro) continua.
+                ->where(fn ($q) => $q->whereNull('membro_id')
+                    ->orWhereHas('membro', fn ($m) => $m->whereIn('status', StatusMembro::presentes()))),
+                'lideres.membro:id,nome'])
             ->orderBy('site_ordem')
             ->orderBy('nome')
             ->get();

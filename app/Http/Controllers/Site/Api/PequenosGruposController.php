@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Site\Api;
 
+use App\Enums\StatusMembro;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolverCongregacaoDoSite;
 use App\Http\Resources\Site\PequenoGrupoResource;
@@ -16,7 +17,8 @@ class PequenosGruposController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $congregacao = ResolverCongregacaoDoSite::da($request);
-        $hoje = now()->toDateString();
+        // O app roda em UTC: entre 20h e 24h em Cuiaba o dia de UTC ja virou.
+        $hoje = now('America/Cuiaba')->toDateString();
 
         $grupos = PequenoGrupo::query()
             ->where('congregacao_id', $congregacao->id)
@@ -25,6 +27,8 @@ class PequenosGruposController extends Controller
             ->with(['lideres' => fn (Relation $q) => $q
                 ->where(fn ($q) => $q->whereNull('fim')->orWhere('fim', '>', $hoje))
                 ->where(fn ($q) => $q->whereNull('inicio')->orWhere('inicio', '<=', $hoje))
+                // So quem ainda e membro (nao excluido, nao desligado/anonimizado/falecido/transferido).
+                ->whereHas('membro', fn ($q) => $q->whereIn('status', StatusMembro::presentes()))
                 ->with('membro:id,nome')])
             ->orderBy('dia_semana')
             ->orderBy('horario')

@@ -183,6 +183,41 @@ class PequenosGruposApiTest extends TestCase
         $this->assertSame($esperado, $grupos);
     }
 
+    public function test_lider_com_membro_excluido_nao_derruba_a_listagem(): void
+    {
+        $grupo = $this->grupo('Esperanca');
+        $removido = $this->membro('Removido Da Silva');
+        $this->lider($grupo, $removido);
+        $this->lider($grupo, $this->membro('Paulo Silva'), 'auxiliar');
+        $removido->delete();
+
+        $this->buscar()->assertOk()->assertJsonPath('data.grupos.0.lideres', ['Paulo Silva']);
+    }
+
+    public function test_lider_desligado_anonimizado_falecido_ou_transferido_nao_aparece(): void
+    {
+        $grupo = $this->grupo('Esperanca');
+        $this->lider($grupo, $this->membro('Membro anonimizado #7', ['status' => StatusMembro::Desligado]));
+        $this->lider($grupo, $this->membro('Fal Ecido', ['status' => StatusMembro::Falecido]));
+        $this->lider($grupo, $this->membro('Trans Ferido', ['status' => StatusMembro::Transferido]));
+        $this->lider($grupo, $this->membro('Inat Ivo', ['status' => StatusMembro::Inativo]), 'auxiliar');
+
+        $r = $this->buscar()->assertOk();
+
+        $r->assertJsonPath('data.grupos.0.lideres', ['Inat Ivo']);
+        $r->assertDontSee('anonimizado');
+    }
+
+    public function test_vinculo_que_termina_hoje_em_cuiaba_ainda_aparece_com_utc_no_dia_seguinte(): void
+    {
+        // 02:30 UTC de 20/11 = 22:30 de 19/11 em Cuiaba.
+        $this->travelTo('2026-11-20 02:30:00');
+        $grupo = $this->grupo('Esperanca');
+        $this->lider($grupo, $this->membro('Ana Souza'), 'lider', '2026-01-01', '2026-11-19');
+
+        $this->buscar()->assertOk()->assertJsonPath('data.grupos.0.lideres', ['Ana Souza']);
+    }
+
     public function test_exige_token(): void
     {
         $this->getJson(self::URL)->assertUnauthorized();
