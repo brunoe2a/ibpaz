@@ -35,7 +35,7 @@ Route::prefix('site/v1')
             Route::get('ministerios', MinisteriosController::class)->name('ministerios');
             Route::get('pequenos-grupos', PequenosGruposController::class)->name('pequenos-grupos');
             Route::get('agenda', [AgendaController::class, 'index'])->name('agenda');
-            Route::get('agenda/{programacao}', [AgendaController::class, 'show'])->whereNumber('programacao')->name('agenda.show');
+            Route::get('agenda/{programacao}', [AgendaController::class, 'show'])->where('programacao', '[0-9]{1,18}')->name('agenda.show');
         });
 
         // Fora do token e do envelope JSON: `<img src>` nao manda header. O

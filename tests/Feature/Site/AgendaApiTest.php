@@ -135,6 +135,19 @@ class AgendaApiTest extends TestCase
         $this->buscar('?inicio=2026-01-01&fim=2026-04-30')->assertOk();
     }
 
+    public function test_corpo_da_requisicao_nao_encobre_o_intervalo_da_query(): void
+    {
+        $this->withToken($this->token)
+            ->json('GET', self::URL.'?inicio=2026-01-01&fim=2026-12-31', ['inicio' => '2026-01-01', 'fim' => '2026-01-10'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fim');
+    }
+
+    public function test_id_gigante_no_detalhe_da_404_em_json(): void
+    {
+        $this->withToken($this->token)->getJson(self::URL.'/99999999999999999999')->assertNotFound()->assertJsonStructure(['message']);
+    }
+
     public function test_inscricao_url_so_com_evento_de_inscricao_publica_aberta(): void
     {
         $aberto = Evento::factory()->create(['congregacao_id' => $this->sede->id, 'inscricao_publica' => true, 'status' => StatusEvento::InscricoesAbertas]);

@@ -25,6 +25,17 @@ class AgendaRequest extends FormRequest
     }
 
     /**
+     * So a query string conta. Validar `input()` (query + corpo) enquanto o resto
+     * le a query deixaria um corpo valido encobrir datas fora do teto.
+     *
+     * @return array<string, mixed>
+     */
+    public function validationData(): array
+    {
+        return $this->query();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -83,13 +94,14 @@ class AgendaRequest extends FormRequest
      */
     public function intervalo(): array
     {
-        $inicio = $this->filled('inicio')
-            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->query('inicio'), 'America/Cuiaba')
+        $dados = $this->validationData();
+        $inicio = ! empty($dados['inicio'])
+            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $dados['inicio'], 'America/Cuiaba')
             : CarbonImmutable::now('America/Cuiaba')->startOfDay();
         $inicio = $inicio ?: CarbonImmutable::now('America/Cuiaba')->startOfDay();
 
-        $fim = $this->filled('fim')
-            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->query('fim'), 'America/Cuiaba')
+        $fim = ! empty($dados['fim'])
+            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $dados['fim'], 'America/Cuiaba')
             : $inicio->addDays(self::DIAS_PADRAO);
 
         return ['inicio' => $inicio, 'fim' => $fim ?: $inicio->addDays(self::DIAS_PADRAO)];
