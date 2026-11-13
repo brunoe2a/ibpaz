@@ -8,6 +8,7 @@ use App\Http\Controllers\Site\Api\InstitucionalController;
 use App\Http\Controllers\Site\Api\LiderancaController;
 use App\Http\Controllers\Site\Api\MinisteriosController;
 use App\Http\Controllers\Site\Api\PequenosGruposController;
+use App\Http\Controllers\Site\Api\ProgramacaoSemanalController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,6 +35,7 @@ Route::prefix('site/v1')
             Route::get('lideranca', LiderancaController::class)->name('lideranca');
             Route::get('ministerios', MinisteriosController::class)->name('ministerios');
             Route::get('pequenos-grupos', PequenosGruposController::class)->name('pequenos-grupos');
+            Route::get('programacao-semanal', ProgramacaoSemanalController::class)->name('programacao-semanal');
             Route::get('agenda', [AgendaController::class, 'index'])->name('agenda');
             Route::get('agenda/{programacao}', [AgendaController::class, 'show'])->where('programacao', '[0-9]{1,18}')->name('agenda.show');
         });

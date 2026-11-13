@@ -4,6 +4,7 @@ namespace App\Http\Resources\Site;
 
 use App\Models\PequenoGrupo;
 use App\Models\PgLider;
+use App\Support\DiasDaSemana;
 use App\Support\NomeCurto;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -16,11 +17,6 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PequenoGrupoResource extends JsonResource
 {
-    private const DIAS = [
-        0 => 'Domingo', 1 => 'Segunda-feira', 2 => 'Terça-feira', 3 => 'Quarta-feira',
-        4 => 'Quinta-feira', 5 => 'Sexta-feira', 6 => 'Sábado',
-    ];
-
     /**
      * @return array<string, mixed>
      */
@@ -32,7 +28,7 @@ class PequenoGrupoResource extends JsonResource
             'publico' => $this->publico,
             'publico_rotulo' => PequenoGrupo::PUBLICOS[$this->publico] ?? $this->publico,
             'dia_semana' => $this->dia_semana,
-            'dia_semana_rotulo' => $this->dia_semana === null ? null : (self::DIAS[$this->dia_semana] ?? null),
+            'dia_semana_rotulo' => DiasDaSemana::rotulo($this->dia_semana),
             'horario' => $this->horario === null ? null : substr((string) $this->horario, 0, 5),
             'bairro' => $this->bairro,
             'cidade' => $this->cidade,

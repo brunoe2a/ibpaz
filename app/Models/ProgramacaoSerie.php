@@ -6,6 +6,7 @@ use App\Enums\TipoProgramacao;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -65,5 +66,11 @@ class ProgramacaoSerie extends Model
     public function ocorrencias(): HasMany
     {
         return $this->hasMany(Programacao::class, 'serie_id');
+    }
+
+    /** @return BelongsTo<Departamento, $this> */
+    public function departamento(): BelongsTo
+    {
+        return $this->belongsTo(Departamento::class);
     }
 }
