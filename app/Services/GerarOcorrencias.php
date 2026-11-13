@@ -47,6 +47,9 @@ class GerarOcorrencias
                 'local' => $serie->local,
                 'departamento_id' => $serie->departamento_id,
                 'setor_id' => $serie->setor_id,
+                // Sem isto a data nova nasce publica (padrao da coluna) e uma serie
+                // interna volta ao site quando o horizonte avanca.
+                'visibilidade' => $serie->visibilidade,
                 'serie_id' => $serie->id,
             ]);
             $criadas++;

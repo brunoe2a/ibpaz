@@ -211,9 +211,17 @@ class CalendarioController extends Controller
             ->get()
             ->each(fn (Programacao $ocorrencia) => $ocorrencia->update($campos));
 
-        $programacao->serie?->update(array_intersect_key($campos, array_flip([
-            'titulo', 'tipo', 'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'setor_id',
-        ])));
+        // A serie leva a visibilidade junto: e dela que o gerador tira as datas novas.
+        // Visibilidade vazia nao muda nada (o formulario sempre manda uma).
+        $daSerie = array_intersect_key($campos, array_flip([
+            'titulo', 'tipo', 'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'setor_id', 'visibilidade',
+        ]));
+
+        if (($daSerie['visibilidade'] ?? null) === null) {
+            unset($daSerie['visibilidade']);
+        }
+
+        $programacao->serie?->update($daSerie);
     }
 
     /** Conflito de setor so avisa: as vezes e o mesmo grupo, e quem decide e a pessoa. */

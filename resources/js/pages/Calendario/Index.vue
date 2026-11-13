@@ -299,6 +299,21 @@ function removerResponsavel(id: number): void {
     }
 }
 
+// ------------------------------------------------------------ Visibilidade
+// A mesma lista na programação avulsa e na série: o rótulo da pública avisa que ela
+// vai para o site, não só para quem está no sistema.
+const OPCOES_DE_VISIBILIDADE = [
+    { value: 'publica', label: 'Pública (igreja e site)' },
+    { value: 'lideranca', label: 'Só a liderança' },
+    { value: 'interna', label: 'Interna (aparece como Reservado)' },
+] as const;
+
+function dicaDeVisibilidade(valor: string | null): string | undefined {
+    return valor === 'publica'
+        ? 'Aparece na agenda do site da igreja.'
+        : undefined;
+}
+
 // ----------------------------------------------------------------- Séries
 const modalSerie = ref(false);
 const DIAS = [
@@ -323,6 +338,7 @@ const formSerie = useForm({
     hora_fim: null as string | null,
     local: null as string | null,
     setor_id: null as string | null,
+    visibilidade: 'publica' as string | null,
     inicio: new Date().toLocaleDateString('en-CA') as string | null,
 });
 
@@ -831,6 +847,14 @@ const opcoesDeMes = computed(() =>
                     :opcoes="setores"
                     rotulo-vazio="Nenhum"
                 />
+                <CampoSelect
+                    v-model="formSerie.visibilidade"
+                    label="Quem vê"
+                    :opcoes="OPCOES_DE_VISIBILIDADE"
+                    :rotulo-vazio="null"
+                    :dica="dicaDeVisibilidade(formSerie.visibilidade)"
+                    :error="formSerie.errors.visibilidade"
+                />
                 <CampoData
                     v-model="formSerie.inicio"
                     label="Começa em"
@@ -969,15 +993,10 @@ const opcoesDeMes = computed(() =>
                 <CampoSelect
                     v-model="form.visibilidade"
                     label="Quem vê"
-                    :opcoes="[
-                        { value: 'publica', label: 'Toda a igreja' },
-                        { value: 'lideranca', label: 'Só a liderança' },
-                        {
-                            value: 'interna',
-                            label: 'Interna (aparece como Reservado)',
-                        },
-                    ]"
+                    :opcoes="OPCOES_DE_VISIBILIDADE"
                     :rotulo-vazio="null"
+                    :dica="dicaDeVisibilidade(form.visibilidade)"
+                    :error="form.errors.visibilidade"
                 />
             </div>
 

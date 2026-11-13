@@ -27,13 +27,14 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $local
  * @property int|null $departamento_id
  * @property int|null $setor_id
+ * @property string $visibilidade publica, lideranca ou interna; cada ocorrencia gerada nasce com ela
  * @property CarbonInterface $inicio
  * @property CarbonInterface|null $fim
  * @property bool $ativa
  */
 #[Fillable([
     'congregacao_id', 'titulo', 'tipo', 'frequencia', 'dia_semana', 'semana_do_mes',
-    'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'setor_id', 'inicio', 'fim', 'ativa',
+    'hora_inicio', 'hora_fim', 'local', 'departamento_id', 'setor_id', 'visibilidade', 'inicio', 'fim', 'ativa',
 ])]
 class ProgramacaoSerie extends Model
 {
@@ -41,8 +42,11 @@ class ProgramacaoSerie extends Model
 
     protected $table = 'programacao_series';
 
-    /** Sem isto o model recem-criado le `ativa` nula, e o gerador nao cria data nenhuma. */
-    protected $attributes = ['ativa' => true];
+    /**
+     * Sem isto o model recem-criado le `ativa` nula, e o gerador nao cria data nenhuma.
+     * A visibilidade repete o padrao da coluna pelo mesmo motivo.
+     */
+    protected $attributes = ['ativa' => true, 'visibilidade' => 'publica'];
 
     /** @return array<string, string> */
     protected function casts(): array

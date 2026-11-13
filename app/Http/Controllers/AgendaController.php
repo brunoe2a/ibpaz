@@ -33,9 +33,13 @@ class AgendaController extends Controller
             'local' => ['nullable', 'string', 'max:255'],
             'departamento_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('departamentos', $congregacao)],
             'setor_id' => ['nullable', 'integer', new PertenceAMesmaCongregacao('setores', $congregacao)],
+            'visibilidade' => ['nullable', Rule::in(['publica', 'lideranca', 'interna'])],
             'inicio' => ['required', 'date'],
             'fim' => ['nullable', 'date', 'after:inicio'],
         ]);
+
+        // Vazio vale o padrao da coluna: publica, como no formulario de programacao.
+        $dados['visibilidade'] ??= 'publica';
 
         $serie = ProgramacaoSerie::create($dados);
         $criadas = $ocorrencias->gerar($serie);
