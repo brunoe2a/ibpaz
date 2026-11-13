@@ -22,6 +22,13 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $nome
  * @property string|null $descricao
  * @property bool $ativo
+ * @property bool $exibir_no_site
+ * @property string|null $site_rotulo
+ * @property string|null $site_publico
+ * @property string|null $site_lema
+ * @property string|null $site_horario
+ * @property string|null $site_imagem
+ * @property int $site_ordem
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
@@ -39,7 +46,8 @@ class Departamento extends Model
      */
     protected function casts(): array
     {
-        return ['ativo' => 'boolean'];
+        // As colunas `site_*` ficam fora do fillable: so a tela da vitrine grava.
+        return ['ativo' => 'boolean', 'exibir_no_site' => 'boolean', 'site_ordem' => 'integer'];
     }
 
     public function getActivitylogOptions(): LogOptions

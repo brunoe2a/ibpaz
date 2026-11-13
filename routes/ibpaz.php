@@ -409,6 +409,10 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             ->middleware('permission:departamentos.editar')
             ->name('update');
 
+        Route::put('{departamento}/site', [DepartamentoController::class, 'atualizarVitrine'])
+            ->middleware('permission:departamentos.editar')
+            ->name('site');
+
         Route::post('{departamento}/participantes', [DepartamentoController::class, 'adicionarParticipante'])
             ->middleware('permission:departamentos.editar')
             ->name('participantes.store');

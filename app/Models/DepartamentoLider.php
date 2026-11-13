@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $departamento_id
  * @property int|null $membro_id
  * @property string|null $lider_nome_livre
+ * @property string|null $cargo
  */
-#[Fillable(['departamento_id', 'membro_id', 'lider_nome_livre'])]
+#[Fillable(['departamento_id', 'membro_id', 'lider_nome_livre', 'cargo'])]
 class DepartamentoLider extends Model
 {
     protected $table = 'departamento_lideres';

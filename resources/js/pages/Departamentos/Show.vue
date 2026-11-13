@@ -14,6 +14,7 @@ import { hojeIso } from '@/lib/datas';
 import CampoData from '@/components/ficha/CampoData.vue';
 import CampoSelect from '@/components/ficha/CampoSelect.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
+import VitrineNoSite from '@/components/departamentos/VitrineNoSite.vue';
 import ItemDeAcao from '@/components/ItemDeAcao.vue';
 import MenuDeAcoes from '@/components/MenuDeAcoes.vue';
 import Modal from '@/components/Modal.vue';
@@ -47,7 +48,19 @@ const props = defineProps<{
         descricao: string | null;
         congregacao_nome: string | null;
         ativo: boolean;
-        lideres: { id: number; nome: string; membro_id: number | null }[];
+        lideres: {
+            id: number;
+            nome: string;
+            membro_id: number | null;
+            cargo: string | null;
+        }[];
+        exibir_no_site: boolean;
+        site_rotulo: string | null;
+        site_publico: string | null;
+        site_lema: string | null;
+        site_horario: string | null;
+        site_ordem: number;
+        site_imagem_url: string | null;
     };
     participantes: Participante[];
     membros: { value: string; label: string }[];
@@ -211,6 +224,14 @@ function excluirDepartamento(): void {
                 :tone="departamento.ativo ? 'success' : 'danger'"
             />
         </div>
+
+        <VitrineNoSite
+            v-if="
+                pode('departamentos.editar') || pode('departamentos.visualizar')
+            "
+            :departamento="departamento"
+            :editavel="pode_gerenciar"
+        />
 
         <!-- Participantes ativos -->
         <section class="adm-card overflow-hidden">

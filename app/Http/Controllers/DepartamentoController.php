@@ -4,17 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Enums\StatusMembro;
 use App\Exports\ParticipantesDepartamentoExport;
+use App\Http\Controllers\Site\Concerns\GestaoDoSite;
 use App\Http\Requests\DepartamentoRequest;
 use App\Http\Requests\ParticipanteDepartamentoRequest;
+use App\Http\Requests\Site\VitrineDepartamentoRequest;
 use App\Models\Congregacao;
 use App\Models\Departamento;
 use App\Models\DepartamentoParticipante;
 use App\Models\Membro;
 use App\Models\User;
+use App\Services\ImagemDoSite;
 use App\Support\Permissoes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -24,6 +28,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DepartamentoController extends Controller
 {
+    use GestaoDoSite;
+
     public function index(Request $request): Response
     {
         $filtros = [
@@ -109,6 +115,13 @@ class DepartamentoController extends Controller
                 'congregacao_nome' => $departamento->congregacao?->nome,
                 'ativo' => $departamento->ativo,
                 'lideres' => $this->lideresParaTela($departamento),
+                'exibir_no_site' => $departamento->exibir_no_site,
+                'site_rotulo' => $departamento->site_rotulo,
+                'site_publico' => $departamento->site_publico,
+                'site_lema' => $departamento->site_lema,
+                'site_horario' => $departamento->site_horario,
+                'site_ordem' => $departamento->site_ordem,
+                'site_imagem_url' => app(ImagemDoSite::class)->url($departamento->site_imagem),
             ],
             'participantes' => $participantes,
             'membros' => $this->membrosParaSelect($departamento),
@@ -148,6 +161,42 @@ class DepartamentoController extends Controller
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Departamento atualizado.']);
+
+        return back();
+    }
+
+    /**
+     * Vitrine do departamento no site: texto, imagem e cargo de cada lider.
+     * Mesmo alcance do `update` (congregacao e papel de lider de departamento).
+     */
+    public function atualizarVitrine(VitrineDepartamentoRequest $request, Departamento $departamento): RedirectResponse
+    {
+        $this->garantirAcesso($request, $departamento);
+        abort_unless($this->podeGerenciar($request, $departamento), 403);
+
+        $nova = $request->file('site_imagem');
+        $anterior = $departamento->site_imagem;
+
+        // Grava a imagem nova antes (e a anterior so sai depois que o banco aceitou).
+        $imagem = $nova instanceof UploadedFile
+            ? $this->trocarImagem($nova, null, 'site_imagem')
+            : ($request->boolean('remover_imagem') ? null : $anterior);
+
+        DB::transaction(function () use ($request, $departamento, $imagem): void {
+            $departamento->forceFill([...$request->dadosDaVitrine(), 'site_imagem' => $imagem])->save();
+
+            foreach ((array) $request->validated('lideres', []) as $lider) {
+                $departamento->lideres()->whereKey($lider['id'])->update([
+                    'cargo' => trim((string) ($lider['cargo'] ?? '')) ?: null,
+                ]);
+            }
+        });
+
+        if ($imagem !== $anterior) {
+            app(ImagemDoSite::class)->apagar($anterior);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Vitrine do site atualizada.']);
 
         return back();
     }
@@ -253,7 +302,7 @@ class DepartamentoController extends Controller
     // ------------------------------------------------------------- Internos
 
     /**
-     * @return array<int, array{id: int, nome: string, membro_id: int|null}>
+     * @return array<int, array{id: int, nome: string, membro_id: int|null, cargo: string|null}>
      */
     private function lideresParaTela(Departamento $departamento): array
     {
@@ -264,6 +313,7 @@ class DepartamentoController extends Controller
                 'id' => $lider->id,
                 'nome' => $lider->nome(),
                 'membro_id' => $lider->membro_id,
+                'cargo' => $lider->cargo,
             ];
         }
 
@@ -271,14 +321,25 @@ class DepartamentoController extends Controller
     }
 
     /**
+     * A lista e recriada a cada edicao; o cargo da vitrine (que o formulario
+     * de departamento nao conhece) volta para quem continua na lideranca.
+     *
      * @param  array<int, array{membro_id: int|null, lider_nome_livre: string|null}>  $lideres
      */
     private function sincronizarLideres(Departamento $departamento, array $lideres): void
     {
+        $cargos = [];
+
+        foreach ($departamento->lideres as $anterior) {
+            $cargos[$anterior->membro_id !== null ? 'm'.$anterior->membro_id : 'n'.$anterior->lider_nome_livre] = $anterior->cargo;
+        }
+
         $departamento->lideres()->delete();
 
         foreach ($lideres as $lider) {
-            $departamento->lideres()->create($lider);
+            $chave = $lider['membro_id'] !== null ? 'm'.$lider['membro_id'] : 'n'.$lider['lider_nome_livre'];
+
+            $departamento->lideres()->create([...$lider, 'cargo' => $cargos[$chave] ?? null]);
         }
     }
 
