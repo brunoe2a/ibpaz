@@ -130,16 +130,19 @@ function valoresIniciais() {
 
 const form = useForm(valoresIniciais());
 
-// Trocar de congregação ou salvar traz props novas: o formulário recomeça
-// delas, senão o editor e os campos ficariam com o texto da tela anterior.
+// Só a troca de congregação recomeça o formulário (e o editor, pelo `:key`).
+// Gerar ou revogar token também devolve props novas, e isso não pode apagar
+// o que a pessoa já digitou.
 watch(
-    () => [props.configuracao, props.congregacao_id],
-    () => {
-        form.defaults(valoresIniciais());
-        form.reset();
-        form.clearErrors();
-    },
+    () => props.congregacao_id,
+    () => recomecar(),
 );
+
+function recomecar(): void {
+    form.defaults(valoresIniciais());
+    form.reset();
+    form.clearErrors();
+}
 
 const erros = () => form.errors as Record<string, string>;
 
@@ -153,6 +156,8 @@ function salvar(): void {
     })).post(site.configuracao.update.url(), {
         forceFormData: true,
         preserveScroll: true,
+        // Após salvar, o que veio do servidor passa a ser a base do formulário.
+        onSuccess: () => recomecar(),
         onError: () =>
             toastError('Confira os campos destacados e salve de novo.'),
     });
