@@ -27,6 +27,27 @@ class LimiteDaApiTest extends TestCase
         $this->getJson(self::URL)->assertTooManyRequests();
     }
 
+    public function test_token_inventado_a_cada_requisicao_cai_no_limite_por_ip(): void
+    {
+        for ($i = 1; $i <= 60; $i++) {
+            $this->withToken('inventado-'.Str::random(32))->getJson(self::URL)->assertUnauthorized();
+        }
+
+        $this->withToken('inventado-'.Str::random(32))->getJson(self::URL)->assertTooManyRequests();
+    }
+
+    public function test_token_revogado_tambem_cai_no_limite_por_ip(): void
+    {
+        $gerado = SiteToken::gerar('Site antigo');
+        $gerado['token']->revogar();
+
+        for ($i = 1; $i <= 60; $i++) {
+            $this->withToken($gerado['texto'])->getJson(self::URL)->assertUnauthorized();
+        }
+
+        $this->withToken($gerado['texto'])->getJson(self::URL)->assertTooManyRequests();
+    }
+
     public function test_com_token_o_mesmo_ip_passa_de_130_requisicoes(): void
     {
         Congregacao::factory()->sede()->create();

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\ContribuicaoPagamento;
+use App\Models\SiteToken;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -115,14 +116,16 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         // API de leitura do site. No modo proxy recomendado, toda visita chega do IP do
-        // servidor do site: com token, o teto e do token (pelo hash, para o texto nao
-        // virar chave de cache). Sem token so ha 401 a responder, e o teto por IP
-        // segura quem varre.
+        // servidor do site: com token ativo, o teto e do token (pelo hash, para o texto
+        // nao virar chave de cache). Token ausente, inventado ou revogado cai no teto
+        // por IP: sem a conferencia, trocar o token a cada requisicao daria um balde
+        // novo por tentativa e escaparia do limite.
         RateLimiter::for('site-api', function (Request $request) {
             $token = $request->bearerToken();
+            $hash = $token !== null && $token !== '' ? hash('sha256', $token) : null;
 
-            return $token !== null && $token !== ''
-                ? Limit::perMinute(600)->by('site-token:'.hash('sha256', $token))
+            return $hash !== null && SiteToken::query()->ativos()->where('token_hash', $hash)->exists()
+                ? Limit::perMinute(600)->by('site-token:'.$hash)
                 : Limit::perMinute(60)->by('site-ip:'.$request->ip());
         });
 
