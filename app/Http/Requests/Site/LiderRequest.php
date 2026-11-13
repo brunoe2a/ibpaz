@@ -38,7 +38,8 @@ class LiderRequest extends FormRequest
             'cargo' => ['required', 'string', 'max:80'],
             'descricao' => ['nullable', 'string', 'max:300'],
             'foto' => ['nullable', 'image', 'max:8192'],
-            'instagram' => ['nullable', 'string', 'max:61', 'regex:/^@?[A-Za-z0-9._]+$/'],
+            // Conferido ja sem o `@` (prepareForValidation): 30 e o limite do Instagram.
+            'instagram' => ['nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._]+$/'],
             'ordem' => ['nullable', 'integer', 'between:0,65535'],
             'ativo' => ['nullable', 'boolean'],
         ];
@@ -57,6 +58,16 @@ class LiderRequest extends FormRequest
         ];
     }
 
+    /** O `@` nao e guardado nem conta para o tamanho. */
+    protected function prepareForValidation(): void
+    {
+        $instagram = $this->input('instagram');
+
+        if (is_string($instagram)) {
+            $this->merge(['instagram' => ltrim(trim($instagram), '@')]);
+        }
+    }
+
     /**
      * @return array<string, string>
      */
@@ -66,8 +77,8 @@ class LiderRequest extends FormRequest
     }
 
     /**
-     * Campos de coluna, sem a foto (tratada pelo controller). O `@` do
-     * Instagram nao e guardado: o site monta o link a partir do usuario.
+     * Campos de coluna, sem a foto (tratada pelo controller). O Instagram ja
+     * chega sem o `@`: o site monta o link a partir do usuario.
      *
      * @return array<string, mixed>
      */
@@ -81,10 +92,6 @@ class LiderRequest extends FormRequest
 
         if (array_key_exists('ativo', $dados)) {
             $dados['ativo'] = (bool) $dados['ativo'];
-        }
-
-        if (isset($dados['instagram'])) {
-            $dados['instagram'] = ltrim((string) $dados['instagram'], '@');
         }
 
         return $dados;

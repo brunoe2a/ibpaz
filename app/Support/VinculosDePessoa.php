@@ -4,9 +4,11 @@ namespace App\Support;
 
 use App\Models\CandidatoBatismo;
 use App\Models\EbdMatricula;
+use App\Models\SiteLider;
 use App\Services\ImagemDoSite;
 use App\Services\Infantil\CadastroDeCriancas;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Registro unico das tabelas que apontam para uma pessoa com `membro_id` e `visitante_id`.
@@ -127,9 +129,17 @@ final class VinculosDePessoa
             foreach ($fotos as $foto) {
                 app(ImagemDoSite::class)->apagar((string) $foto);
             }
-            DB::table('site_lideres')->where('membro_id', $id)->update([
+            $lideres = DB::table('site_lideres')->where('membro_id', $id)->pluck('id');
+            DB::table('site_lideres')->whereIn('id', $lideres)->update([
                 'membro_id' => null, 'nome' => 'Anonimizado', 'descricao' => null, 'foto' => null, 'instagram' => null, 'ativo' => false,
             ]);
+
+            // O log do lider guarda nome (as vezes "Pr. Fulano", que a varredura pelo
+            // nome da ficha nao acha), descricao e Instagram: sai inteiro.
+            Activity::query()
+                ->where('subject_type', (new SiteLider)->getMorphClass())
+                ->whereIn('subject_id', $lideres)
+                ->delete();
 
             // O nome dela tambem esta na ficha e na candidatura de quem foi casado com ela.
             $conjuge = ['conjuge_membro_id' => null, 'conjuge_nome' => null, 'conjuge_escolaridade' => null, 'conjuge_profissao' => null, 'conjuge_religiao' => null];

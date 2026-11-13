@@ -158,6 +158,7 @@ function salvar(): void {
                     v-model="form.instagram"
                     label="Instagram (opcional)"
                     placeholder="@usuario"
+                    maxlength="31"
                     :error="form.errors.instagram"
                 />
                 <CampoTexto

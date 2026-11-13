@@ -203,6 +203,35 @@ class AgendaApiTest extends TestCase
         $r->assertJsonPath('data.3.inscricao_url', null);
     }
 
+    public function test_filtro_de_data_compara_a_coluna_sem_funcao(): void
+    {
+        $this->programacao('Culto', '2026-11-15');
+        $consultas = [];
+        DB::listen(function ($q) use (&$consultas): void {
+            if (str_contains($q->sql, 'from "programacoes"')) {
+                $consultas[] = $q->sql;
+            }
+        });
+
+        $this->buscar()->assertOk()->assertJsonCount(1, 'data');
+
+        // As pontas do intervalo continuam dentro (comparacao de data, nao de texto).
+        $this->programacao('Na ponta final', '2026-11-20');
+        $this->programacao('Começou antes e termina na ponta inicial', '2026-11-10', ['data_fim' => '2026-11-15']);
+        $this->programacao('Fora', '2026-11-21');
+        $this->assertSame(
+            ['Começou antes e termina na ponta inicial', 'Culto', 'Na ponta final'],
+            $this->buscar('?inicio=2026-11-15&fim=2026-11-20')->assertOk()->json('data.*.titulo'),
+        );
+
+        $this->assertNotEmpty($consultas);
+        foreach ($consultas as $sql) {
+            // `whereDate` vira strftime(...) no SQLite e date(...) no MySQL: funcao na
+            // coluna `date` impede o uso do indice.
+            $this->assertStringNotContainsString('strftime', $sql);
+        }
+    }
+
     public function test_lista_sem_n_mais_1(): void
     {
         $dep = Departamento::factory()->create(['congregacao_id' => $this->sede->id]);

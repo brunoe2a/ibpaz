@@ -172,6 +172,100 @@ class GestaoDoSiteTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_usuario_de_filial_nao_abre_as_telas_da_sede_pela_query(): void
+    {
+        $filial = Congregacao::factory()->create();
+        $usuario = $this->secretaria($filial);
+
+        $this->actingAs($usuario)->get(route('site.configuracao.edit', ['congregacao' => $this->sede->id]))->assertForbidden();
+        $this->actingAs($usuario)->get(route('site.banners.index', ['congregacao' => $this->sede->id]))->assertForbidden();
+        $this->actingAs($usuario)->get(route('site.lideranca.index', ['congregacao' => $this->sede->id]))->assertForbidden();
+    }
+
+    public function test_nao_exclui_lider_de_congregacao_que_nao_alcanca(): void
+    {
+        $filial = Congregacao::factory()->create();
+        $lider = SiteLider::query()->create(['congregacao_id' => $this->sede->id, 'nome' => 'Fulano', 'cargo' => 'Pastor']);
+
+        $this->actingAs($this->secretaria($filial))
+            ->delete(route('site.lideranca.destroy', $lider))
+            ->assertForbidden();
+
+        $this->assertModelExists($lider);
+    }
+
+    public function test_cadastro_de_lider_com_membro_de_outra_congregacao_e_recusado(): void
+    {
+        $filial = Congregacao::factory()->create();
+        $deOutra = Membro::create([
+            'congregacao_id' => $filial->id, 'nome' => 'Beltrano da Filial',
+            'status' => StatusMembro::Ativo, 'forma_entrada' => FormaEntrada::CadastroInicial,
+        ]);
+
+        $this->actingAs($this->secretaria())
+            ->postJson(route('site.lideranca.store'), [
+                'congregacao_id' => $this->sede->id,
+                'membro_id' => $deOutra->id,
+                'nome' => 'Beltrano',
+                'cargo' => 'Diácono',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('membro_id');
+
+        $this->assertSame(0, SiteLider::query()->count());
+    }
+
+    public function test_anonimizar_o_membro_apaga_o_log_do_lider_do_site(): void
+    {
+        $membro = Membro::create([
+            'congregacao_id' => $this->sede->id, 'nome' => 'Fulano Quintanilha',
+            'status' => StatusMembro::Ativo, 'forma_entrada' => FormaEntrada::CadastroInicial,
+        ]);
+
+        // Pela tela, para o log nascer como nasce em producao. O nome do lider e uma
+        // variante que a varredura pelo nome da ficha nao acharia.
+        $this->actingAs($this->secretaria())->post(route('site.lideranca.store'), [
+            'congregacao_id' => $this->sede->id, 'membro_id' => $membro->id, 'nome' => 'Pr. Fulano',
+            'cargo' => 'Pastor auxiliar', 'descricao' => 'Casado com a irmã Zenaide, serve no bairro Tijucal.',
+            'instagram' => '@prfulano_tijucal',
+        ])->assertSessionHasNoErrors();
+        $lider = SiteLider::query()->firstOrFail();
+        $this->actingAs($this->secretaria())->put(route('site.lideranca.update', $lider), [
+            'nome' => 'Pr. Fulano Q.', 'cargo' => 'Pastor auxiliar', 'instagram' => 'prfulano_novo',
+        ])->assertSessionHasNoErrors();
+        $doLider = fn () => Activity::query()->where('subject_type', $lider->getMorphClass())->where('subject_id', $lider->id);
+        $this->assertTrue($doLider()->exists());
+
+        $this->artisan('ibpaz:anonimizar-membro', ['membro' => $membro->id, '--force' => true])->assertSuccessful();
+
+        $this->assertFalse($doLider()->exists());
+        foreach (['Pr. Fulano', 'Zenaide', 'Tijucal', 'prfulano'] as $trecho) {
+            $this->assertFalse(
+                Activity::query()->where(fn ($q) => $q->where('attribute_changes', 'like', "%{$trecho}%")->orWhere('properties', 'like', "%{$trecho}%"))->exists(),
+                "Ainda ha '{$trecho}' no activity_log.",
+            );
+        }
+    }
+
+    public function test_instagram_do_lider_cabe_na_coluna(): void
+    {
+        $usuario = $this->secretaria();
+
+        // 31 caracteres: passa do limite do Instagram (30).
+        $this->actingAs($usuario)->post(route('site.lideranca.store'), [
+            'congregacao_id' => $this->sede->id, 'nome' => 'Fulano', 'cargo' => 'Pastor',
+            'instagram' => '@'.str_repeat('a', 31),
+        ])->assertSessionHasErrors('instagram');
+
+        // 30 caracteres com o `@` na frente: o `@` nao conta.
+        $this->actingAs($usuario)->post(route('site.lideranca.store'), [
+            'congregacao_id' => $this->sede->id, 'nome' => 'Fulano', 'cargo' => 'Pastor',
+            'instagram' => '@'.str_repeat('b', 30),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(str_repeat('b', 30), SiteLider::query()->firstOrFail()->instagram);
+    }
+
     public function test_cadastra_banner_com_imagem_obrigatoria(): void
     {
         $usuario = $this->secretaria();

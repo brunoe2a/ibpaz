@@ -18,14 +18,18 @@ class AgendaController extends Controller
         $congregacao = ResolverCongregacaoDoSite::da($request);
         $intervalo = $request->intervalo();
         $inicio = $intervalo['inicio']->toDateString();
-        $fim = $intervalo['fim']->toDateString();
+        // Ponta final aberta (`<` o dia seguinte) em vez de `<= fim`: o cast `date`
+        // grava "Y-m-d 00:00:00", que no SQLite dos testes fica depois de "Y-m-d" na
+        // comparacao de texto. No MySQL (coluna DATE) da no mesmo.
+        $depoisDoFim = $intervalo['fim']->addDay()->toDateString();
 
         $programacoes = $this->publicas($congregacao->id)
-            // Programacao de varios dias entra se o intervalo dela cruza o pedido.
-            ->whereDate('data_inicio', '<=', $fim)
+            // Programacao de varios dias entra se o intervalo dela cruza o pedido. As
+            // colunas sao `date`: `where` direto, sem funcao na coluna, usa o indice.
+            ->where('data_inicio', '<', $depoisDoFim)
             ->where(fn (Builder $q) => $q
-                ->where(fn (Builder $q) => $q->whereNull('data_fim')->whereDate('data_inicio', '>=', $inicio))
-                ->orWhereDate('data_fim', '>=', $inicio))
+                ->where(fn (Builder $q) => $q->whereNull('data_fim')->where('data_inicio', '>=', $inicio))
+                ->orWhere('data_fim', '>=', $inicio))
             ->when($request->filled('tipo'), fn (Builder $q) => $q->where('tipo', $request->query('tipo')))
             ->when($request->filled('ministerio'), fn (Builder $q) => $q->where('departamento_id', (int) $request->query('ministerio')))
             ->orderBy('data_inicio')

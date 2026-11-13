@@ -120,6 +120,19 @@ class MinisteriosTest extends TestCase
             ->assertJsonPath('data.0.lideres', [['nome' => 'Dubone', 'cargo' => null]]);
     }
 
+    public function test_nome_livre_com_mais_de_uma_pessoa_sai_inteiro(): void
+    {
+        $departamento = $this->departamento();
+        DepartamentoLider::create([
+            'departamento_id' => $departamento->id,
+            'lider_nome_livre' => 'Pastor Carlos e Ana Souza',
+        ]);
+
+        $this->withToken($this->token)->getJson(self::BASE.'/ministerios')
+            ->assertOk()
+            ->assertJsonPath('data.0.lideres.0.nome', 'Pastor Carlos e Ana Souza');
+    }
+
     public function test_imagem_da_vitrine_vira_url_da_api(): void
     {
         $uuid = (string) app(ImagemDoSite::class)->guardar(UploadedFile::fake()->image('m.jpg', 600, 300));

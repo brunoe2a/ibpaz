@@ -35,7 +35,9 @@ class MinisterioResource extends JsonResource
             'ordem' => $this->site_ordem,
             'lideres' => $this->lideres
                 ->map(fn (DepartamentoLider $lider): array => [
-                    'nome' => NomeCurto::de($lider->nome()),
+                    // Membro sai com nome curto. Nome livre e escrito para o publico
+                    // ("Pastor Carlos e Ana Souza") e sai como foi digitado.
+                    'nome' => $lider->membro_id !== null ? NomeCurto::de($lider->nome()) : trim((string) $lider->lider_nome_livre),
                     'cargo' => $lider->cargo,
                 ])
                 ->filter(fn (array $lider): bool => $lider['nome'] !== '')
