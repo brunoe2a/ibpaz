@@ -6,6 +6,7 @@ use App\Http\Controllers\Site\Api\ImagemController;
 use App\Http\Controllers\Site\Api\InstitucionalController;
 use App\Http\Controllers\Site\Api\LiderancaController;
 use App\Http\Controllers\Site\Api\MinisteriosController;
+use App\Http\Controllers\Site\Api\PequenosGruposController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -31,6 +32,7 @@ Route::prefix('site/v1')
             Route::get('banners', BannersController::class)->name('banners');
             Route::get('lideranca', LiderancaController::class)->name('lideranca');
             Route::get('ministerios', MinisteriosController::class)->name('ministerios');
+            Route::get('pequenos-grupos', PequenosGruposController::class)->name('pequenos-grupos');
         });
 
         // Fora do token e do envelope JSON: `<img src>` nao manda header. O
