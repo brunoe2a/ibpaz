@@ -39,11 +39,11 @@ Route::prefix('site/v1')
             Route::get('agenda', [AgendaController::class, 'index'])->name('agenda');
             Route::get('agenda/{programacao}', [AgendaController::class, 'show'])->where('programacao', '[0-9]{1,18}')->name('agenda.show');
         });
-
-        // Fora do token e do envelope JSON: `<img src>` nao manda header. O
-        // throttle `site-api` do grupo continua valendo.
-        Route::get('imagens/{uuid}', ImagemController::class)
-            ->whereUuid('uuid')
-            ->withoutMiddleware(['site.resposta', 'site.token'])
-            ->name('imagem');
     });
+
+// Fora do token e do envelope JSON: `<img src>` nao manda header. Limite proprio,
+// para uma pagina cheia de imagens nao gastar a cota da API.
+Route::get('site/v1/imagens/{uuid}', ImagemController::class)
+    ->middleware('throttle:site-imagens')
+    ->whereUuid('uuid')
+    ->name('api.site.imagem');

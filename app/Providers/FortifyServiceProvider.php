@@ -114,10 +114,22 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
         });
 
-        // API de leitura do site: o servidor do site faz as chamadas, entao o teto
-        // por IP e generoso; serve contra varredura, nao contra o uso normal.
+        // API de leitura do site. No modo proxy recomendado, toda visita chega do IP do
+        // servidor do site: com token, o teto e do token (pelo hash, para o texto nao
+        // virar chave de cache). Sem token so ha 401 a responder, e o teto por IP
+        // segura quem varre.
         RateLimiter::for('site-api', function (Request $request) {
-            return Limit::perMinute(120)->by($request->ip());
+            $token = $request->bearerToken();
+
+            return $token !== null && $token !== ''
+                ? Limit::perMinute(600)->by('site-token:'.hash('sha256', $token))
+                : Limit::perMinute(60)->by('site-ip:'.$request->ip());
+        });
+
+        // Imagens do site: `<img src>` nao manda token, e uma pagina pede varias de uma
+        // vez. Teto proprio por IP, separado do da API.
+        RateLimiter::for('site-imagens', function (Request $request) {
+            return Limit::perMinute(1200)->by('site-imagem:'.$request->ip());
         });
 
         /* @chisel-passkeys */
