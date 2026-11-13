@@ -8,6 +8,7 @@ use App\Http\Middleware\ResolverCongregacaoDoSite;
 use App\Http\Resources\Site\PequenoGrupoResource;
 use App\Models\PequenoGrupo;
 use App\Models\SiteConfiguracao;
+use App\Support\HojeEmCuiaba;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,8 +18,7 @@ class PequenosGruposController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $congregacao = ResolverCongregacaoDoSite::da($request);
-        // O app roda em UTC: entre 20h e 24h em Cuiaba o dia de UTC ja virou.
-        $hoje = now('America/Cuiaba')->toDateString();
+        $hoje = HojeEmCuiaba::data();
 
         $grupos = PequenoGrupo::query()
             ->where('congregacao_id', $congregacao->id)

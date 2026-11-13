@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Site;
 
 use App\Enums\TipoProgramacao;
+use App\Support\HojeEmCuiaba;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -87,8 +88,7 @@ class AgendaRequest extends FormRequest
     }
 
     /**
-     * Intervalo ja com os padroes aplicados. O app roda em UTC, entao o "hoje"
-     * sai do fuso de Cuiaba.
+     * Intervalo ja com os padroes aplicados. O "hoje" e o de Cuiaba.
      *
      * @return array{inicio: CarbonImmutable, fim: CarbonImmutable}
      */
@@ -96,12 +96,12 @@ class AgendaRequest extends FormRequest
     {
         $dados = $this->validationData();
         $inicio = ! empty($dados['inicio'])
-            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $dados['inicio'], 'America/Cuiaba')
-            : CarbonImmutable::now('America/Cuiaba')->startOfDay();
-        $inicio = $inicio ?: CarbonImmutable::now('America/Cuiaba')->startOfDay();
+            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $dados['inicio'], HojeEmCuiaba::FUSO)
+            : HojeEmCuiaba::inicio();
+        $inicio = $inicio ?: HojeEmCuiaba::inicio();
 
         $fim = ! empty($dados['fim'])
-            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $dados['fim'], 'America/Cuiaba')
+            ? CarbonImmutable::createFromFormat('!Y-m-d', (string) $dados['fim'], HojeEmCuiaba::FUSO)
             : $inicio->addDays(self::DIAS_PADRAO);
 
         return ['inicio' => $inicio, 'fim' => $fim ?: $inicio->addDays(self::DIAS_PADRAO)];

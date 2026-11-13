@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolverCongregacaoDoSite;
 use App\Models\ProgramacaoSerie;
 use App\Services\Site\GradeSemanal;
+use App\Support\HojeEmCuiaba;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,8 +15,7 @@ class ProgramacaoSemanalController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $congregacao = ResolverCongregacaoDoSite::da($request);
-        // O app roda em UTC: entre 20h e 24h em Cuiaba o dia de UTC ja virou.
-        $hoje = now('America/Cuiaba');
+        $hoje = HojeEmCuiaba::inicio();
 
         // Serie publica e com ao menos uma ocorrencia publica nos proximos 60 dias: a
         // serie interna nunca vaza, e a que teve as proximas datas fechadas uma a uma
@@ -26,7 +26,7 @@ class ProgramacaoSemanalController extends Controller
             ->where('visibilidade', 'publica')
             ->whereHas('ocorrencias', fn ($q) => $q
                 ->where('visibilidade', 'publica')
-                ->whereBetween('data_inicio', [$hoje->toDateString(), $hoje->copy()->addDays(60)->toDateString()]))
+                ->whereBetween('data_inicio', [$hoje->toDateString(), $hoje->addDays(60)->toDateString()]))
             ->with('departamento:id,nome')
             ->get();
 
@@ -34,7 +34,7 @@ class ProgramacaoSemanalController extends Controller
 
         return response()->json(['data' => [
             ...GradeSemanal::montar($series),
-            'atualizado_em' => $atualizado?->copy()->setTimezone('America/Cuiaba')->toIso8601String(),
+            'atualizado_em' => $atualizado?->copy()->setTimezone(HojeEmCuiaba::FUSO)->toIso8601String(),
         ]]);
     }
 }

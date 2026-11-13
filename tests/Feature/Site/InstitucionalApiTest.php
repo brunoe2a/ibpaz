@@ -8,6 +8,7 @@ use App\Models\SiteConfiguracao;
 use App\Models\SiteLider;
 use App\Models\SiteToken;
 use App\Services\ImagemDoSite;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -152,6 +153,19 @@ class InstitucionalApiTest extends TestCase
             ->pluck('titulo')->sort()->values()->all();
 
         $this->assertSame(['Sem datas', 'Vigente'], $titulos);
+    }
+
+    public function test_banner_usa_o_dia_de_cuiaba_e_nao_o_de_utc(): void
+    {
+        // 02:30 UTC de 16/11 ainda e 22:30 de 15/11 em Cuiaba.
+        $this->travelTo(CarbonImmutable::parse('2026-11-16 02:30:00', 'UTC'));
+        $this->banner(['titulo' => 'Termina hoje em Cuiabá', 'fim_em' => '2026-11-15']);
+        $this->banner(['titulo' => 'Começa amanhã em Cuiabá', 'inicio_em' => '2026-11-16']);
+
+        $this->withToken($this->token)->getJson(self::BASE.'/banners')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.titulo', 'Termina hoje em Cuiabá');
     }
 
     public function test_banners_vem_em_ordem_e_com_imagem_url(): void

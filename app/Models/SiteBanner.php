@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\HojeEmCuiaba;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,13 +51,13 @@ class SiteBanner extends Model
     }
 
     /**
-     * No ar hoje: ativo e dentro da janela. O fim vale ate o fim do dia.
+     * No ar hoje (dia de Cuiaba): ativo e dentro da janela. O fim vale ate o fim do dia.
      *
      * @param  Builder<self>  $query
      */
     public function scopeNoAr(Builder $query): void
     {
-        $hoje = now()->toDateString();
+        $hoje = HojeEmCuiaba::data();
 
         $query->where('ativo', true)
             ->where(fn (Builder $q) => $q->whereNull('inicio_em')->orWhere('inicio_em', '<=', $hoje))
