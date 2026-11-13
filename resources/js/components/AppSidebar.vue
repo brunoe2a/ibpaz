@@ -9,6 +9,7 @@ import {
     FileBarChart,
     HeartHandshake,
     Images,
+    Globe,
     Landmark,
     LayoutGrid,
     Network,
@@ -47,6 +48,7 @@ import * as portal from '@/routes/portal';
 import * as preCadastros from '@/routes/pre-cadastros';
 import * as reconhecimentoFacial from '@/routes/reconhecimento-facial';
 import * as relatorios from '@/routes/relatorios';
+import site from '@/routes/site';
 import ebd from '@/routes/ebd';
 import financeiro from '@/routes/financeiro';
 import gabinete from '@/routes/gabinete';
@@ -145,6 +147,27 @@ const itensDeGestao: NavItem[] = [
                 title: 'Reconhecimento facial',
                 href: reconhecimentoFacial.index(),
                 permission: 'galeria.editar',
+            },
+        ],
+    },
+    {
+        title: 'Site',
+        icon: Globe,
+        items: [
+            {
+                title: 'Configuração',
+                href: site.configuracao.edit(),
+                permission: 'site.visualizar',
+            },
+            {
+                title: 'Banners',
+                href: site.banners.index(),
+                permission: 'site.visualizar',
+            },
+            {
+                title: 'Liderança',
+                href: site.lideranca.index(),
+                permission: 'site.visualizar',
             },
         ],
     },
