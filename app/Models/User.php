@@ -138,4 +138,10 @@ class User extends Authenticatable implements PasskeyUser
                 Permissoes::PAPEL_PASTOR,
             ]);
     }
+
+    /** Pode mexer em registros desta congregacao? Quem nao ve todas fica so na propria. */
+    public function alcancaCongregacao(?int $congregacaoId): bool
+    {
+        return $this->veTodasCongregacoes() || (int) $congregacaoId === (int) $this->congregacao_id;
+    }
 }

@@ -33,6 +33,7 @@ final class Permissoes
         'eventos',
         'portaria',
         'galeria',
+        'site',
         'comunicacao',
         'whatsapp',
         'financeiro',
@@ -165,7 +166,7 @@ final class Permissoes
         // Secretaria: CRUD completo do que e trabalho de secretaria; o resto so leitura.
         // Pre-cadastro entra aqui porque aprovar ficha nova e, literalmente, o
         // trabalho dela — o Administrador aprova tambem, por herdar tudo.
-        $modulosSecretaria = ['membros', 'pre-cadastros', 'visitantes', 'batismo', 'transferencias', 'calendario', 'agenda', 'tarefas', 'ebd', 'eventos', 'portaria', 'galeria', 'comunicacao'];
+        $modulosSecretaria = ['membros', 'pre-cadastros', 'visitantes', 'batismo', 'transferencias', 'calendario', 'agenda', 'tarefas', 'ebd', 'eventos', 'portaria', 'galeria', 'site', 'comunicacao'];
         $secretaria = [];
 
         foreach ($modulosSecretaria as $modulo) {

@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\Site\Api\BannersController;
 use App\Http\Controllers\Site\Api\CongregacoesController;
 use App\Http\Controllers\Site\Api\ImagemController;
+use App\Http\Controllers\Site\Api\InstitucionalController;
+use App\Http\Controllers\Site\Api\LiderancaController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +23,13 @@ Route::prefix('site/v1')
     ->middleware(['site.resposta', 'throttle:site-api', 'site.token'])
     ->group(function (): void {
         Route::get('congregacoes', [CongregacoesController::class, 'index'])->name('congregacoes');
+
+        // Tudo daqui ate o fim e por congregacao (`?congregacao=`, padrao a sede).
+        Route::middleware('site.congregacao')->group(function (): void {
+            Route::get('institucional', InstitucionalController::class)->name('institucional');
+            Route::get('banners', BannersController::class)->name('banners');
+            Route::get('lideranca', LiderancaController::class)->name('lideranca');
+        });
 
         // Fora do token e do envelope JSON: `<img src>` nao manda header. O
         // throttle `site-api` do grupo continua valendo.

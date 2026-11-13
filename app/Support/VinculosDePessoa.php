@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CandidatoBatismo;
 use App\Models\EbdMatricula;
+use App\Services\ImagemDoSite;
 use App\Services\Infantil\CadastroDeCriancas;
 use Illuminate\Support\Facades\DB;
 
@@ -32,7 +33,7 @@ final class VinculosDePessoa
     /** Tem regra propria em `anonimizar()` ou no comando `ibpaz:anonimizar-membro`. */
     public const TRATADAS_A_PARTE = [
         'bens', 'bem_movimentos', 'pequenos_grupos', 'transferencias_saida', 'membro_filhos', 'membro_historico_status',
-        'membros', 'pre_cadastros', 'users', 'visitantes',
+        'membros', 'pre_cadastros', 'site_lideres', 'users', 'visitantes',
     ];
 
     /**
@@ -119,6 +120,16 @@ final class VinculosDePessoa
             // O endereco do PG era a casa dela.
             DB::table('pequenos_grupos')->where('anfitriao_membro_id', $id)->update(['anfitriao_membro_id' => null, 'endereco' => null, 'bairro' => null, 'lat' => null, 'lng' => null]);
             DB::table('transferencias_saida')->where('membro_id', $id)->update(['observacoes' => null]);
+
+            // A lideranca do site guarda nome, foto e apresentacao da pessoa: some do ar
+            // junto com a ficha, e a foto sai do disco.
+            $fotos = DB::table('site_lideres')->where('membro_id', $id)->whereNotNull('foto')->pluck('foto');
+            foreach ($fotos as $foto) {
+                app(ImagemDoSite::class)->apagar((string) $foto);
+            }
+            DB::table('site_lideres')->where('membro_id', $id)->update([
+                'membro_id' => null, 'nome' => 'Anonimizado', 'descricao' => null, 'foto' => null, 'instagram' => null, 'ativo' => false,
+            ]);
 
             // O nome dela tambem esta na ficha e na candidatura de quem foi casado com ela.
             $conjuge = ['conjuge_membro_id' => null, 'conjuge_nome' => null, 'conjuge_escolaridade' => null, 'conjuge_profissao' => null, 'conjuge_religiao' => null];

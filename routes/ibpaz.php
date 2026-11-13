@@ -55,6 +55,10 @@ use App\Http\Controllers\PreCadastroController;
 use App\Http\Controllers\RecadoController;
 use App\Http\Controllers\ReconhecimentoFacialController;
 use App\Http\Controllers\RelatorioController;
+use App\Http\Controllers\Site\BannerController;
+use App\Http\Controllers\Site\ConfiguracaoController;
+use App\Http\Controllers\Site\LiderController;
+use App\Http\Controllers\Site\TokenController;
 use App\Http\Controllers\TarefaController;
 use App\Http\Controllers\TransferenciaController;
 use App\Http\Controllers\TurmaBatismoController;
@@ -111,6 +115,56 @@ Route::middleware(['noindex', 'auth', 'verified', 'usuario.ativo', 'throttle:esc
             Route::get('eventos/consolidado', [RelatorioController::class, 'consolidadoDeEventos'])
                 ->name('eventos.consolidado');
         });
+
+    // -------------------------------------------------------------------- Site
+    // Conteudo que a API publica entrega ao site institucional. A congregacao
+    // aberta vem de `?congregacao=` e e validada no controller.
+    Route::prefix('site')->name('site.')->group(function (): void {
+        Route::get('configuracao', [ConfiguracaoController::class, 'edit'])
+            ->middleware('permission:site.visualizar')
+            ->name('configuracao.edit');
+        Route::put('configuracao', [ConfiguracaoController::class, 'update'])
+            ->middleware('permission:site.editar')
+            ->name('configuracao.update');
+
+        Route::get('banners', [BannerController::class, 'index'])
+            ->middleware('permission:site.visualizar')
+            ->name('banners.index');
+        Route::post('banners', [BannerController::class, 'store'])
+            ->middleware('permission:site.cadastrar')
+            ->name('banners.store');
+        Route::put('banners/{banner}', [BannerController::class, 'update'])
+            ->whereNumber('banner')
+            ->middleware('permission:site.editar')
+            ->name('banners.update');
+        Route::delete('banners/{banner}', [BannerController::class, 'destroy'])
+            ->whereNumber('banner')
+            ->middleware('permission:site.deletar')
+            ->name('banners.destroy');
+
+        Route::get('lideranca', [LiderController::class, 'index'])
+            ->middleware('permission:site.visualizar')
+            ->name('lideranca.index');
+        Route::post('lideranca', [LiderController::class, 'store'])
+            ->middleware('permission:site.cadastrar')
+            ->name('lideranca.store');
+        Route::put('lideranca/{lider}', [LiderController::class, 'update'])
+            ->whereNumber('lider')
+            ->middleware('permission:site.editar')
+            ->name('lideranca.update');
+        Route::delete('lideranca/{lider}', [LiderController::class, 'destroy'])
+            ->whereNumber('lider')
+            ->middleware('permission:site.deletar')
+            ->name('lideranca.destroy');
+
+        Route::post('tokens', [TokenController::class, 'store'])
+            ->middleware('permission:site.editar')
+            ->name('tokens.store');
+        Route::post('tokens/{token}/revogar', [TokenController::class, 'revogar'])
+            ->whereNumber('token')
+            ->middleware('permission:site.editar')
+            ->name('tokens.revogar');
+    });
 
     // ----------------------------------------------------------------- Usuarios
     Route::prefix('usuarios')->name('usuarios.')->group(function (): void {

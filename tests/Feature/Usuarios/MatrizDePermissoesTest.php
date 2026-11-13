@@ -61,6 +61,7 @@ class MatrizDePermissoesTest extends TestCase
                 'eventos' => self::TUDO,
                 'portaria' => self::TUDO,
                 'galeria' => self::TUDO,
+                'site' => self::TUDO,
                 'comunicacao' => [...self::TUDO, 'enviar'],
                 'whatsapp' => self::NADA,
                 'relatorios' => self::LER,
