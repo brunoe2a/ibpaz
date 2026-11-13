@@ -4,6 +4,7 @@ import { Globe, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import ArquivoField from '@/components/ArquivoField.vue';
 import CheckboxField from '@/components/CheckboxField.vue';
+import CampoArea from '@/components/ficha/CampoArea.vue';
 import CampoTexto from '@/components/ficha/CampoTexto.vue';
 import InputError from '@/components/InputError.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -17,6 +18,7 @@ export type VitrineDoDepartamento = {
     site_publico: string | null;
     site_lema: string | null;
     site_horario: string | null;
+    site_descricao: string | null;
     site_ordem: number;
     site_imagem_url: string | null;
     lideres: {
@@ -40,6 +42,7 @@ const form = useForm({
     site_publico: '',
     site_lema: '',
     site_horario: '',
+    site_descricao: '',
     site_ordem: '0',
     site_imagem: null as File | null,
     remover_imagem: false,
@@ -47,6 +50,13 @@ const form = useForm({
 });
 
 const imagemRemovida = ref(false);
+
+function lideresDoServidor(): { id: number; cargo: string }[] {
+    return props.departamento.lideres.map((l) => ({
+        id: l.id,
+        cargo: l.cargo ?? '',
+    }));
+}
 
 function carregar(): void {
     const d = props.departamento;
@@ -57,15 +67,28 @@ function carregar(): void {
     form.site_publico = d.site_publico ?? '';
     form.site_lema = d.site_lema ?? '';
     form.site_horario = d.site_horario ?? '';
+    form.site_descricao = d.site_descricao ?? '';
     form.site_ordem = String(d.site_ordem);
     form.site_imagem = null;
     form.remover_imagem = false;
-    form.lideres = d.lideres.map((l) => ({ id: l.id, cargo: l.cargo ?? '' }));
+    form.lideres = lideresDoServidor();
     imagemRemovida.value = false;
 }
 
-// Recarrega quando o servidor devolve o departamento (salvar, ou editar a liderança).
-watch(() => props.departamento, carregar, { immediate: true, deep: true });
+carregar();
+
+// Só a liderança é acompanhada: outras visitas da página (adicionar
+// participante, registrar saída) reenviam o departamento e não podem apagar o
+// que está digitado. A assinatura muda apenas quando a lista muda de verdade.
+watch(
+    () =>
+        props.departamento.lideres
+            .map((l) => `${l.id}|${l.nome}|${l.cargo ?? ''}`)
+            .join(';'),
+    () => {
+        form.lideres = lideresDoServidor();
+    },
+);
 
 function removerImagem(): void {
     form.site_imagem = null;
@@ -85,6 +108,8 @@ function salvar(): void {
         {
             forceFormData: true,
             preserveScroll: true,
+            // Os valores salvos passam a ser a base do formulário.
+            onSuccess: carregar,
             onError: () => toastError('Confira os campos destacados.'),
         },
     );
@@ -172,6 +197,13 @@ function salvar(): void {
                 label="Lema"
                 maxlength="120"
                 :error="form.errors.site_lema"
+            />
+
+            <CampoArea
+                v-model="form.site_descricao"
+                label="Descrição no site"
+                dica="Texto público, escrito para quem visita o site (até 600 caracteres). A descrição interna do departamento não é publicada."
+                :error="form.errors.site_descricao"
             />
 
             <div>

@@ -59,6 +59,7 @@ const props = defineProps<{
         site_publico: string | null;
         site_lema: string | null;
         site_horario: string | null;
+        site_descricao: string | null;
         site_ordem: number;
         site_imagem_url: string | null;
     };

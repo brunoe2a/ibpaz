@@ -28,7 +28,8 @@ class MinisterioResource extends JsonResource
             'rotulo' => $this->site_rotulo,
             'publico' => $this->site_publico,
             'lema' => $this->site_lema,
-            'descricao' => $this->descricao,
+            // Nunca a `descricao` interna: ela e escrita para a secretaria, nao para o site.
+            'descricao' => $this->site_descricao,
             'horario' => $this->site_horario,
             'imagem_url' => app(ImagemDoSite::class)->url($this->site_imagem),
             'ordem' => $this->site_ordem,

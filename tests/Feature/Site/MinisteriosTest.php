@@ -12,6 +12,7 @@ use App\Support\Permissoes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\CriaUsuariosComPapel;
 use Tests\TestCase;
 
@@ -125,6 +126,19 @@ class MinisteriosTest extends TestCase
         $this->withToken($this->token)->getJson(self::BASE.'/ministerios?congregacao='.$filial->id)
             ->assertOk()
             ->assertJsonPath('data.0.nome', 'Da filial');
+    }
+
+    public function test_descricao_interna_nunca_sai_na_api(): void
+    {
+        $this->departamento([
+            'descricao' => 'texto interno',
+            'site_descricao' => 'texto público',
+        ]);
+
+        $resposta = $this->withToken($this->token)->getJson(self::BASE.'/ministerios')->assertOk();
+
+        $resposta->assertJsonPath('data.0.descricao', 'texto público');
+        $resposta->assertDontSee('texto interno');
     }
 
     public function test_ministerios_exige_token(): void
@@ -247,5 +261,33 @@ class MinisteriosTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame('Diretor', $departamento->lideres()->first()->cargo);
+    }
+
+    public function test_alterar_vitrine_e_cargo_gera_trilha_de_auditoria(): void
+    {
+        $departamento = $this->departamento(['exibir_no_site' => false]);
+        $lider = DepartamentoLider::create(['departamento_id' => $departamento->id, 'lider_nome_livre' => 'Dubone']);
+        $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);
+        Activity::query()->delete();
+
+        $this->actingAs($pastor)->put(route('departamentos.site', $departamento), [
+            'exibir_no_site' => true,
+            'site_lema' => 'Servir',
+            'site_descricao' => 'Texto para o site',
+            'lideres' => [['id' => $lider->id, 'cargo' => 'Ministro']],
+        ])->assertRedirect();
+
+        $registros = Activity::query()->where('log_name', 'departamento')->get();
+
+        $vitrine = $registros->first(fn (Activity $a): bool => isset($a->attribute_changes['attributes']['site_lema']));
+        $this->assertNotNull($vitrine);
+        $this->assertTrue($vitrine->attribute_changes['attributes']['exibir_no_site']);
+        $this->assertSame('Texto para o site', $vitrine->attribute_changes['attributes']['site_descricao']);
+        $this->assertSame('Servir', $vitrine->attribute_changes['attributes']['site_lema']);
+
+        $cargo = $registros->first(fn (Activity $a): bool => ($a->properties['attributes']['cargo'] ?? null) === 'Ministro');
+        $this->assertNotNull($cargo);
+        $this->assertSame($departamento->id, $cargo->subject_id);
+        $this->assertSame($pastor->id, $cargo->causer_id);
     }
 }

@@ -29,6 +29,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $site_horario
  * @property string|null $site_imagem
  * @property int $site_ordem
+ * @property string|null $site_descricao
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  * @property CarbonInterface|null $deleted_at
@@ -54,6 +55,12 @@ class Departamento extends Model
     {
         return LogOptions::defaults()
             ->logFillable()
+            // Conteudo que vai para o site publico precisa de trilha de auditoria,
+            // embora as colunas fiquem fora do fillable.
+            ->logOnly([
+                'exibir_no_site', 'site_rotulo', 'site_publico', 'site_lema',
+                'site_horario', 'site_imagem', 'site_ordem', 'site_descricao',
+            ])
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
             ->useLogName('departamento');

@@ -120,6 +120,7 @@ class DepartamentoController extends Controller
                 'site_publico' => $departamento->site_publico,
                 'site_lema' => $departamento->site_lema,
                 'site_horario' => $departamento->site_horario,
+                'site_descricao' => $departamento->site_descricao,
                 'site_ordem' => $departamento->site_ordem,
                 'site_imagem_url' => app(ImagemDoSite::class)->url($departamento->site_imagem),
             ],
@@ -186,9 +187,25 @@ class DepartamentoController extends Controller
             $departamento->forceFill([...$request->dadosDaVitrine(), 'site_imagem' => $imagem])->save();
 
             foreach ((array) $request->validated('lideres', []) as $lider) {
-                $departamento->lideres()->whereKey($lider['id'])->update([
-                    'cargo' => trim((string) ($lider['cargo'] ?? '')) ?: null,
-                ]);
+                $registro = $departamento->lideres()->whereKey($lider['id'])->first();
+                $cargo = trim((string) ($lider['cargo'] ?? '')) ?: null;
+
+                if ($registro === null || $registro->cargo === $cargo) {
+                    continue;
+                }
+
+                $registro->update(['cargo' => $cargo]);
+
+                // O cargo vive em `departamento_lideres`, que nao tem log proprio:
+                // a mudanca entra no log do departamento.
+                activity('departamento')
+                    ->performedOn($departamento)
+                    ->causedBy($request->user())
+                    ->withProperties([
+                        'attributes' => ['lider_id' => $registro->id, 'cargo' => $cargo],
+                        'old' => ['lider_id' => $registro->id, 'cargo' => $registro->getOriginal('cargo')],
+                    ])
+                    ->log('cargo do líder alterado');
             }
         });
 

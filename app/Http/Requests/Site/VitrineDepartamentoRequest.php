@@ -26,6 +26,7 @@ class VitrineDepartamentoRequest extends FormRequest
             'site_publico' => ['nullable', 'string', 'max:40'],
             'site_lema' => ['nullable', 'string', 'max:120'],
             'site_horario' => ['nullable', 'string', 'max:120'],
+            'site_descricao' => ['nullable', 'string', 'max:600'],
             'site_ordem' => ['nullable', 'integer', 'between:0,65535'],
             'site_imagem' => ['nullable', 'image', 'max:8192'],
             'remover_imagem' => ['nullable', 'boolean'],
@@ -50,6 +51,7 @@ class VitrineDepartamentoRequest extends FormRequest
             'site_rotulo' => 'rótulo',
             'site_publico' => 'público',
             'site_horario' => 'horário',
+            'site_descricao' => 'descrição no site',
             'site_ordem' => 'ordem',
             'site_imagem' => 'imagem',
             'lideres.*.cargo' => 'cargo',
@@ -72,7 +74,7 @@ class VitrineDepartamentoRequest extends FormRequest
     public function dadosDaVitrine(): array
     {
         $dados = $this->safe()->only([
-            'exibir_no_site', 'site_rotulo', 'site_publico', 'site_lema', 'site_horario', 'site_ordem',
+            'exibir_no_site', 'site_rotulo', 'site_publico', 'site_lema', 'site_horario', 'site_descricao', 'site_ordem',
         ]);
         $dados['exibir_no_site'] = (bool) $dados['exibir_no_site'];
 
@@ -81,7 +83,7 @@ class VitrineDepartamentoRequest extends FormRequest
         }
 
         // Texto em branco vira null: a API nao entrega string vazia.
-        foreach (['site_rotulo', 'site_publico', 'site_lema', 'site_horario'] as $campo) {
+        foreach (['site_rotulo', 'site_publico', 'site_lema', 'site_horario', 'site_descricao'] as $campo) {
             if (array_key_exists($campo, $dados) && trim((string) $dados[$campo]) === '') {
                 $dados[$campo] = null;
             }

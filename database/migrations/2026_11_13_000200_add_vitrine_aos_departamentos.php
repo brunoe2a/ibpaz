@@ -20,6 +20,7 @@ return new class extends Migration
             $tabela->string('site_publico', 40)->nullable()->after('site_rotulo');
             $tabela->string('site_lema', 120)->nullable()->after('site_publico');
             $tabela->string('site_horario', 120)->nullable()->after('site_lema');
+            $tabela->text('site_descricao')->nullable()->after('site_horario');
             $tabela->uuid('site_imagem')->nullable()->after('site_horario');
             $tabela->unsignedSmallInteger('site_ordem')->default(0)->after('site_imagem');
         });
@@ -38,7 +39,7 @@ return new class extends Migration
         Schema::table('departamentos', function (Blueprint $tabela): void {
             $tabela->dropColumn([
                 'exibir_no_site', 'site_rotulo', 'site_publico', 'site_lema',
-                'site_horario', 'site_imagem', 'site_ordem',
+                'site_horario', 'site_descricao', 'site_imagem', 'site_ordem',
             ]);
         });
     }
