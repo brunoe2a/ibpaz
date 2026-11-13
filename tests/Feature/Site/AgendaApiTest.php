@@ -124,6 +124,42 @@ class AgendaApiTest extends TestCase
         $r->assertJsonPath('data.1.hora_fim', null);
     }
 
+    public function test_programacao_que_passa_da_meia_noite_termina_no_dia_seguinte(): void
+    {
+        $this->programacao('Vigília', '2026-11-20', ['hora_inicio' => '22:00', 'hora_fim' => '02:00']);
+
+        $this->buscar()->assertOk()
+            ->assertJsonPath('data.0.inicio', '2026-11-20T22:00:00-04:00')
+            ->assertJsonPath('data.0.fim', '2026-11-21T02:00:00-04:00')
+            ->assertJsonPath('data.0.hora_fim', '02:00');
+    }
+
+    public function test_detalhe_inexistente_responde_em_portugues_sem_nome_de_classe(): void
+    {
+        $r = $this->withToken($this->token)->getJson(self::URL.'/987654')
+            ->assertNotFound()
+            ->assertExactJson(['message' => 'Registro não encontrado.']);
+
+        $this->assertStringNotContainsString('App\Models', (string) $r->getContent());
+        $this->assertStringNotContainsString('App\\Models', (string) $r->getContent());
+    }
+
+    public function test_erros_da_api_saem_em_json_e_em_portugues(): void
+    {
+        $this->withToken($this->token)->getJson('/api/site/v1/nao-existe')
+            ->assertNotFound()
+            ->assertExactJson(['message' => 'Registro não encontrado.']);
+
+        $this->withToken($this->token)->postJson(self::URL)
+            ->assertStatus(405)
+            ->assertExactJson(['message' => 'Método não permitido.']);
+
+        // Congregacao invalida mantem a mensagem propria, que ja e em portugues.
+        $this->buscar('?congregacao=999999')
+            ->assertNotFound()
+            ->assertExactJson(['message' => 'Congregação não encontrada.']);
+    }
+
     public function test_intervalo_invalido_ou_maior_que_120_dias_da_422(): void
     {
         $this->buscar('?inicio=2026-13-40')->assertStatus(422)->assertJsonValidationErrors('inicio');

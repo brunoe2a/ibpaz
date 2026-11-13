@@ -24,7 +24,10 @@ class LimiteDaApiTest extends TestCase
             $this->getJson(self::URL)->assertUnauthorized();
         }
 
-        $this->getJson(self::URL)->assertTooManyRequests();
+        $this->getJson(self::URL)
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After')
+            ->assertExactJson(['message' => 'Muitas requisições. Tente de novo em instantes.']);
     }
 
     public function test_token_inventado_a_cada_requisicao_cai_no_limite_por_ip(): void

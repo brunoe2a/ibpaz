@@ -16,9 +16,9 @@ final class GradeSemanal
     /**
      * @param  Collection<int, ProgramacaoSerie>  $series
      * @return array{
-     *     semanal: list<array{dia_semana: int, dia_rotulo: string, itens: list<array<string, mixed>>}>,
+     *     semanal: list<array{dia_semana: int, dia_semana_rotulo: string, itens: list<array<string, mixed>>}>,
      *     quinzenal: list<array<string, mixed>>,
-     *     mensal: list<array{titulo: string, tipo: string, dia_semana: int, semanas_do_mes: list<int>, rotulo: string, hora_inicio: ?string, hora_fim: ?string, ministerio: ?string}>
+     *     mensal: list<array{titulo: string, tipo: string, dia_semana: int, semanas_do_mes: list<int>, rotulo: string, hora_inicio: ?string, hora_fim: ?string, ministerio: array{id: int, nome: string}|null}>
      * }
      */
     public static function montar(Collection $series): array
@@ -32,7 +32,7 @@ final class GradeSemanal
             'quinzenal' => array_values(self::ordenar($quinzenais)
                 ->map(fn (ProgramacaoSerie $s): array => [
                     'dia_semana' => $s->dia_semana,
-                    'dia_rotulo' => (string) DiasDaSemana::rotulo($s->dia_semana),
+                    'dia_semana_rotulo' => (string) DiasDaSemana::rotulo($s->dia_semana),
                     ...self::item($s),
                 ])
                 ->all()),
@@ -42,7 +42,7 @@ final class GradeSemanal
 
     /**
      * @param  Collection<int, ProgramacaoSerie>  $series
-     * @return list<array{dia_semana: int, dia_rotulo: string, itens: list<array<string, mixed>>}>
+     * @return list<array{dia_semana: int, dia_semana_rotulo: string, itens: list<array<string, mixed>>}>
      */
     private static function porDia(Collection $series): array
     {
@@ -50,7 +50,7 @@ final class GradeSemanal
             ->groupBy('dia_semana')
             ->map(fn (Collection $doDia, int|string $dia): array => [
                 'dia_semana' => (int) $dia,
-                'dia_rotulo' => (string) DiasDaSemana::rotulo((int) $dia),
+                'dia_semana_rotulo' => (string) DiasDaSemana::rotulo((int) $dia),
                 'itens' => array_values($doDia->map(fn (ProgramacaoSerie $s): array => self::item($s))->all()),
             ])
             ->all());
@@ -58,7 +58,7 @@ final class GradeSemanal
 
     /**
      * @param  Collection<int, ProgramacaoSerie>  $series
-     * @return list<array{titulo: string, tipo: string, dia_semana: int, semanas_do_mes: list<int>, rotulo: string, hora_inicio: ?string, hora_fim: ?string, ministerio: ?string}>
+     * @return list<array{titulo: string, tipo: string, dia_semana: int, semanas_do_mes: list<int>, rotulo: string, hora_inicio: ?string, hora_fim: ?string, ministerio: array{id: int, nome: string}|null}>
      */
     private static function fundirMensais(Collection $series): array
     {
@@ -79,7 +79,7 @@ final class GradeSemanal
                     'rotulo' => self::rotulo($base->dia_semana, $semanas),
                     'hora_inicio' => self::hora($base->hora_inicio),
                     'hora_fim' => self::hora($base->hora_fim),
-                    'ministerio' => $base->departamento?->nome,
+                    'ministerio' => self::ministerio($base),
                 ];
             })
             ->all());
@@ -114,7 +114,7 @@ final class GradeSemanal
         ])->values();
     }
 
-    /** @return array{titulo: string, tipo: string, hora_inicio: ?string, hora_fim: ?string, ministerio: ?string} */
+    /** @return array{titulo: string, tipo: string, hora_inicio: ?string, hora_fim: ?string, ministerio: array{id: int, nome: string}|null} */
     private static function item(ProgramacaoSerie $s): array
     {
         return [
@@ -122,8 +122,20 @@ final class GradeSemanal
             'tipo' => $s->tipo->value,
             'hora_inicio' => self::hora($s->hora_inicio),
             'hora_fim' => self::hora($s->hora_fim),
-            'ministerio' => $s->departamento?->nome,
+            'ministerio' => self::ministerio($s),
         ];
+    }
+
+    /**
+     * Mesmo formato da agenda, para o site tratar ministerio de um jeito so.
+     *
+     * @return array{id: int, nome: string}|null
+     */
+    private static function ministerio(ProgramacaoSerie $s): ?array
+    {
+        $departamento = $s->departamento;
+
+        return $departamento === null ? null : ['id' => $departamento->id, 'nome' => $departamento->nome];
     }
 
     private static function hora(?string $hora): ?string

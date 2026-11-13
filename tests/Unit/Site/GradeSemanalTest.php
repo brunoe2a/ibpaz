@@ -41,7 +41,8 @@ class GradeSemanalTest extends TestCase
         ]);
 
         $this->assertSame([0, 3], array_column($grade['semanal'], 'dia_semana'));
-        $this->assertSame('Domingo', $grade['semanal'][0]['dia_rotulo']);
+        $this->assertSame('Domingo', $grade['semanal'][0]['dia_semana_rotulo']);
+        $this->assertArrayNotHasKey('dia_rotulo', $grade['semanal'][0]);
         $this->assertSame(['07:30', '09:00', '10:15', '18:00'], array_column($grade['semanal'][0]['itens'], 'hora_inicio'));
         $this->assertSame(['titulo', 'tipo', 'hora_inicio', 'hora_fim', 'ministerio'], array_keys($grade['semanal'][0]['itens'][0]));
         $this->assertSame('culto', $grade['semanal'][0]['itens'][0]['tipo']);
@@ -50,14 +51,15 @@ class GradeSemanalTest extends TestCase
     public function test_ministerio_e_hora_nulos(): void
     {
         $serie = $this->serie('Livre', 2, null);
-        $serie->setRelation('departamento', new Departamento(['nome' => 'Louvor']));
+        $serie->setRelation('departamento', (new Departamento(['nome' => 'Louvor']))->forceFill(['id' => 7]));
 
         $itens = $this->montar([$serie, $this->serie('Sem dep', 2, '10:00')])['semanal'][0]['itens'];
 
         $this->assertSame('Sem dep', $itens[0]['titulo']);
         $this->assertNull($itens[0]['ministerio']);
         $this->assertNull($itens[1]['hora_inicio']);
-        $this->assertSame('Louvor', $itens[1]['ministerio']);
+        // Mesmo formato da agenda: {id, nome}.
+        $this->assertSame(['id' => 7, 'nome' => 'Louvor'], $itens[1]['ministerio']);
     }
 
     public function test_quinzenal_vai_para_lista_propria(): void
@@ -65,7 +67,7 @@ class GradeSemanalTest extends TestCase
         $grade = $this->montar([$this->serie('Jovens', 6, '19:00', 'quinzenal')]);
 
         $this->assertSame([], $grade['semanal']);
-        $this->assertSame('Sábado', $grade['quinzenal'][0]['dia_rotulo']);
+        $this->assertSame('Sábado', $grade['quinzenal'][0]['dia_semana_rotulo']);
         $this->assertSame(6, $grade['quinzenal'][0]['dia_semana']);
         $this->assertSame('Jovens', $grade['quinzenal'][0]['titulo']);
     }
@@ -81,6 +83,7 @@ class GradeSemanalTest extends TestCase
         $this->assertSame([1, 3], $grade['mensal'][0]['semanas_do_mes']);
         $this->assertSame('1ª e 3ª sexta-feira', $grade['mensal'][0]['rotulo']);
         $this->assertSame('20:00', $grade['mensal'][0]['hora_inicio']);
+        $this->assertNull($grade['mensal'][0]['ministerio']);
     }
 
     public function test_mensal_nao_funde_horarios_diferentes(): void

@@ -68,11 +68,11 @@ class ProgramacaoSemanalApiTest extends TestCase
 
         $r = $this->buscar()->assertOk();
 
-        $r->assertJsonPath('data.semanal.0.dia_rotulo', 'Domingo');
+        $r->assertJsonPath('data.semanal.0.dia_semana_rotulo', 'Domingo');
         $r->assertJsonPath('data.semanal.0.itens.0.titulo', 'Culto');
         $r->assertJsonPath('data.semanal.0.itens.0.hora_inicio', '18:00');
         $r->assertJsonPath('data.semanal.0.itens.0.hora_fim', '20:00');
-        $r->assertJsonPath('data.semanal.0.itens.0.ministerio', 'Louvor');
+        $r->assertJsonPath('data.semanal.0.itens.0.ministerio', ['id' => $dep->id, 'nome' => 'Louvor']);
         $r->assertJsonPath('data.quinzenal.0.titulo', 'Jovens');
         $r->assertJsonCount(1, 'data.mensal');
         $r->assertJsonPath('data.mensal.0.rotulo', '1ª e 3ª sexta-feira');

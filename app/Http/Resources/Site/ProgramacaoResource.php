@@ -37,7 +37,7 @@ class ProgramacaoResource extends JsonResource
             'tipo_rotulo' => $this->tipo->rotulo(),
             'data' => $data,
             'inicio' => $this->iso($data, $horaInicio ?? '00:00'),
-            'fim' => $horaFim === null ? null : $this->iso(($this->data_fim ?? $this->data_inicio)->toDateString(), $horaFim),
+            'fim' => $horaFim === null ? null : $this->iso($this->dataDoFim($horaInicio, $horaFim), $horaFim),
             'hora_inicio' => $horaInicio,
             'hora_fim' => $horaFim,
             'ministerio' => $this->departamento === null ? null : [
@@ -63,6 +63,22 @@ class ProgramacaoResource extends JsonResource
         }
 
         return route('inscricao-evento.evento', $evento->slug);
+    }
+
+    /**
+     * Sem `data_fim`, o fim e no mesmo dia, menos quando a hora final e menor que a
+     * inicial (vigilia das 22h as 2h): ai termina no dia seguinte, e o fim nunca sai
+     * antes do inicio.
+     */
+    private function dataDoFim(?string $horaInicio, string $horaFim): string
+    {
+        if ($this->data_fim !== null) {
+            return $this->data_fim->toDateString();
+        }
+
+        return $horaInicio !== null && $horaFim < $horaInicio
+            ? $this->data_inicio->copy()->addDay()->toDateString()
+            : $this->data_inicio->toDateString();
     }
 
     private function hhmm(?string $hora): ?string

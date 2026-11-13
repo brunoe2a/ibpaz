@@ -19,6 +19,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -82,6 +83,29 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // API do site: erro em JSON pt-BR e sem detalhe interno. O 404 do Laravel
+        // traz o nome da classe do model ("No query results for model [App\Models\...]")
+        // e o da rota traz o caminho, mesmo com APP_DEBUG desligado. A mensagem de
+        // `abort(404, '...')` escrita pelo sistema (congregacao invalida) fica.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $status = $e->getStatusCode();
+            $propria = $e->getMessage();
+            $doSistema = $e->getPrevious() === null && $propria !== '' && ! str_starts_with($propria, 'The route ');
+
+            $mensagem = match ($status) {
+                404 => $doSistema ? $propria : 'Registro não encontrado.',
+                405 => 'Método não permitido.',
+                429 => 'Muitas requisições. Tente de novo em instantes.',
+                default => null,
+            };
+
+            return $mensagem === null ? null : response()->json(['message' => $mensagem], $status, $e->getHeaders());
+        });
 
         // 403/404/500 viram paginas Inertia com o visual do sistema — sem isso o
         // usuario sem permissao cai na tela crua do Symfony e perde o contexto
