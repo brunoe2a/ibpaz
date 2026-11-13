@@ -151,6 +151,24 @@ function salvar(): void {
                 <dt class="field-label">Lema</dt>
                 <dd>{{ departamento.site_lema ?? '—' }}</dd>
             </div>
+            <div class="sm:col-span-2 xl:col-span-3">
+                <dt class="field-label">Descrição no site</dt>
+                <dd class="whitespace-pre-line">
+                    {{ departamento.site_descricao ?? '—' }}
+                </dd>
+            </div>
+            <div class="sm:col-span-2 xl:col-span-3">
+                <dt class="field-label">Imagem</dt>
+                <dd>
+                    <img
+                        v-if="departamento.site_imagem_url"
+                        :src="departamento.site_imagem_url"
+                        alt="Imagem da vitrine"
+                        class="mt-1 h-24 w-40 rounded-[10px] border border-border object-cover"
+                    />
+                    <span v-else>—</span>
+                </dd>
+            </div>
         </dl>
 
         <form v-else class="flex flex-col gap-4 p-4" @submit.prevent="salvar">

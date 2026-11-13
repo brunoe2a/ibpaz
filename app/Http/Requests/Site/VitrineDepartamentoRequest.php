@@ -8,9 +8,13 @@ use Illuminate\Validation\Rule;
 
 class VitrineDepartamentoRequest extends FormRequest
 {
+    /**
+     * Vitrine e conteudo do site: quem publica e quem tem `site.editar` (a secretaria),
+     * nao quem cuida do departamento. O alcance da congregacao fica no controller.
+     */
     public function authorize(): bool
     {
-        return $this->user()?->can('departamentos.editar') ?? false;
+        return $this->user()?->can('site.editar') ?? false;
     }
 
     /**

@@ -226,12 +226,10 @@ function excluirDepartamento(): void {
             />
         </div>
 
+        <!-- A página já exige departamentos.visualizar; editar a vitrine é do site. -->
         <VitrineNoSite
-            v-if="
-                pode('departamentos.editar') || pode('departamentos.visualizar')
-            "
             :departamento="departamento"
-            :editavel="pode_gerenciar"
+            :editavel="pode('site.editar')"
         />
 
         <!-- Participantes ativos -->

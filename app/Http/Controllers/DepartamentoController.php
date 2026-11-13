@@ -168,12 +168,12 @@ class DepartamentoController extends Controller
 
     /**
      * Vitrine do departamento no site: texto, imagem e cargo de cada lider.
-     * Mesmo alcance do `update` (congregacao e papel de lider de departamento).
+     * Exige `site.editar` (na rota e no request) e o alcance da congregacao do
+     * departamento. O lider do departamento, sem `site.*`, nao publica no site.
      */
     public function atualizarVitrine(VitrineDepartamentoRequest $request, Departamento $departamento): RedirectResponse
     {
         $this->garantirAcesso($request, $departamento);
-        abort_unless($this->podeGerenciar($request, $departamento), 403);
 
         $nova = $request->file('site_imagem');
         $anterior = $departamento->site_imagem;

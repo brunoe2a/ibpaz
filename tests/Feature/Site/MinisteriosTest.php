@@ -164,25 +164,19 @@ class MinisteriosTest extends TestCase
         $this->getJson(self::BASE.'/ministerios')->assertUnauthorized();
     }
 
-    public function test_atualizar_vitrine_exige_departamentos_editar(): void
+    public function test_secretaria_com_site_editar_atualiza_a_vitrine(): void
     {
         $departamento = $this->departamento(['exibir_no_site' => false]);
         $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $this->sede->id]);
 
         $this->actingAs($secretaria)
-            ->put(route('departamentos.site', $departamento), ['exibir_no_site' => true])
-            ->assertForbidden();
-
-        $this->assertFalse($departamento->fresh()->exibir_no_site);
-
-        $pastor = $this->usuarioComPapel(Permissoes::PAPEL_PASTOR);
-        $this->actingAs($pastor)
             ->put(route('departamentos.site', $departamento), [
                 'exibir_no_site' => true,
                 'site_rotulo' => 'Louvor',
                 'site_ordem' => 3,
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $departamento->refresh();
         $this->assertTrue($departamento->exibir_no_site);
@@ -190,14 +184,29 @@ class MinisteriosTest extends TestCase
         $this->assertSame(3, $departamento->site_ordem);
     }
 
-    public function test_departamento_de_congregacao_que_o_usuario_nao_alcanca_e_recusado(): void
+    public function test_lider_do_departamento_sem_permissao_do_site_recebe_403(): void
     {
-        $filial = Congregacao::factory()->create();
-        $departamento = $this->departamento(['congregacao_id' => $filial->id, 'exibir_no_site' => false]);
-        $lider = $this->usuarioComPapel(Permissoes::PAPEL_LIDER_DEPARTAMENTO, ['congregacao_id' => $this->sede->id]);
-        $lider->givePermissionTo('departamentos.editar');
+        $membro = Membro::factory()->create(['congregacao_id' => $this->sede->id, 'email' => 'lider@ibpaz.test']);
+        $departamento = $this->departamento(['exibir_no_site' => false]);
+        DepartamentoLider::create(['departamento_id' => $departamento->id, 'membro_id' => $membro->id]);
+        $lider = $this->usuarioComPapel(Permissoes::PAPEL_LIDER_DEPARTAMENTO, [
+            'congregacao_id' => $this->sede->id, 'email' => 'lider@ibpaz.test',
+        ]);
 
         $this->actingAs($lider)
+            ->put(route('departamentos.site', $departamento), ['exibir_no_site' => true])
+            ->assertForbidden();
+
+        $this->assertFalse($departamento->fresh()->exibir_no_site);
+    }
+
+    public function test_usuario_de_filial_nao_edita_vitrine_de_departamento_da_sede(): void
+    {
+        $filial = Congregacao::factory()->create();
+        $departamento = $this->departamento(['exibir_no_site' => false]);
+        $secretaria = $this->usuarioComPapel(Permissoes::PAPEL_SECRETARIA, ['congregacao_id' => $filial->id]);
+
+        $this->actingAs($secretaria)
             ->put(route('departamentos.site', $departamento), ['exibir_no_site' => true])
             ->assertForbidden();
 
